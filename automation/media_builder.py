@@ -1189,6 +1189,20 @@ def prepare_media_and_audio_assets(
         )
         page = context.new_page()
 
+        def _ensure_page() -> Page:
+            nonlocal context, page
+            try:
+                if page.is_closed():
+                    page = context.new_page()
+            except Exception:
+                context = browser.new_context(
+                    user_agent=BROWSER_UA,
+                    viewport={"width": profile.plate_width, "height": profile.plate_height},
+                    device_scale_factor=1,
+                )
+                page = context.new_page()
+            return page
+
         # 1. Images for every beat
         for idx, beat in enumerate(plan["beats"]):
             q = (beat.get("image_query") or beat.get("nasa_query") or plan.get("title") or "cosmos").strip()
@@ -1196,7 +1210,11 @@ def prepare_media_and_audio_assets(
                 beat_images[beat["id"]] = cache_by_query[q]
             else:
                 dest = img_dir / f"img_{idx:02d}.jpg"
-                _download_topic_image(q, dest, page, seed=100 + idx)
+                try:
+                    _download_topic_image(q, dest, _ensure_page(), seed=100 + idx)
+                except Exception as exc:
+                    print(f"IMG_SAFE_FALLBACK ({q}): {exc}")
+                    _create_fallback_cosmos_image(dest, seed=100 + idx)
                 cache_by_query[q] = dest
                 beat_images[beat["id"]] = dest
 
@@ -1206,17 +1224,26 @@ def prepare_media_and_audio_assets(
         q2 = (th.get("image_query_secondary") or th.get("nasa_query_secondary") or q1).strip()
         thumb_img1 = img_dir / "thumb_primary.jpg"
         thumb_img2 = img_dir / "thumb_secondary.jpg"
-        _download_topic_image(q1, thumb_img1, page, seed=901)
-        _download_topic_image(q2, thumb_img2, page, seed=902)
+        for q_th, dest_th, sd in ((q1, thumb_img1, 901), (q2, thumb_img2, 902)):
+            try:
+                _download_topic_image(q_th, dest_th, _ensure_page(), seed=sd)
+            except Exception as exc:
+                print(f"THUMB_IMG_SAFE_FALLBACK ({q_th}): {exc}")
+                _create_fallback_cosmos_image(dest_th, seed=sd)
 
         # 3. Dynamic BGM (local curated library OR Mixkit/Archive browser download)
-        bgm_path, bgm_credit = _download_dynamic_bgm(
-            bgm_id=str(plan.get("bgm_id", "lightless_dawn")),
-            bgm_query=str(plan.get("bgm_query", "")),
-            force_download=force_download_bgm,
-            work_dir=work_dir,
-            page=page,
-        )
+        try:
+            bgm_path, bgm_credit = _download_dynamic_bgm(
+                bgm_id=str(plan.get("bgm_id", "lightless_dawn")),
+                bgm_query=str(plan.get("bgm_query", "")),
+                force_download=force_download_bgm,
+                work_dir=work_dir,
+                page=_ensure_page(),
+            )
+        except Exception as exc:
+            print(f"BGM_SAFE_FALLBACK: {exc}")
+            fb = BGM_TRACKS["lightless_dawn"]
+            bgm_path, bgm_credit = Path(str(fb["path"])), str(fb["credit"])
 
         # 4. Per-beat Sound Effects (max 6 crisp cues at beat start offsets)
         for idx, bt in enumerate(beat_timeline):
@@ -1229,9 +1256,12 @@ def prepare_media_and_audio_assets(
                 sfx_events.append((max(0.0, float(bt["start"]) - 0.15), sfx_cache[sq]))
                 continue
             sfx_wav = sfx_dir / f"sfx_{idx:02d}.wav"
-            if _download_or_synth_sfx(sq, sfx_wav, page):
-                sfx_cache[sq] = sfx_wav
-                sfx_events.append((max(0.0, float(bt["start"]) - 0.15), sfx_wav))
+            try:
+                if _download_or_synth_sfx(sq, sfx_wav, _ensure_page()):
+                    sfx_cache[sq] = sfx_wav
+                    sfx_events.append((max(0.0, float(bt["start"]) - 0.15), sfx_wav))
+            except Exception as exc:
+                print(f"SFX_SAFE_SKIP ({sq}): {exc}")
 
         # 5. HTML5 Canvas Plates & Endcard
         for idx, beat in enumerate(plan["beats"]):
@@ -1263,10 +1293,14 @@ def prepare_media_and_audio_assets(
             html_path = plates_dir / f"{beat['id']}.html"
             png_path = plates_dir / f"{beat['id']}.png"
             html_path.write_text(html, encoding="utf-8")
-            page.goto(html_path.resolve().as_uri(), wait_until="load")
-            page.wait_for_timeout(350)
-            page.screenshot(path=str(png_path))
-            rendered_plates[beat["id"]] = png_path
+            try:
+                p = _ensure_page()
+                p.goto(html_path.resolve().as_uri(), wait_until="load")
+                p.wait_for_timeout(350)
+                p.screenshot(path=str(png_path))
+                rendered_plates[beat["id"]] = png_path
+            except Exception as exc:
+                print(f"PLATE_RENDER_WARN ({beat['id']}): {exc}")
 
         # 6. Thumbnail PNG -> JPG
         thumb_html = (
@@ -1280,9 +1314,14 @@ def prepare_media_and_audio_assets(
         thumb_html_path = plates_dir / "thumb.html"
         thumb_png_path = plates_dir / "thumb.png"
         thumb_html_path.write_text(thumb_html, encoding="utf-8")
-        page.goto(thumb_html_path.resolve().as_uri(), wait_until="load")
-        page.wait_for_timeout(350)
-        page.screenshot(path=str(thumb_png_path))
+        try:
+            p = _ensure_page()
+            p.goto(thumb_html_path.resolve().as_uri(), wait_until="load")
+            p.wait_for_timeout(350)
+            p.screenshot(path=str(thumb_png_path))
+        except Exception as exc:
+            print(f"THUMB_RENDER_WARN: falling back to primary image ({exc})")
+            thumb_png_path = thumb_img1
         browser.close()
 
     run_ffmpeg(["-i", str(thumb_png_path), "-q:v", "2", str(thumb_out_path)])
@@ -1346,27 +1385,30 @@ def render_final_video(
             f"crop={pre_w}:{pre_h},"
             f"{zp_expr},setsar=1,format=yuv420p"
         )
-        run_ffmpeg(
-            [
-                "-i",
-                str(img_path),
-                "-vf",
-                vf,
-                "-t",
-                f"{seg_dur:.3f}",
-                "-c:v",
-                "libx264",
-                "-preset",
-                "veryfast",
-                "-crf",
-                "19",
-                "-pix_fmt",
-                "yuv420p",
-                "-r",
-                str(profile.fps),
-                str(seg_mp4),
-            ]
-        )
+        seg_args = [
+            "-vf",
+            vf,
+            "-t",
+            f"{seg_dur:.3f}",
+            "-c:v",
+            "libx264",
+            "-preset",
+            "veryfast",
+            "-crf",
+            "19",
+            "-pix_fmt",
+            "yuv420p",
+            "-r",
+            str(profile.fps),
+            str(seg_mp4),
+        ]
+        try:
+            run_ffmpeg(["-i", str(img_path), *seg_args])
+        except Exception as exc:
+            print(f"SEG_RETRY_FALLBACK ({idx + 1}/{total_beats}): {exc}")
+            fb_img = segs_dir / f"fallback_{idx:02d}.jpg"
+            _create_fallback_cosmos_image(fb_img, seed=700 + idx)
+            run_ffmpeg(["-i", str(fb_img), *seg_args])
         seg_paths.append(seg_mp4)
         print(f"SEG_OK {idx + 1}/{total_beats}: {seg_mp4.name} ({seg_dur:.2f}s)")
 

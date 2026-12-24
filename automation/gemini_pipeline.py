@@ -148,11 +148,19 @@ EPISODE_SCHEMA: dict[str, Any] = {
 
 
 def run_ffmpeg(args: list[str]) -> None:
-    """Execute ffmpeg and raise a readable error on failure."""
+    """Execute ffmpeg with one transient retry and raise a readable error on failure."""
     cmd = ["ffmpeg", "-nostdin", "-y", "-v", "error", *args]
-    proc = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True)
-    if proc.returncode != 0:
-        raise RuntimeError(f"ffmpeg failed ({proc.returncode}): {proc.stderr.strip()}")
+    last_stderr = ""
+    last_code = 1
+    for attempt in range(2):
+        proc = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True)
+        if proc.returncode == 0:
+            return
+        last_code = proc.returncode
+        last_stderr = proc.stderr.strip()
+        if attempt == 0:
+            time.sleep(1.0)
+    raise RuntimeError(f"ffmpeg failed ({last_code}): {last_stderr}")
 
 
 def probe_duration(media_path: Path) -> float:
@@ -245,29 +253,36 @@ STRICT PRODUCTION RULES:
 """
 
     last_err: Exception | None = None
-    for model in TEXT_MODELS:
-        try:
-            print(f"TEXT_MODEL_TRY: {model}")
-            interaction = client.interactions.create(
-                model=model,
-                input=prompt,
-                generation_config={"thinking_level": "low"},
-                response_format={
-                    "type": "text",
-                    "mime_type": "application/json",
-                    "schema": EPISODE_SCHEMA,
-                },
-                timeout=90.0,
-            )
-            plan = json.loads(interaction.output_text)
-            if not plan.get("beats"):
-                raise RuntimeError(f"Model {model} returned empty beats.")
-            print(f"TEXT_MODEL_OK: {model}")
-            return plan
-        except Exception as exc:
-            last_err = exc
-            print(f"TEXT_MODEL_RETRY ({model}): {exc}")
-            time.sleep(2)
+    for round_idx in range(2):
+        for model in TEXT_MODELS:
+            try:
+                print(f"TEXT_MODEL_TRY: {model} (pass {round_idx + 1})")
+                interaction = client.interactions.create(
+                    model=model,
+                    input=prompt,
+                    generation_config={"thinking_level": "low"},
+                    response_format={
+                        "type": "text",
+                        "mime_type": "application/json",
+                        "schema": EPISODE_SCHEMA,
+                    },
+                    timeout=90.0,
+                )
+                raw_txt = (interaction.output_text or "").strip()
+                if raw_txt.startswith("```"):
+                    raw_txt = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw_txt, flags=re.IGNORECASE | re.DOTALL).strip()
+                plan = json.loads(raw_txt)
+                if not plan.get("beats"):
+                    raise RuntimeError(f"Model {model} returned empty beats.")
+                print(f"TEXT_MODEL_OK: {model}")
+                return plan
+            except Exception as exc:
+                last_err = exc
+                print(f"TEXT_MODEL_RETRY ({model}): {exc}")
+                time.sleep(2)
+        if round_idx == 0:
+            print("TEXT_MODEL_COOLDOWN: waiting 15s before second fallback pass...")
+            time.sleep(15)
     raise RuntimeError(f"All text generation models failed: {last_err}")
 
 
@@ -387,6 +402,34 @@ async def _live_tts_batch(
             run_ffmpeg(["-f", "s16le", "-ar", "24000", "-ac", "1", "-i", str(raw_pcm), str(raw_wav)])
 
 
+async def _edge_tts_synthesize(text: str, raw_wav: Path, voice: str = "hi-IN-MadhurNeural") -> None:
+    """Tier-3 quota-free emergency neural Hindi TTS fallback using edge-tts."""
+    import edge_tts
+
+    raw_mp3 = raw_wav.with_suffix(".edge.mp3")
+    comm = edge_tts.Communicate(text, voice)
+    await comm.save(str(raw_mp3))
+    run_ffmpeg(["-i", str(raw_mp3), "-ar", "24000", "-ac", "1", str(raw_wav)])
+    raw_mp3.unlink(missing_ok=True)
+
+
+def _edge_tts_batch(batch: list[tuple[str, str, Path]]) -> None:
+    for bid, text, raw_wav in batch:
+        ok = False
+        last_exc: Exception | None = None
+        for voice in ("hi-IN-MadhurNeural", "hi-IN-SwaraNeural"):
+            try:
+                asyncio.run(_edge_tts_synthesize(text, raw_wav, voice=voice))
+                print(f"TTS_EDGE_OK: {bid} via {voice}")
+                ok = True
+                break
+            except Exception as exc:
+                last_exc = exc
+                print(f"TTS_EDGE_WARN ({bid}, {voice}): {exc}")
+        if not ok:
+            raise RuntimeError(f"Tier-3 edge-tts failed for {bid}: {last_exc}")
+
+
 def _condition_beat_wav(raw_wav: Path, trim_wav: Path, cond_wav: Path) -> float:
     run_ffmpeg(
         [
@@ -468,16 +511,22 @@ def synthesize_beats(
     if remaining_for_live:
         # Group into small batches of 4 beats per Live session to stay well within Free-Tier RPM/RPD.
         batch_size = 4
+        sticky_voice: str | None = None
         for start in range(0, len(remaining_for_live), batch_size):
             chunk = remaining_for_live[start : start + batch_size]
             batch_payload = [(b["id"], b["hindi_narration"], rw) for b, rw, _, _ in chunk]
             done = False
             last_exc: Exception | None = None
+            voice_order = (
+                [sticky_voice, TTS_VOICE, "Fola"] if sticky_voice else [TTS_VOICE, "Fola"]
+            )
+            voice_candidates = list(dict.fromkeys(voice_order))
             for live_model in TTS_LIVE_MODELS:
-                for v_name in (TTS_VOICE, "Fola"):
+                for v_name in voice_candidates:
                     try:
                         asyncio.run(_live_tts_batch(api_key, live_model, batch_payload, voice_name=v_name))
                         print(f"TTS_LIVE_OK: {[x[0] for x in batch_payload]} via {live_model} ({v_name})")
+                        sticky_voice = v_name
                         done = True
                         break
                     except Exception as exc:
@@ -487,7 +536,8 @@ def synthesize_beats(
                 if done:
                     break
             if not done:
-                raise RuntimeError(f"All TTS paths failed for batch {[x[0] for x in batch_payload]}: {last_exc}")
+                print(f"TTS_LIVE_EXHAUSTED: switching batch {[x[0] for x in batch_payload]} to Tier-3 neural TTS ({last_exc})")
+                _edge_tts_batch(batch_payload)
             time.sleep(1.5)
 
     results: list[dict[str, Any]] = []

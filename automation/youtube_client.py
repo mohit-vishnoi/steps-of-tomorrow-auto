@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import time
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -82,35 +83,85 @@ class YouTubeClient:
         """Exchange the OAuth refresh token for a fresh short-lived access token."""
         if self._access_token and not force_refresh:
             return self._access_token
-        resp = requests.post(
-            TOKEN_URL,
-            data={
-                "client_id": self.creds.client_id,
-                "client_secret": self.creds.client_secret,
-                "refresh_token": self.creds.refresh_token,
-                "grant_type": "refresh_token",
-            },
-            timeout=30,
-        )
-        if not resp.ok:
-            raise RuntimeError(
-                f"OAuth token refresh failed ({resp.status_code}): {resp.text}. "
-                "If this shows invalid_grant, switch Google Cloud OAuth Consent Screen "
-                "from Testing to In Production and regenerate YT_REFRESH_TOKEN."
-            )
-        payload = resp.json()
-        self._access_token = payload["access_token"]
-        return self._access_token
+        last_exc: Exception | None = None
+        for attempt in range(4):
+            try:
+                resp = requests.post(
+                    TOKEN_URL,
+                    data={
+                        "client_id": self.creds.client_id,
+                        "client_secret": self.creds.client_secret,
+                        "refresh_token": self.creds.refresh_token,
+                        "grant_type": "refresh_token",
+                    },
+                    timeout=30,
+                )
+                if resp.status_code in (408, 429, 500, 502, 503, 504) and attempt < 3:
+                    time.sleep(2 ** attempt)
+                    continue
+                if not resp.ok:
+                    raise RuntimeError(
+                        f"OAuth token refresh failed ({resp.status_code}): {resp.text}. "
+                        "If this shows invalid_grant, switch Google Cloud OAuth Consent Screen "
+                        "from Testing to In Production and regenerate YT_REFRESH_TOKEN."
+                    )
+                payload = resp.json()
+                self._access_token = payload["access_token"]
+                return self._access_token
+            except requests.RequestException as exc:
+                last_exc = exc
+                if attempt < 3:
+                    time.sleep(2 ** attempt)
+                    continue
+        raise RuntimeError(f"OAuth token refresh network error after retries: {last_exc}")
 
     def _headers(self) -> dict[str, str]:
         return {"Authorization": f"Bearer {self.get_access_token()}"}
 
+    def _request_with_retry(
+        self,
+        method: str,
+        url: str,
+        *,
+        retries: int = 4,
+        auth_refresh: bool = True,
+        **kwargs: Any,
+    ) -> requests.Response:
+        """Execute HTTP request with backoff retries and automatic 401 token refresh."""
+        refreshed = False
+        last_exc: Exception | None = None
+        for attempt in range(retries):
+            req_kwargs = dict(kwargs)
+            if auth_refresh:
+                base_headers = dict(req_kwargs.get("headers") or {})
+                base_headers["Authorization"] = f"Bearer {self.get_access_token(force_refresh=refreshed)}"
+                req_kwargs["headers"] = base_headers
+            try:
+                resp = requests.request(method, url, **req_kwargs)
+                if resp.status_code == 401 and auth_refresh and not refreshed:
+                    refreshed = True
+                    continue
+                if resp.status_code in (408, 429, 500, 502, 503, 504) and attempt < retries - 1:
+                    wait_s = min(16, 2 ** (attempt + 1))
+                    print(f"YT_HTTP_RETRY ({resp.status_code}) on {method} in {wait_s}s...")
+                    time.sleep(wait_s)
+                    continue
+                return resp
+            except requests.RequestException as exc:
+                last_exc = exc
+                if attempt < retries - 1:
+                    wait_s = min(16, 2 ** (attempt + 1))
+                    print(f"YT_NET_RETRY ({exc}) in {wait_s}s...")
+                    time.sleep(wait_s)
+                    continue
+        raise RuntimeError(f"YouTube HTTP {method} {url} failed after {retries} attempts: {last_exc}")
+
     def list_recent_videos(self, max_results: int = 40) -> list[dict[str, Any]]:
         """Return recent uploaded and scheduled videos with statistics on the channel."""
-        ch_resp = requests.get(
+        ch_resp = self._request_with_retry(
+            "GET",
             f"{YT_API_BASE}/channels",
             params={"part": "snippet,contentDetails", "mine": "true"},
-            headers=self._headers(),
             timeout=30,
         )
         if not ch_resp.ok:
@@ -120,14 +171,14 @@ class YouTubeClient:
             raise RuntimeError("No YouTube channel found for the authorized account.")
 
         uploads_playlist = items[0]["contentDetails"]["relatedPlaylists"]["uploads"]
-        pl_resp = requests.get(
+        pl_resp = self._request_with_retry(
+            "GET",
             f"{YT_API_BASE}/playlistItems",
             params={
                 "part": "contentDetails",
                 "playlistId": uploads_playlist,
                 "maxResults": min(max(max_results, 1), 50),
             },
-            headers=self._headers(),
             timeout=30,
         )
         if not pl_resp.ok:
@@ -140,10 +191,10 @@ class YouTubeClient:
         if not video_ids:
             return []
 
-        vid_resp = requests.get(
+        vid_resp = self._request_with_retry(
+            "GET",
             f"{YT_API_BASE}/videos",
             params={"part": "snippet,status,contentDetails,statistics", "id": ",".join(video_ids)},
-            headers=self._headers(),
             timeout=30,
         )
         if not vid_resp.ok:
@@ -352,12 +403,12 @@ class YouTubeClient:
         }
 
         init_headers = {
-            **self._headers(),
             "Content-Type": "application/json; charset=utf-8",
             "X-Upload-Content-Length": str(total_bytes),
             "X-Upload-Content-Type": "video/mp4",
         }
-        init_resp = requests.post(
+        init_resp = self._request_with_retry(
+            "POST",
             f"{YT_UPLOAD_BASE}/videos",
             params={"uploadType": "resumable", "part": "snippet,status"},
             headers=init_headers,
@@ -382,10 +433,10 @@ class YouTubeClient:
                 if not chunk:
                     break
                 end_byte = offset + len(chunk) - 1
-                put_resp = requests.put(
+                put_resp = self._request_with_retry(
+                    "PUT",
                     upload_uri,
                     headers={
-                        **self._headers(),
                         "Content-Type": "video/mp4",
                         "Content-Length": str(len(chunk)),
                         "Content-Range": f"bytes {offset}-{end_byte}/{total_bytes}",
@@ -460,13 +511,11 @@ class YouTubeClient:
             f"Content-Type: application/octet-stream\r\n\r\n"
         ).encode("utf-8") + srt_bytes + f"\r\n--{boundary}--\r\n".encode("utf-8")
 
-        resp = requests.post(
+        resp = self._request_with_retry(
+            "POST",
             f"{YT_UPLOAD_BASE}/captions",
             params={"uploadType": "multipart", "part": "snippet"},
-            headers={
-                **self._headers(),
-                "Content-Type": f"multipart/related; boundary={boundary}",
-            },
+            headers={"Content-Type": f"multipart/related; boundary={boundary}"},
             data=body,
             timeout=120,
         )
@@ -475,10 +524,11 @@ class YouTubeClient:
 
     def _upload_thumbnail(self, video_id: str, thumbnail_path: Path) -> None:
         mime = "image/png" if thumbnail_path.suffix.lower() == ".png" else "image/jpeg"
-        resp = requests.post(
+        resp = self._request_with_retry(
+            "POST",
             f"{YT_UPLOAD_BASE}/thumbnails/set",
             params={"videoId": video_id},
-            headers={**self._headers(), "Content-Type": mime},
+            headers={"Content-Type": mime},
             data=thumbnail_path.read_bytes(),
             timeout=120,
         )
