@@ -251,12 +251,13 @@ STRICT PRODUCTION RULES:
             interaction = client.interactions.create(
                 model=model,
                 input=prompt,
+                generation_config={"thinking_level": "low"},
                 response_format={
                     "type": "text",
                     "mime_type": "application/json",
                     "schema": EPISODE_SCHEMA,
                 },
-                timeout=60.0,
+                timeout=90.0,
             )
             plan = json.loads(interaction.output_text)
             if not plan.get("beats"):

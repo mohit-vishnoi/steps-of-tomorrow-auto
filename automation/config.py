@@ -21,7 +21,7 @@ DEFAULT_CATEGORY_ID = "28"  # Science & Technology (or general edu/story)
 DEFAULT_FALLBACK_VIRAL_HOUR_IST = 17  # 5:00 PM IST fallback based on top channel views
 DEFAULT_FALLBACK_VIRAL_MINUTE_IST = 0
 
-TEXT_MODELS = ["gemini-helium", "gemini-4-hydrogen", "gemini-4-neon"]
+TEXT_MODELS = ["gemini-helium", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-4-hydrogen"]
 TTS_UNARY_MODELS = ["gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts"]
 TTS_LIVE_MODELS = ["gemini-live-1", "gemini-4-live"]
 TRANSCRIBE_MODELS = ["gemini-transcribe-1", "gemini-3.5-transcribe"]
