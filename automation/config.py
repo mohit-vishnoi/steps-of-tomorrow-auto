@@ -10,6 +10,8 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 AUDIO_DIR = ROOT_DIR / "audio"
 AUDIO_SPACE_DIR = AUDIO_DIR / "space"
 AUDIO_MOTIVATIONAL_DIR = AUDIO_DIR / "motivational"
+AUDIO_SFX_DIR = AUDIO_DIR / "sfx"
+DEFAULT_TRANSITION_SFX_PATH = AUDIO_SFX_DIR / "transition_whoosh.mp3"
 LOGO_PATH = ROOT_DIR / "steps-of-tomorrow-logo.png"
 STATE_FILE = ROOT_DIR / "automation" / "topic_history.json"
 
@@ -105,6 +107,11 @@ class RenderProfile:
     ass_margin_v: int
 
 
+SHORT_MIN_WORDS = 355
+SHORT_MAX_WORDS = 465
+SHORT_MIN_SECONDS = 126.0
+SHORT_MAX_SECONDS = 174.0
+
 SHORT_PROFILE = RenderProfile(
     kind="short",
     width=1080,
@@ -112,8 +119,8 @@ SHORT_PROFILE = RenderProfile(
     fps=30,
     plate_width=1440,
     plate_height=2560,
-    target_beats=8,
-    max_words_per_beat=48,
+    target_beats=10,
+    max_words_per_beat=52,
     ass_fontsize=56,
     ass_margin_l=80,
     ass_margin_r=150,

@@ -16,7 +16,7 @@ import requests
 from PIL import Image, ImageDraw
 from playwright.sync_api import Page, sync_playwright
 
-from .config import BGM_TRACKS, LOGO_PATH, RenderProfile
+from .config import BGM_TRACKS, DEFAULT_TRANSITION_SFX_PATH, LOGO_PATH, RenderProfile
 from .gemini_pipeline import probe_duration, run_ffmpeg
 
 NASA_SEARCH_URL = "https://images-api.nasa.gov/search"
@@ -613,13 +613,33 @@ def _create_fallback_cosmos_image(dest: Path, seed: int) -> None:
     img.save(dest, format="JPEG", quality=92)
 
 
+_RUN_USED_URLS: dict[str, set[str]] = {}
+_BAD_IMAGE_URL_HINTS = (
+    "cartoon",
+    "clipart",
+    "infographic",
+    "diagram",
+    "coloring-page",
+    "coloring_page",
+    "free-vector",
+    "watermark",
+    "favicon",
+    "emoji",
+    "sticker",
+    "sprite",
+    "avatar",
+)
+
+
 def _is_clean_image_url(url: str) -> bool:
     low = url.lower()
     if not low.startswith(("http://", "https://")):
         return False
     if any(bad in low for bad in BLOCKED_STOCK_DOMAINS):
         return False
-    if low.endswith((".svg", ".gif")):
+    if any(hint in low for hint in _BAD_IMAGE_URL_HINTS):
+        return False
+    if low.endswith((".svg", ".svgz", ".gif", ".ico")):
         return False
     return True
 
@@ -642,8 +662,20 @@ def _validate_and_save_image(raw_bytes: bytes, dest: Path, min_w: int = 600, min
     return False
 
 
-def _try_download_url(url: str, dest: Path, page: Page | None = None) -> bool:
+def _try_download_url(
+    url: str,
+    dest: Path,
+    page: Page | None = None,
+    min_w: int = 600,
+    min_h: int = 420,
+    skip_used: bool = True,
+) -> bool:
     if not _is_clean_image_url(url):
+        return False
+    run_key = str(dest.parent.resolve())
+    used = _RUN_USED_URLS.setdefault(run_key, set())
+    norm_url = url.split("#", 1)[0].strip()
+    if skip_used and norm_url in used:
         return False
     should_try_browser = False
     try:
@@ -652,7 +684,8 @@ def _try_download_url(url: str, dest: Path, page: Page | None = None) -> bool:
             headers={"User-Agent": BROWSER_UA, "Accept": "image/avif,image/webp,image/apng,image/*,*/*;q=0.8"},
             timeout=10,
         )
-        if resp.ok and _validate_and_save_image(resp.content, dest):
+        if resp.ok and _validate_and_save_image(resp.content, dest, min_w=min_w, min_h=min_h):
+            used.add(norm_url)
             return True
         if resp.status_code in (401, 403, 406, 429):
             should_try_browser = True
@@ -661,43 +694,68 @@ def _try_download_url(url: str, dest: Path, page: Page | None = None) -> bool:
     if page is not None and should_try_browser:
         try:
             api_resp = page.context.request.get(url, timeout=10_000)
-            if api_resp.ok and _validate_and_save_image(api_resp.body(), dest):
+            if api_resp.ok and _validate_and_save_image(api_resp.body(), dest, min_w=min_w, min_h=min_h):
+                used.add(norm_url)
                 return True
         except Exception:
             pass
     return False
 
 
+def _nasa_url_rank(url: str) -> tuple[int, str]:
+    low = url.lower()
+    if "~large" in low:
+        return (0, low)
+    if "~orig" in low:
+        return (1, low)
+    return (2, low)
+
+
 def _try_nasa_api(query: str, dest: Path) -> bool:
-    try:
-        resp = requests.get(
-            NASA_SEARCH_URL,
-            params={"q": query, "media_type": "image"},
-            timeout=20,
-        )
-        if not resp.ok:
-            return False
-        items = resp.json().get("collection", {}).get("items") or []
-        for item in items[:6]:
-            href = item.get("href")
-            if not href:
+    queries = [query]
+    short_q = " ".join(query.split()[:3]).strip()
+    if short_q and short_q.lower() != query.lower():
+        queries.append(short_q)
+
+    fallback_urls: list[str] = []
+    for nasa_q in queries:
+        try:
+            resp = requests.get(
+                NASA_SEARCH_URL,
+                params={"q": nasa_q, "media_type": "image"},
+                timeout=20,
+            )
+            if not resp.ok:
                 continue
-            coll = requests.get(href, timeout=15)
-            if not coll.ok:
-                continue
-            urls = coll.json()
-            preferred = [
-                u
-                for u in urls
-                if isinstance(u, str)
-                and u.lower().endswith((".jpg", ".jpeg", ".png"))
-                and any(tag in u.lower() for tag in ("~large", "~medium", "~orig"))
-            ]
-            for img_url in preferred[:3]:
-                if _try_download_url(img_url, dest):
-                    return True
-    except Exception as exc:
-        print(f"NASA_WARN ({query}): {exc}")
+            items = resp.json().get("collection", {}).get("items") or []
+            for item in items[:8]:
+                href = item.get("href")
+                if not href:
+                    continue
+                coll = requests.get(href, timeout=15)
+                if not coll.ok:
+                    continue
+                urls = coll.json()
+                preferred = sorted(
+                    (
+                        u
+                        for u in urls
+                        if isinstance(u, str)
+                        and u.lower().endswith((".jpg", ".jpeg", ".png"))
+                        and any(tag in u.lower() for tag in ("~large", "~medium", "~orig"))
+                    ),
+                    key=_nasa_url_rank,
+                )
+                for img_url in preferred[:3]:
+                    if _try_download_url(img_url, dest, min_w=900, min_h=540):
+                        return True
+                    fallback_urls.append(img_url)
+        except Exception as exc:
+            print(f"NASA_WARN ({nasa_q}): {exc}")
+
+    for img_url in fallback_urls[:6]:
+        if _try_download_url(img_url, dest, min_w=600, min_h=420):
+            return True
     return False
 
 
@@ -778,11 +836,13 @@ def _try_pexels_or_pixabay_api(query: str, dest: Path) -> bool:
 
 def _try_browser_image_search(query: str, dest: Path, page: Page) -> bool:
     """Use headless Chromium browser to search & download high-res images for ANY topic."""
-    encoded = quote_plus(query)
+    photo_query = f"{query} -cartoon -clipart -infographic -diagram -vector -poster -text -watermark"
+    encoded_photo = quote_plus(photo_query)
+    encoded_wiki = quote_plus(query)
     search_urls = [
-        f"https://www.bing.com/images/search?q={encoded}&qft=+filterui:imagesize-large+filterui:photo-photo",
-        f"https://www.bing.com/images/search?q={encoded}&qft=+filterui:imagesize-large",
-        f"https://commons.wikimedia.org/w/index.php?search={encoded}&title=Special:MediaSearch&type=image",
+        f"https://www.bing.com/images/search?q={encoded_photo}&qft=+filterui:imagesize-large+filterui:photo-photo",
+        f"https://www.bing.com/images/search?q={encoded_photo}&qft=+filterui:imagesize-large",
+        f"https://commons.wikimedia.org/w/index.php?search={encoded_wiki}&title=Special:MediaSearch&type=image",
     ]
     for s_url in search_urls:
         try:
@@ -1126,7 +1186,7 @@ def mix_master_audio(
     filter_parts = [
         (
             f"[1:a]atrim=0:{dlg_dur:.3f},asetpts=PTS-STARTPTS,aresample=48000,"
-            f"aformat=sample_fmts=fltp:channel_layouts=stereo,volume=0.22,"
+            f"aformat=sample_fmts=fltp:channel_layouts=stereo,volume=0.18,"
             f"afade=t=in:st=0:d=1.2,afade=t=out:st={fade_start:.3f}:d=2.5[bgm]"
         ),
         "[0:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,asplit=2[dlg_main][dlg_sc]",
@@ -1135,21 +1195,21 @@ def mix_master_audio(
 
     mix_inputs = ["[dlg_main]", "[bgm_ducked]"]
     weights = ["1", "0.9"]
-    for idx, (start_sec, sfx_path) in enumerate(sfx_events[:6]):
+    for idx, (start_sec, sfx_path) in enumerate(sfx_events[:20]):
         inp_idx = 2 + idx
         cmd.extend(["-i", str(sfx_path)])
         delay_ms = max(0, int(round(start_sec * 1000)))
         filter_parts.append(
             f"[{inp_idx}:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,"
-            f"adelay={delay_ms}|{delay_ms},volume=0.45[sfx_{idx}]"
+            f"adelay={delay_ms}|{delay_ms},volume=0.32[sfx_{idx}]"
         )
         mix_inputs.append(f"[sfx_{idx}]")
-        weights.append("0.7")
+        weights.append("0.6")
 
     n_in = len(mix_inputs)
     filter_parts.append(
         f"{''.join(mix_inputs)}amix=inputs={n_in}:duration=first:weights={' '.join(weights)}:normalize=0,"
-        f"loudnorm=I=-13.5:TP=-1.5:LRA=10[outa]"
+        f"loudnorm=I=-15.5:TP=-1.5:LRA=11[outa]"
     )
 
     cmd.extend(["-filter_complex", ";".join(filter_parts), "-map", "[outa]", "-ar", "48000", "-ac", "2", str(final_audio_out)])
@@ -1245,23 +1305,20 @@ def prepare_media_and_audio_assets(
             fb = BGM_TRACKS["lightless_dawn"]
             bgm_path, bgm_credit = Path(str(fb["path"])), str(fb["credit"])
 
-        # 4. Per-beat Sound Effects (max 6 crisp cues at beat start offsets)
-        for idx, bt in enumerate(beat_timeline):
-            if len(sfx_events) >= 6:
-                break
-            sq = str(bt.get("sfx_query") or "").strip()
-            if not sq:
-                continue
-            if sq in sfx_cache:
-                sfx_events.append((max(0.0, float(bt["start"]) - 0.15), sfx_cache[sq]))
-                continue
-            sfx_wav = sfx_dir / f"sfx_{idx:02d}.wav"
-            try:
-                if _download_or_synth_sfx(sq, sfx_wav, _ensure_page()):
-                    sfx_cache[sq] = sfx_wav
-                    sfx_events.append((max(0.0, float(bt["start"]) - 0.15), sfx_wav))
-            except Exception as exc:
-                print(f"SFX_SAFE_SKIP ({sq}): {exc}")
+        # 4. Subtle Bundled Transition Sound (default project SFX at low documentary volume; zero per-run downloads)
+        disable_sfx = os.environ.get("DISABLE_SFX", "").strip().lower() in ("1", "true", "yes")
+        if not disable_sfx:
+            default_sfx_wav = sfx_dir / "default_transition.wav"
+            if DEFAULT_TRANSITION_SFX_PATH.exists():
+                run_ffmpeg(["-i", str(DEFAULT_TRANSITION_SFX_PATH), "-ar", "48000", "-ac", "2", str(default_sfx_wav)])
+            elif _synth_fallback_sfx("air whoosh", default_sfx_wav):
+                print("SFX_DEFAULT_SYNTH_OK: synthesized subtle transition fallback.")
+            if default_sfx_wav.exists():
+                for idx, bt in enumerate(beat_timeline[1:], start=1):
+                    if len(sfx_events) >= 20:
+                        break
+                    sfx_events.append((max(0.0, float(bt["start"]) - 0.30), default_sfx_wav))
+                print(f"SFX_DEFAULT_OK: {len(sfx_events)} subtle transition cues ({DEFAULT_TRANSITION_SFX_PATH.name})")
 
         # 5. HTML5 Canvas Plates & Endcard
         for idx, beat in enumerate(plan["beats"]):
@@ -1334,6 +1391,70 @@ def prepare_media_and_audio_assets(
     }
 
 
+_PRO_XFADE_TRANSITIONS = (
+    "fadewhite",
+    "smoothleft",
+    "hblur",
+    "radial",
+    "fadewhite",
+    "circleopen",
+    "smoothright",
+    "distance",
+    "fadewhite",
+    "dissolve",
+)
+
+
+def _build_ken_burns_expr(
+    idx: int,
+    frames: int,
+    width: int,
+    height: int,
+    fps: int,
+    is_plate: bool,
+) -> str:
+    """Return varied documentary Ken Burns camera pan/tilt/zoom expression without commas."""
+    n_den = max(1, frames - 1)
+    if is_plate:
+        if idx % 2 == 0:
+            z_expr = f"1.00+0.05*(on/{n_den})"
+        else:
+            z_expr = f"1.06-0.05*(on/{n_den})"
+        return (
+            f"zoompan=z='{z_expr}':"
+            f"x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':"
+            f"d={frames}:s={width}x{height}:fps={fps}"
+        )
+
+    mode = idx % 6
+    if mode == 0:
+        z_expr = f"1.00+0.15*(on/{n_den})"
+        x_expr = "iw/2-(iw/zoom/2)"
+        y_expr = "ih/2-(ih/zoom/2)"
+    elif mode == 1:
+        z_expr = f"1.06+0.10*(on/{n_den})"
+        x_expr = f"(iw-iw/zoom)*(0.20+0.60*(on/{n_den}))"
+        y_expr = "ih/2-(ih/zoom/2)"
+    elif mode == 2:
+        z_expr = f"1.16-0.14*(on/{n_den})"
+        x_expr = "iw/2-(iw/zoom/2)"
+        y_expr = "ih/2-(ih/zoom/2)"
+    elif mode == 3:
+        z_expr = f"1.06+0.10*(on/{n_den})"
+        x_expr = f"(iw-iw/zoom)*(0.80-0.60*(on/{n_den}))"
+        y_expr = "ih/2-(ih/zoom/2)"
+    elif mode == 4:
+        z_expr = f"1.06+0.10*(on/{n_den})"
+        x_expr = f"(iw-iw/zoom)*(0.35+0.30*(on/{n_den}))"
+        y_expr = f"(ih-ih/zoom)*(0.75-0.50*(on/{n_den}))"
+    else:
+        z_expr = f"1.15-0.10*(on/{n_den})"
+        x_expr = "iw/2-(iw/zoom/2)"
+        y_expr = f"(ih-ih/zoom)*(0.20+0.60*(on/{n_den}))"
+
+    return f"zoompan=z='{z_expr}':x='{x_expr}':y='{y_expr}':d={frames}:s={width}x{height}:fps={fps}"
+
+
 def render_final_video(
     beat_timeline: list[dict[str, Any]],
     beat_visuals: dict[str, Path],
@@ -1343,7 +1464,7 @@ def render_final_video(
     work_dir: Path,
     video_out_path: Path,
 ) -> dict[str, Any]:
-    """Assemble motion segments, mux audio, burn ASS captions, and run ffprobe QA."""
+    """Assemble pro Ken Burns + xfade transitions/VFX segments, mux audio, burn ASS captions, and run ffprobe QA."""
     segs_dir = work_dir / "segs"
     segs_dir.mkdir(parents=True, exist_ok=True)
 
@@ -1351,39 +1472,62 @@ def render_final_video(
     total_beats = len(beat_timeline)
     audio_dur = probe_duration(final_audio)
 
-    # Calculate per-segment duration so video matches final_audio duration cleanly
+    slot_durs: list[float] = []
+    cum_starts: list[float] = [0.0]
+    for idx, bt in enumerate(beat_timeline):
+        start_t = 0.0 if idx == 0 else bt["start"]
+        next_start = beat_timeline[idx + 1]["start"] if idx + 1 < total_beats else audio_dur
+        slot_dur = max(1.2, next_start - start_t)
+        slot_durs.append(slot_dur)
+        cum_starts.append(cum_starts[-1] + slot_dur)
+
+    trans_d = round(min(0.46, min(slot_durs) * 0.30), 3) if total_beats >= 2 else 0.0
+    use_xfade = total_beats >= 2 and trans_d >= 0.20
+    offsets: list[float] = []
+    render_durs: list[float] = []
+    if use_xfade:
+        for idx in range(total_beats - 1):
+            offsets.append(max(0.4, round(cum_starts[idx + 1] - (trans_d * 0.5), 3)))
+        render_durs.append(round(offsets[0] + trans_d + 0.08, 3))
+        for idx in range(1, total_beats - 1):
+            render_durs.append(round(slot_durs[idx] + trans_d + 0.08, 3))
+        render_durs.append(max(1.0, round(audio_dur - offsets[-1], 3)))
+    else:
+        render_durs = [round(d, 3) for d in slot_durs]
+
     for idx, bt in enumerate(beat_timeline):
         bid = bt["id"]
-        next_start = beat_timeline[idx + 1]["start"] if idx + 1 < total_beats else audio_dur
-        start_t = 0.0 if idx == 0 else bt["start"]
-        seg_dur = max(1.0, round(next_start - start_t, 3))
+        seg_dur = render_durs[idx]
         frames = max(profile.fps, int(round(seg_dur * profile.fps)))
         img_path = beat_visuals[bid]
         seg_mp4 = segs_dir / f"seg_{idx:02d}.mp4"
 
         is_plate = img_path.suffix.lower() == ".png"
-        zoom_step = 0.0005 if is_plate else 0.0010
-        max_zoom = 1.07 if is_plate else 1.16
-
-        if idx % 2 == 0:
-            zp_expr = (
-                f"zoompan=z='min(zoom+{zoom_step},{max_zoom})':"
-                f"x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':"
-                f"d={frames}:s={profile.width}x{profile.height}:fps={profile.fps}"
-            )
-        else:
-            zp_expr = (
-                f"zoompan=z='if(lte(zoom,1.0),{max_zoom},max(1.0,zoom-{zoom_step}))':"
-                f"x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':"
-                f"d={frames}:s={profile.width}x{profile.height}:fps={profile.fps}"
-            )
+        zp_expr = _build_ken_burns_expr(
+            idx=idx,
+            frames=frames,
+            width=profile.width,
+            height=profile.height,
+            fps=profile.fps,
+            is_plate=is_plate,
+        )
 
         pre_w = int(profile.width * 1.2)
         pre_h = int(profile.height * 1.2)
+        post_fx: list[str] = []
+        if not is_plate:
+            post_fx.append("eq=contrast=1.06:saturation=1.12,unsharp=5:5:0.40:5:5:0.0,vignette=PI/5")
+        if idx == 0:
+            post_fx.append("fade=t=in:st=0:d=0.35")
+        if idx == total_beats - 1:
+            fade_out_st = max(0.1, round(seg_dur - 0.40, 3))
+            post_fx.append(f"fade=t=out:st={fade_out_st:.3f}:d=0.40")
+        fx_chain = ("," + ",".join(post_fx)) if post_fx else ""
+
         vf = (
             f"scale={pre_w}:{pre_h}:force_original_aspect_ratio=increase,"
             f"crop={pre_w}:{pre_h},"
-            f"{zp_expr},setsar=1,format=yuv420p"
+            f"{zp_expr}{fx_chain},setsar=1,format=yuv420p"
         )
         seg_args = [
             "-vf",
@@ -1395,7 +1539,7 @@ def render_final_video(
             "-preset",
             "veryfast",
             "-crf",
-            "19",
+            "18",
             "-pix_fmt",
             "yuv420p",
             "-r",
@@ -1412,11 +1556,56 @@ def render_final_video(
         seg_paths.append(seg_mp4)
         print(f"SEG_OK {idx + 1}/{total_beats}: {seg_mp4.name} ({seg_dur:.2f}s)")
 
-    seg_list = work_dir / "video_concat.txt"
-    seg_list.write_text("\n".join(f"file '{p.as_posix()}'" for p in seg_paths), encoding="utf-8")
-
     silent_mp4 = work_dir / "silent_concat.mp4"
-    run_ffmpeg(["-f", "concat", "-safe", "0", "-i", str(seg_list), "-c", "copy", str(silent_mp4)])
+    xfade_applied = False
+    if use_xfade:
+        try:
+            cmd_inputs: list[str] = []
+            filter_chains: list[str] = []
+            for k, sp in enumerate(seg_paths):
+                cmd_inputs.extend(["-i", str(sp)])
+                filter_chains.append(f"[{k}:v]fps={profile.fps},settb=1/90000,format=yuv420p[vin{k}]")
+
+            prev_label = "vin0"
+            used_transitions: list[str] = []
+            for k in range(len(seg_paths) - 1):
+                tr = _PRO_XFADE_TRANSITIONS[k % len(_PRO_XFADE_TRANSITIONS)]
+                used_transitions.append(tr)
+                out_label = "vout" if k == len(seg_paths) - 2 else f"vx{k}"
+                filter_chains.append(
+                    f"[{prev_label}][vin{k + 1}]xfade=transition={tr}:duration={trans_d:.3f}:offset={offsets[k]:.3f}[{out_label}]"
+                )
+                prev_label = out_label
+
+            run_ffmpeg(
+                [
+                    *cmd_inputs,
+                    "-filter_complex",
+                    ";".join(filter_chains),
+                    "-map",
+                    "[vout]",
+                    "-c:v",
+                    "libx264",
+                    "-preset",
+                    "veryfast",
+                    "-crf",
+                    "17",
+                    "-pix_fmt",
+                    "yuv420p",
+                    "-r",
+                    str(profile.fps),
+                    str(silent_mp4),
+                ]
+            )
+            xfade_applied = True
+            print(f"PRO_EDIT_XFADE_OK: {len(used_transitions)} transitions ({', '.join(used_transitions)})")
+        except Exception as exc:
+            print(f"XFADE_FALLBACK_WARN: reverting to hard concat ({exc})")
+
+    if not xfade_applied:
+        seg_list = work_dir / "video_concat.txt"
+        seg_list.write_text("\n".join(f"file '{p.as_posix()}'" for p in seg_paths), encoding="utf-8")
+        run_ffmpeg(["-f", "concat", "-safe", "0", "-i", str(seg_list), "-c", "copy", str(silent_mp4)])
 
     # Escape ASS path cleanly for FFmpeg filtergraph (works on both Linux & Windows)
     ass_escaped = ass_path.resolve().as_posix().replace(":", "\\:")

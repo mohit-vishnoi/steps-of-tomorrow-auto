@@ -6,6 +6,7 @@ Copyright-Free / Royalty-Free Background Music Attribution (Steps of Tomorrow)
    - 02_Bollywood_Tragic_Piano_Violins_Mixkit614.mp3 (Mixkit #614 - Slow Tragic Piano & Violins)
    - 03_Dard_Solo_Violin_Piano_Mixkit601.mp3 (Mixkit #601 - Solo Violin, Cello & Piano)
    - 04_Emotional_Strings_Climax_Mixkit714.mp3 (Mixkit #714 - Emotional Piano & Strings)
+   - sfx/transition_whoosh.mp3 (Mixkit #1492 - Soft Air Whoosh Transition SFX)
    License URL: https://mixkit.co/license/
 
 2. Incompetech - Kevin MacLeod (CC BY 4.0 International):

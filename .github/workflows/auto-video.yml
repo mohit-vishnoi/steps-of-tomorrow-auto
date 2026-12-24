@@ -11,12 +11,13 @@ on:
   workflow_dispatch:
     inputs:
       video_type:
-        description: 'Video format (short = 9:16 ~2m, long = 16:9 ~10m)'
+        description: 'Video format (auto = Sun dual long+short / Mon-Sat short only)'
         type: choice
         options:
+          - auto
           - short
           - long
-        default: short
+        default: auto
         required: true
       topic:
         description: 'Custom Hindi topic across any genre (blank = AI picks a fresh topic)'
@@ -95,7 +96,7 @@ jobs:
           YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
           PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
-          VIDEO_TYPE: ${{ github.event.inputs.video_type || 'short' }}
+          VIDEO_TYPE: ${{ github.event.inputs.video_type || 'auto' }}
           CUSTOM_TOPIC: ${{ github.event.inputs.topic || '' }}
           VIRAL_TIME_IST: ${{ github.event.inputs.viral_time_ist || vars.VIRAL_TIME_IST || 'auto' }}
           BUFFER_HOURS: ${{ vars.BUFFER_HOURS || '0' }}
@@ -130,7 +131,7 @@ jobs:
           YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
           PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
-          VIDEO_TYPE: ${{ github.event.inputs.video_type || 'short' }}
+          VIDEO_TYPE: ${{ github.event.inputs.video_type || 'auto' }}
           CUSTOM_TOPIC: ${{ github.event.inputs.topic || '' }}
           VIRAL_TIME_IST: ${{ github.event.inputs.viral_time_ist || vars.VIRAL_TIME_IST || 'auto' }}
           BUFFER_HOURS: ${{ vars.BUFFER_HOURS || '0' }}

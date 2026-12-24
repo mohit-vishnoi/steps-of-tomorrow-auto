@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet("help", "status", "setup", "auth", "channel", "videos", "verify", "upload", "update", "caption", "thumbnail")]
+    [ValidateSet("help", "status", "setup", "auth", "channel", "videos", "verify", "upload", "update", "delete", "caption", "thumbnail")]
     [string]$Action,
 
     [string]$ClientSecretPath,
@@ -686,4 +686,22 @@ switch ($Action) {
     }
     "caption" { Invoke-CaptionUpload }
     "thumbnail" { Invoke-ThumbnailUpload }
+    "delete" {
+        if (-not $VideoId) { throw "VideoId is required for -Action delete." }
+        $tok = Get-AccessToken
+        $client = [System.Net.Http.HttpClient]::new()
+        try {
+            $req = [System.Net.Http.HttpRequestMessage]::new(
+                [System.Net.Http.HttpMethod]::Delete,
+                ("https://www.googleapis.com/youtube/v3/videos?id={0}" -f [Uri]::EscapeDataString($VideoId))
+            )
+            $req.Headers.Authorization = [System.Net.Http.Headers.AuthenticationHeaderValue]::new("Bearer", $tok)
+            $resp = $client.SendAsync($req).GetAwaiter().GetResult()
+            $txt = $resp.Content.ReadAsStringAsync().GetAwaiter().GetResult()
+            if (-not $resp.IsSuccessStatusCode) { throw "Video delete failed ($($resp.StatusCode)): $txt" }
+            Write-Output "DELETE_OK: VideoId=$VideoId"
+        } finally {
+            $client.Dispose()
+        }
+    }
 }
