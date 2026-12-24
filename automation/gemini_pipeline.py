@@ -176,7 +176,14 @@ def probe_duration(media_path: Path) -> float:
 
 
 def _get_genai_client(api_key: str) -> genai.Client:
-    return genai.Client(api_key=api_key, http_options={"api_version": "v1beta", "timeout": 90_000})
+    return genai.Client(
+        api_key=api_key,
+        http_options={
+            "api_version": "v1beta",
+            "timeout": 45_000,
+            "retry_options": {"attempts": 1},
+        },
+    )
 
 
 def generate_episode_plan(
@@ -240,6 +247,7 @@ STRICT PRODUCTION RULES:
     last_err: Exception | None = None
     for model in TEXT_MODELS:
         try:
+            print(f"TEXT_MODEL_TRY: {model}")
             interaction = client.interactions.create(
                 model=model,
                 input=prompt,
@@ -248,11 +256,12 @@ STRICT PRODUCTION RULES:
                     "mime_type": "application/json",
                     "schema": EPISODE_SCHEMA,
                 },
-                timeout=90.0,
+                timeout=60.0,
             )
             plan = json.loads(interaction.output_text)
             if not plan.get("beats"):
                 raise RuntimeError(f"Model {model} returned empty beats.")
+            print(f"TEXT_MODEL_OK: {model}")
             return plan
         except Exception as exc:
             last_err = exc
@@ -286,7 +295,7 @@ def _unary_tts(client: genai.Client, model: str, text: str, raw_wav: Path) -> No
         ],
         response_format={"type": "audio"},
         generation_config={"speech_config": [{"voice": TTS_VOICE}]},
-        timeout=90.0,
+        timeout=45.0,
     )
     if not interaction.output_audio or not interaction.output_audio.data:
         raise RuntimeError(f"{model} returned no output_audio payload.")
@@ -438,6 +447,7 @@ def synthesize_beats(
         ok = False
         for model in TTS_UNARY_MODELS:
             try:
+                print(f"TTS_UNARY_TRY: {bid} via {model}")
                 _unary_tts(client, model, b["hindi_narration"], raw_wav)
                 ok = True
                 print(f"TTS_UNARY_OK: {bid} via {model}")
@@ -523,7 +533,7 @@ def _transcribe_beat(client: genai.Client, trim_wav: Path) -> list[dict[str, Any
                         "language_codes": ["hi-IN"],
                     }
                 },
-                timeout=90.0,
+                timeout=45.0,
             )
             words: list[dict[str, Any]] = []
             for step in getattr(interaction, "steps", None) or []:
@@ -704,7 +714,9 @@ def build_dialogue_and_subtitles(
     timeline: list[dict[str, Any]] = []
 
     for idx, b in enumerate(beat_records):
+        print(f"TRANSCRIBE_TRY: {b['id']}")
         words = _transcribe_beat(client, Path(b["trim_wav"]))
+        print(f"TRANSCRIBE_DONE: {b['id']} words={len(words)}")
         dur = float(b["duration"])
         timeline.append(
             {
