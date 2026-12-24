@@ -131,10 +131,17 @@ def _produce_single_episode(
     yt_client: YouTubeClient | None,
     sched_status: ScheduleStatus | None,
     publish_at_override: str = "",
+    viral_hits: list[str] | None = None,
 ) -> list[str]:
     profile = load_render_profile(kind)
     print(f"PRODUCER_START: type={profile.kind} | known_titles={len(known_titles)} | dry_run={args.dry_run}")
-    plan = generate_episode_plan(api_key, profile, known_titles, custom_topic=args.topic)
+    plan = generate_episode_plan(
+        api_key,
+        profile,
+        known_titles,
+        custom_topic=args.topic,
+        viral_hits=viral_hits,
+    )
     slug = "".join(ch if ch.isalnum() or ch in "-_" else "-" for ch in plan["slug"].lower()).strip("-") or "auto-episode"
 
     work_dir = ROOT_DIR / "build_tmp" / slug
@@ -326,6 +333,7 @@ def _produce_single_episode(
     summary_lines = [
         f"## Steps of Tomorrow — Auto Producer ({profile.kind.upper()})",
         f"- **Title:** {plan['title']}",
+        f"- **Trend Strategy:** `{plan.get('trend_source') or 'trending+channel-viral'}`",
         f"- **Duration / Size:** {qa_report['duration_sec']}s · {qa_report['size_mb']} MB · {sub_info['cue_count']} Hindi cues · {qa_report.get('shot_count', 0)} visual cuts",
         f"- **Broadcast & Frame QA:** `{frame_qa.get('frames_checked', 0)}` frames (`min_luma={frame_qa.get('min_luma')}`, `avg_luma={frame_qa.get('avg_luma')}`) · `{frame_qa.get('lufs')} LUFS` · `TP={frame_qa.get('true_peak_db')}dBTP` · `min_beat_rms={frame_qa.get('min_beat_rms_db')}dB`",
         f"- **Status:** `{upload_status}`",
@@ -421,13 +429,20 @@ def main() -> int:
         os.environ.get(k, "").strip() for k in ("YT_CLIENT_ID", "YT_CLIENT_SECRET", "YT_REFRESH_TOKEN")
     )
 
+    viral_hits: list[str] = []
     if not args.dry_run or has_yt_creds:
         yt_client = YouTubeClient(YouTubeCredentials.from_env())
         recent_videos = yt_client.list_recent_videos(max_results=45)
+        ranked: list[tuple[int, str]] = []
         for v in recent_videos:
             t = (v.get("snippet") or {}).get("title")
             if t and t not in known_titles:
                 known_titles.append(t)
+            vc = int(((v.get("statistics") or {}).get("viewCount")) or 0)
+            if t and vc > 0:
+                ranked.append((vc, str(t)))
+        ranked.sort(reverse=True)
+        viral_hits = [f"{title} ({vc} views)" for vc, title in ranked[:5]]
 
         sched_status = yt_client.analyze_channel_schedule(
             recent_videos=recent_videos,
@@ -510,6 +525,7 @@ def main() -> int:
             yt_client=yt_client,
             sched_status=sched_status,
             publish_at_override=pub_override,
+            viral_hits=viral_hits,
         )
         if all_summary_lines:
             all_summary_lines.append("")

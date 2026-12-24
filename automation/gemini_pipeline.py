@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta
 import asyncio
 import base64
 import json
@@ -12,9 +13,11 @@ import struct
 import subprocess
 import time
 import wave
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any
 
+import requests
 import websockets
 from google import genai
 
@@ -40,6 +43,7 @@ EPISODE_SCHEMA: dict[str, Any] = {
         "slug": {"type": "string"},
         "title": {"type": "string"},
         "topic_summary": {"type": "string"},
+        "trend_source": {"type": "string"},
         "bgm_id": {"type": "string", "enum": [*list(BGM_TRACKS.keys()), "auto_download"]},
         "bgm_query": {"type": "string"},
         "description_intro": {"type": "string"},
@@ -203,26 +207,116 @@ def _get_genai_client(api_key: str) -> genai.Client:
     )
 
 
+def _parse_rss_titles(xml_text: str, limit: int = 12) -> list[str]:
+    titles: list[str] = []
+    try:
+        root = ET.fromstring(xml_text)
+        for item in root.findall(".//item/title"):
+            txt = (item.text or "").strip()
+            if txt and txt.lower() not in ("daily search trends", "rss"):
+                titles.append(txt)
+                if len(titles) >= limit:
+                    break
+    except Exception:
+        pass
+    return titles
+
+
+def fetch_trending_topics_context() -> dict[str, list[str]]:
+    """Fetch live trending search/science/space topics across Google Trends, Wikimedia, and NASA/Science RSS."""
+    headers = {"User-Agent": "StepsOfTomorrowAutoProducer/1.0"}
+    signals: dict[str, list[str]] = {
+        "google_trends_in": [],
+        "wiki_hi": [],
+        "wiki_en": [],
+        "science_news": [],
+    }
+
+    try:
+        r = requests.get("https://trends.google.com/trending/rss?geo=IN", headers=headers, timeout=6)
+        if r.ok:
+            signals["google_trends_in"] = _parse_rss_titles(r.text, limit=12)
+    except Exception:
+        pass
+
+    yest = (datetime.utcnow() - timedelta(days=1)).strftime("%Y/%m/%d")
+    for key, wiki_lang in (("wiki_hi", "hi.wikipedia"), ("wiki_en", "en.wikipedia")):
+        try:
+            url = f"https://wikimedia.org/api/rest_v1/metrics/pageviews/top/{wiki_lang}/all-access/{yest}"
+            r = requests.get(url, headers=headers, timeout=6)
+            if r.ok:
+                arts = (r.json().get("items") or [{}])[0].get("articles") or []
+                clean: list[str] = []
+                for a in arts:
+                    t = str(a.get("article") or "").replace("_", " ").strip()
+                    if not t or ":" in t or t.lower() in ("main page", "मुख्य पृष्ठ", "wikipedia"):
+                        continue
+                    clean.append(t)
+                    if len(clean) >= 12:
+                        break
+                signals[key] = clean
+        except Exception:
+            pass
+
+    for feed_url in (
+        "https://www.nasa.gov/news-release/feed/",
+        "https://www.sciencedaily.com/rss/space_time.xml",
+    ):
+        if len(signals["science_news"]) >= 12:
+            break
+        try:
+            r = requests.get(feed_url, headers=headers, timeout=6)
+            if r.ok:
+                signals["science_news"].extend(_parse_rss_titles(r.text, limit=6))
+        except Exception:
+            pass
+
+    print(
+        "TRENDING_SIGNALS_OK: "
+        f"gtrends_in={len(signals['google_trends_in'])} | "
+        f"wiki_hi={len(signals['wiki_hi'])} | wiki_en={len(signals['wiki_en'])} | "
+        f"science={len(signals['science_news'])}"
+    )
+    return signals
+
+
 def generate_episode_plan(
     api_key: str,
     profile: RenderProfile,
     existing_titles: list[str],
     custom_topic: str = "",
+    viral_hits: list[str] | None = None,
 ) -> dict[str, Any]:
-    """Generate a complete Hindi space script, visual cues, and YouTube metadata JSON."""
+    """Generate a complete Hindi viral/trending script, visual cues, and YouTube metadata JSON."""
     client = _get_genai_client(api_key)
     recent_block = "\n".join(f"- {t}" for t in existing_titles[:35]) or "- (none)"
     bgm_menu = "\n".join(f"- {k}: {v['mood']}" for k, v in BGM_TRACKS.items())
     is_short = profile.kind == "short"
-    topic_directive = (
-        f'MANDATORY USER TOPIC: "{custom_topic.strip()}"'
-        if custom_topic.strip()
-        else (
-            "Pick ONE brand-new, high-curiosity, viral Hindi topic NOT covered by any title below. "
-            "You may choose across space/astronomy, incredible Indian or world history, "
-            "mind-blowing science/technology, deep ocean/Earth mysteries, or powerful motivational real-life stories."
+    if custom_topic.strip():
+        topic_directive = f'MANDATORY USER TOPIC: "{custom_topic.strip()}"'
+    else:
+        trends = fetch_trending_topics_context()
+        trend_lines: list[str] = []
+        if trends["science_news"]:
+            trend_lines.append("Breaking NASA / Space / Science News: " + "; ".join(trends["science_news"][:8]))
+        if trends["google_trends_in"]:
+            trend_lines.append("Live Google Trends India: " + "; ".join(trends["google_trends_in"][:10]))
+        if trends["wiki_hi"]:
+            trend_lines.append("Trending Hindi Searches: " + "; ".join(trends["wiki_hi"][:8]))
+        if trends["wiki_en"]:
+            trend_lines.append("Trending Global Topics: " + "; ".join(trends["wiki_en"][:8]))
+        if viral_hits:
+            trend_lines.append("Channel Proven High-View Viral Patterns: " + "; ".join(viral_hits[:5]))
+        trends_block = "\n".join(f"  * {x}" for x in trend_lines) or "  * Deep cosmic mysteries, black holes, exoplanets, breaking space science"
+        topic_directive = (
+            "MANDATORY VIRAL & TRENDING SELECTION RULE:\n"
+            "Select the SINGLE highest-viral-potential TRENDING topic right now inspired by the live signals below, "
+            "fitted to Steps of Tomorrow's high-retention curiosity style (space/astronomy discoveries, cosmic phenomena, "
+            "future tech/AI breakthroughs, viral historical mysteries, or extreme Earth/ocean wonders) and strictly NOT "
+            "overlapping any already-published title below. Explain your choice briefly in `trend_source` "
+            "(and keep `topic_summary` concise <= 42 chars for the on-screen top hook badge).\n"
+            f"LIVE TRENDING & VIRAL SIGNALS:\n{trends_block}"
         )
-    )
 
     prompt = f"""You are the head Hindi writer & creative producer for YouTube channel "Steps of Tomorrow".
 Create a complete, factually accurate, deeply engaging Hindi {"YouTube Shorts (9:16 vertical documentary, strictly 2 minutes 15 seconds to 2 minutes 45 seconds long)" if is_short else "Long Documentary Video (16:9 widescreen, ~8 to 12 minutes)"} episode plan.

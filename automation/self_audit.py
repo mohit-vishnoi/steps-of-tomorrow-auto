@@ -20,7 +20,7 @@ from .config import (
     SHORT_MIN_SECONDS,
     SHORT_PROFILE,
 )
-from .gemini_pipeline import _condition_beat_wav, _measure_wav_rms_db, run_ffmpeg
+from .gemini_pipeline import _condition_beat_wav, _measure_wav_rms_db, _parse_rss_titles, run_ffmpeg
 from .media_builder import mix_master_audio, verify_rendered_video
 from .run_pipeline import _decide_run_kinds, _pick_sunday_long_publish_at
 
@@ -52,6 +52,10 @@ def run_self_audit(check_youtube: bool = False) -> dict[str, Any]:
     _assert(_decide_run_kinds("long", monday, "") == ["long"], "Explicit long override failed")
     sun_long_time = _pick_sunday_long_publish_at(sunday, "2027-01-03T18:15:00+05:30")
     _assert("T" in sun_long_time and "+05:30" in sun_long_time, f"Invalid Sunday long schedule: {sun_long_time}")
+
+    # 2b. Trending RSS XML parser check
+    sample_rss = "<rss><channel><item><title>Daily Search Trends</title></item><item><title>NASA Webb Exoplanet</title></item></channel></rss>"
+    _assert(_parse_rss_titles(sample_rss) == ["NASA Webb Exoplanet"], "RSS trending parser failed")
 
     # 3. Audio conditioning no-cut preservation + broadcast mix + QA positive/negative verification
     audit_dir = ROOT_DIR / "build_tmp" / "_self_audit"
