@@ -1,0 +1,266 @@
+"""Fast zero-quota self-audit verifying workflow invariants, Sunday dual rule, and audio/visual QA checks."""
+
+from __future__ import annotations
+
+import shutil
+import sys
+from datetime import date, datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from .config import (
+    BGM_TRACKS,
+    DEFAULT_TRANSITION_SFX_PATH,
+    IST,
+    LONG_IMAGES_PER_PHOTO_BEAT,
+    LONG_PROFILE,
+    ROOT_DIR,
+    SHORT_IMAGES_PER_PHOTO_BEAT,
+    SHORT_MAX_SECONDS,
+    SHORT_MIN_SECONDS,
+    SHORT_PROFILE,
+)
+from .gemini_pipeline import _condition_beat_wav, _measure_wav_rms_db, run_ffmpeg
+from .media_builder import mix_master_audio, verify_rendered_video
+from .run_pipeline import _decide_run_kinds, _pick_sunday_long_publish_at
+
+
+def _assert(cond: bool, msg: str) -> None:
+    if not cond:
+        raise AssertionError(f"AUDIT_ASSERT_FAILED: {msg}")
+
+
+def run_self_audit(check_youtube: bool = False) -> dict[str, Any]:
+    """Run deterministic config, audio conditioning, Sunday rule, and FFmpeg QA detection tests."""
+    # 1. Config & bundled media asset invariants
+    _assert(SHORT_PROFILE.ass_margin_v >= 500, f"Short marginV too low: {SHORT_PROFILE.ass_margin_v}")
+    _assert(120.0 < SHORT_MIN_SECONDS < SHORT_MAX_SECONDS < 180.0, "Short bounds not strictly 2-3m")
+    _assert(SHORT_IMAGES_PER_PHOTO_BEAT >= 2, "Shorts multi-image density < 2")
+    _assert(LONG_IMAGES_PER_PHOTO_BEAT >= 3, "Long multi-image density < 3")
+    _assert(DEFAULT_TRANSITION_SFX_PATH.exists(), f"Missing bundled SFX: {DEFAULT_TRANSITION_SFX_PATH}")
+    for key, info in BGM_TRACKS.items():
+        p = Path(str(info["path"]))
+        _assert(p.exists(), f"Missing BGM track {key}: {p}")
+
+    # 2. Sunday Dual Rule logic checks (Sunday -> short+long, Mon-Sat -> short only)
+    sunday = date(2027, 1, 3)  # Sunday
+    monday = date(2027, 1, 4)  # Monday
+    _assert(sunday.weekday() == 6 and monday.weekday() == 0, "Weekday sanity check failed")
+    _assert(_decide_run_kinds("auto", sunday, "") == ["short", "long"], "Sunday auto did not return short+long")
+    _assert(_decide_run_kinds("auto", monday, "") == ["short"], "Monday auto did not return short only")
+    _assert(_decide_run_kinds("auto", sunday, "custom topic") == ["short"], "Custom topic auto should stay single")
+    _assert(_decide_run_kinds("long", monday, "") == ["long"], "Explicit long override failed")
+    sun_long_time = _pick_sunday_long_publish_at(sunday, "2027-01-03T18:15:00+05:30")
+    _assert("T" in sun_long_time and "+05:30" in sun_long_time, f"Invalid Sunday long schedule: {sun_long_time}")
+
+    # 3. Audio conditioning no-cut preservation + broadcast mix + QA positive/negative verification
+    audit_dir = ROOT_DIR / "build_tmp" / "_self_audit"
+    if audit_dir.exists():
+        shutil.rmtree(audit_dir, ignore_errors=True)
+    audit_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        raw_tone = audit_dir / "tone_raw.wav"
+        trim_tone = audit_dir / "tone_trim.wav"
+        cond_tone = audit_dir / "tone_cond.wav"
+        # 1.6s soft-tail voice-frequency test tone surrounded by brief leading/trailing silence
+        run_ffmpeg(
+            [
+                "-f",
+                "lavfi",
+                "-i",
+                "sine=frequency=440:duration=1.6:sample_rate=24000",
+                "-af",
+                "afade=t=in:st=0:d=0.15,afade=t=out:st=1.2:d=0.4",
+                "-ar",
+                "24000",
+                "-ac",
+                "1",
+                str(raw_tone),
+            ]
+        )
+        cond_dur = _condition_beat_wav(raw_tone, trim_tone, cond_tone)
+        _assert(cond_dur >= 1.45, f"Over-aggressive silenceremove clipped speech: {cond_dur:.2f}s")
+        _assert(_measure_wav_rms_db(cond_tone) > -26.0, "Conditioned tone RMS unexpectedly quiet")
+
+        # Broadcast audio mix with bundled transition SFX + True Peak limiter
+        master_dlg = audit_dir / "master.wav"
+        run_ffmpeg(
+            [
+                "-f",
+                "lavfi",
+                "-i",
+                "sine=frequency=320:duration=4.2:sample_rate=48000",
+                "-ar",
+                "48000",
+                "-ac",
+                "2",
+                str(master_dlg),
+            ]
+        )
+        mixed_wav = audit_dir / "mixed.wav"
+        bgm_path = Path(str(BGM_TRACKS["lightless_dawn"]["path"]))
+        mix_dur = mix_master_audio(master_dlg, bgm_path, [(2.0, DEFAULT_TRANSITION_SFX_PATH)], mixed_wav)
+        _assert(abs(mix_dur - 4.2) <= 0.15, f"Mixed audio duration mismatch: {mix_dur:.2f}s")
+
+        # Synthetic 4.2s test ASS & bright animated gradient MP4 -> MUST PASS broadcast QA
+        ass_test = audit_dir / "test.ass"
+        ass_test.write_text(
+            "[Script Info]\nScriptType: v4.00+\nPlayResX: 360\nPlayResY: 640\n\n"
+            "[V4+ Styles]\n"
+            "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, "
+            "Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, "
+            "Alignment, MarginL, MarginR, MarginV, Encoding\n"
+            "Style: Default,Sans,28,&H00FFFFFF,&H0000FFFF,&H00000000,&H99040814,-1,0,0,0,100,100,0,0,1,2,1,2,20,20,170,1\n\n"
+            "[Events]\n"
+            "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"
+            "Dialogue: 0,0:00:00.20,0:00:04.00,Default,,0,0,0,,Steps of Tomorrow Audit\n",
+            encoding="utf-8",
+        )
+        # Keep Synthetic profile matching video test dimensions
+        from dataclasses import replace
+
+        test_prof = replace(SHORT_PROFILE, width=360, height=640, fps=24)
+        timeline = [
+            {"id": "beat_01", "start": 0.2, "end": 2.1},
+            {"id": "beat_02", "start": 2.1, "end": 4.0},
+        ]
+
+        good_mp4 = audit_dir / "good.mp4"
+        run_ffmpeg(
+            [
+                "-f",
+                "lavfi",
+                "-i",
+                "testsrc2=size=360x640:rate=24:duration=4.2",
+                "-i",
+                str(mixed_wav),
+                "-c:v",
+                "libx264",
+                "-preset",
+                "ultrafast",
+                "-pix_fmt",
+                "yuv420p",
+                "-c:a",
+                "aac",
+                "-ar",
+                "48000",
+                "-shortest",
+                str(good_mp4),
+            ]
+        )
+        good_qa = verify_rendered_video(
+            good_mp4,
+            expected_audio_dur=4.2,
+            beat_timeline=timeline,
+            profile=test_prof,
+            work_dir=audit_dir,
+            enforce_short_bounds=False,
+        )
+        _assert(good_qa["overall_qa_ok"], f"Clean broadcast sample failed audit: {good_qa}")
+
+        # Negative test A: 1.5s Blackout injection in middle -> MUST FAIL frame QA
+        black_mp4 = audit_dir / "blackout.mp4"
+        run_ffmpeg(
+            [
+                "-f",
+                "lavfi",
+                "-i",
+                "testsrc2=size=360x640:rate=24:duration=4.2",
+                "-i",
+                str(mixed_wav),
+                "-vf",
+                "drawbox=x=0:y=0:w=iw:h=ih:color=black@1.0:t=fill:enable='between(t,1.2,3.0)'",
+                "-c:v",
+                "libx264",
+                "-preset",
+                "ultrafast",
+                "-pix_fmt",
+                "yuv420p",
+                "-c:a",
+                "aac",
+                "-ar",
+                "48000",
+                "-shortest",
+                str(black_mp4),
+            ]
+        )
+        black_qa = verify_rendered_video(
+            black_mp4,
+            expected_audio_dur=4.2,
+            beat_timeline=timeline,
+            profile=test_prof,
+            work_dir=audit_dir,
+            enforce_short_bounds=False,
+        )
+        _assert(not black_qa["frame_qa_ok"], "Blackout detector failed to catch mid-video black frames")
+        _assert(any("blackout" in x for x in black_qa["issues"]), f"Missing blackout issue: {black_qa['issues']}")
+
+        # Negative test B: Dropped/cut voice on beat_02 -> MUST FAIL audio QA
+        cut_mp4 = audit_dir / "voice_cut.mp4"
+        run_ffmpeg(
+            [
+                "-f",
+                "lavfi",
+                "-i",
+                "testsrc2=size=360x640:rate=24:duration=4.2",
+                "-i",
+                str(mixed_wav),
+                "-af",
+                "volume=enable='between(t,2.0,4.2)':volume=0",
+                "-c:v",
+                "libx264",
+                "-preset",
+                "ultrafast",
+                "-pix_fmt",
+                "yuv420p",
+                "-c:a",
+                "aac",
+                "-ar",
+                "48000",
+                "-shortest",
+                str(cut_mp4),
+            ]
+        )
+        cut_qa = verify_rendered_video(
+            cut_mp4,
+            expected_audio_dur=4.2,
+            beat_timeline=timeline,
+            profile=test_prof,
+            work_dir=audit_dir,
+            enforce_short_bounds=False,
+        )
+        _assert(not cut_qa["audio_qa_ok"], "Audio continuity verifier failed to catch dropped beat_02 dialogue")
+        _assert("beat_02" in cut_qa["bad_audio_beats"], f"Did not flag beat_02: {cut_qa}")
+
+        yt_info: dict[str, Any] = {"checked": False}
+        if check_youtube:
+            from .youtube_client import YouTubeClient, YouTubeCredentials
+
+            yt = YouTubeClient(YouTubeCredentials.from_env())
+            vids = yt.list_recent_videos(max_results=15)
+            st = yt.analyze_channel_schedule(vids)
+            yt_info = {
+                "checked": True,
+                "today_ist": str(st.today_ist),
+                "today_covered": st.today_covered,
+                "scheduled_until": str(st.max_scheduled_date),
+                "viral_source": st.viral_source,
+                "recent_count": len(vids),
+            }
+            print(f"AUDIT_YT_OK: {yt_info}")
+
+        print(
+            f"SELF_AUDIT_ALL_OK: clean_luma={good_qa['avg_luma']} | lufs={good_qa['lufs']} | "
+            f"tp={good_qa['true_peak_db']}dBTP | blackout_caught={black_qa['issues']} | "
+            f"voice_cut_caught={cut_qa['bad_audio_beats']}"
+        )
+        return {"good_qa": good_qa, "black_qa": black_qa, "cut_qa": cut_qa, "youtube": yt_info}
+    finally:
+        shutil.rmtree(audit_dir, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    import os
+
+    has_yt = all(os.environ.get(k, "").strip() for k in ("YT_CLIENT_ID", "YT_CLIENT_SECRET", "YT_REFRESH_TOKEN"))
+    run_self_audit(check_youtube=("--youtube" in sys.argv or has_yt))

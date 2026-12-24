@@ -49,6 +49,11 @@ on:
         type: boolean
         default: false
         required: false
+      audit_only:
+        description: 'Run full workflow & broadcast QA audit checks only (no Gemini generation or upload)'
+        type: boolean
+        default: false
+        required: false
 
 permissions:
   contents: write
@@ -104,12 +109,16 @@ jobs:
           FORCE_RUN: ${{ github.event.inputs.force_run || 'false' }}
           AUTO_DOWNLOAD_BGM: ${{ github.event.inputs.auto_bgm || 'false' }}
           DRY_RUN: ${{ github.event.inputs.dry_run || 'false' }}
+          AUDIT_ONLY: ${{ github.event.inputs.audit_only || 'false' }}
           PYTHONUNBUFFERED: '1'
         run: |
           set -o pipefail
           python -m py_compile automation/*.py
-          python -c "import automation.self_heal, automation.youtube_client, automation.gemini_pipeline, automation.media_builder, automation.run_pipeline"
-          python -u -m automation.run_pipeline 2>&1 | tee /tmp/pipeline.log
+          python -c "import automation.self_heal, automation.youtube_client, automation.gemini_pipeline, automation.media_builder, automation.run_pipeline, automation.self_audit"
+          python -u -m automation.self_audit
+          if [ "${AUDIT_ONLY}" != "true" ]; then
+            python -u -m automation.run_pipeline 2>&1 | tee /tmp/pipeline.log
+          fi
 
       - name: Cloud Self-Healing Agent (diagnose & auto-fix on failure)
         id: heal

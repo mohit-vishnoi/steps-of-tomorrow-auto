@@ -16,6 +16,7 @@ from .gemini_pipeline import (
     build_dialogue_and_subtitles,
     generate_episode_plan,
     load_render_profile,
+    re_synthesize_beats_fallback,
     synthesize_beats,
 )
 from .media_builder import (
@@ -63,7 +64,7 @@ def _build_description(plan: dict[str, Any], sub_info: dict[str, Any], is_long: 
             lines.append(f"• {pt.strip()}")
         lines.append("")
 
-    if is_long and sub_info.get("timeline"):
+    if sub_info.get("timeline"):
         lines.append("⏱️ Chapters:")
         for idx, bt in enumerate(sub_info["timeline"]):
             ts = "00:00" if idx == 0 else _format_chapter_ts(bt["start"])
@@ -88,6 +89,14 @@ def _write_step_summary(markdown_text: str) -> None:
     if summary_file:
         with Path(summary_file).open("a", encoding="utf-8") as fh:
             fh.write(markdown_text + "\n")
+
+
+def _decide_run_kinds(video_type: str, today_ist: Any, custom_topic: str) -> list[str]:
+    if video_type == "auto":
+        if today_ist.weekday() == 6 and not custom_topic.strip():
+            return ["short", "long"]
+        return ["short"]
+    return [video_type]
 
 
 def _pick_sunday_long_publish_at(today_ist: Any, short_publish_at: str) -> str:
@@ -153,6 +162,7 @@ def _produce_single_episode(
         work_dir=work_dir,
         srt_out_path=srt_out,
         ass_out_path=ass_out,
+        hook_badge_text=str(plan.get("topic_summary") or plan.get("title") or ""),
     )
     print("STAGE_3_MEDIA: downloading visuals/BGM/SFX & rendering plates...")
     media_assets = prepare_media_and_audio_assets(
@@ -189,31 +199,56 @@ def _produce_single_episode(
             video_out_path=video_out,
             beat_visual_sequences=media_assets.get("beat_visual_sequences"),
         )
-        print("STAGE_6_VERIFY: auditing rendered MP4 frame-by-frame...")
+        print("STAGE_6_VERIFY: auditing rendered MP4 frame-by-frame, audio continuity & broadcast specs...")
         frame_qa = verify_rendered_video(
             video_out_path=video_out,
             expected_audio_dur=float(qa_report["audio_duration_sec"]),
             beat_timeline=sub_info["timeline"],
             profile=profile,
             work_dir=work_dir,
+            shot_count=int(qa_report.get("shot_count", 0)),
         )
         qa_report["frame_qa"] = frame_qa
-        if frame_qa["frame_qa_ok"]:
+        if frame_qa.get("overall_qa_ok"):
             break
         print(f"VIDEO_QA_REPAIR_TRIGGERED (attempt {render_attempt}): {frame_qa['issues']}")
         if render_attempt == max_render_attempts:
             raise RuntimeError(
-                f"Video failed frame-by-frame QA after {max_render_attempts} attempts: {frame_qa['issues']}"
+                f"Video failed broadcast audio/frame QA after {max_render_attempts} attempts: {frame_qa['issues']}"
             )
-        target_beats = frame_qa.get("bad_beats") or [sub_info["timeline"][-1]["id"]]
-        repair_bad_beat_visuals(
-            bad_beat_ids=target_beats,
-            plan=plan,
-            media_assets=media_assets,
-            profile=profile,
-            work_dir=work_dir,
-            attempt=render_attempt,
-        )
+        bad_audio = list(frame_qa.get("bad_audio_beats") or [])
+        if bad_audio or not frame_qa.get("audio_qa_ok", True):
+            repair_audio_ids = bad_audio or [str(b["id"]) for b in beat_records[-2:]]
+            re_synthesize_beats_fallback(beat_records, repair_audio_ids)
+            sub_info = build_dialogue_and_subtitles(
+                api_key=api_key,
+                beat_records=beat_records,
+                profile=profile,
+                work_dir=work_dir,
+                srt_out_path=srt_out,
+                ass_out_path=ass_out,
+                hook_badge_text=str(plan.get("topic_summary") or plan.get("title") or ""),
+                skip_transcribe_existing=True,
+            )
+            mix_master_audio(
+                master_dialogue=Path(sub_info["master_dialogue"]),
+                bgm_path=Path(media_assets["bgm_path"]),
+                sfx_events=media_assets["sfx_events"],
+                final_audio_out=final_audio_path,
+            )
+            sub_info["bgm_credit"] = media_assets["bgm_credit"]
+        target_beats = list(frame_qa.get("bad_beats") or [])
+        if not target_beats and not frame_qa.get("frame_qa_ok", True):
+            target_beats = [sub_info["timeline"][-1]["id"]]
+        if target_beats:
+            repair_bad_beat_visuals(
+                bad_beat_ids=target_beats,
+                plan=plan,
+                media_assets=media_assets,
+                profile=profile,
+                work_dir=work_dir,
+                attempt=render_attempt,
+            )
 
     description = _build_description(plan, sub_info, is_long=(profile.kind == "long"))
     desc_out.write_text(description, encoding="utf-8")
@@ -291,8 +326,8 @@ def _produce_single_episode(
     summary_lines = [
         f"## Steps of Tomorrow — Auto Producer ({profile.kind.upper()})",
         f"- **Title:** {plan['title']}",
-        f"- **Duration / Size:** {qa_report['duration_sec']}s · {qa_report['size_mb']} MB · {sub_info['cue_count']} Hindi cues",
-        f"- **Frame-by-Frame QA:** `{frame_qa.get('frames_checked', 0)}` frames checked (min_luma={frame_qa.get('min_luma')}, avg_luma={frame_qa.get('avg_luma')})",
+        f"- **Duration / Size:** {qa_report['duration_sec']}s · {qa_report['size_mb']} MB · {sub_info['cue_count']} Hindi cues · {qa_report.get('shot_count', 0)} visual cuts",
+        f"- **Broadcast & Frame QA:** `{frame_qa.get('frames_checked', 0)}` frames (`min_luma={frame_qa.get('min_luma')}`, `avg_luma={frame_qa.get('avg_luma')}`) · `{frame_qa.get('lufs')} LUFS` · `TP={frame_qa.get('true_peak_db')}dBTP` · `min_beat_rms={frame_qa.get('min_beat_rms_db')}dB`",
         f"- **Status:** `{upload_status}`",
     ]
     if sched_status:
@@ -343,7 +378,32 @@ def main() -> int:
         action="store_true",
         default=os.environ.get("DRY_RUN", "false").strip().lower() == "true",
     )
+    parser.add_argument(
+        "--audit-only",
+        action="store_true",
+        default=os.environ.get("AUDIT_ONLY", "false").strip().lower() == "true",
+    )
     args = parser.parse_args()
+
+    if args.audit_only:
+        from .self_audit import run_self_audit
+
+        has_yt_creds_audit = all(
+            os.environ.get(k, "").strip() for k in ("YT_CLIENT_ID", "YT_CLIENT_SECRET", "YT_REFRESH_TOKEN")
+        )
+        res = run_self_audit(check_youtube=has_yt_creds_audit)
+        _write_step_summary(
+            "\n".join(
+                [
+                    "## Steps of Tomorrow — Full Workflow Audit",
+                    f"- **Synthetic Broadcast & Frame QA:** `overall_qa_ok={res['good_qa']['overall_qa_ok']}` (`{res['good_qa']['lufs']} LUFS`, `TP={res['good_qa']['true_peak_db']}dBTP`)",
+                    f"- **Blackout Detector Catch:** `{res['black_qa']['issues']}`",
+                    f"- **Voice Cutoff Detector Catch:** `{res['cut_qa']['bad_audio_beats']}`",
+                    f"- **YouTube Live Check:** `{res['youtube']}`",
+                ]
+            )
+        )
+        return 0
 
     api_key = os.environ.get("GEMINI_API_KEY", "").strip()
     if not api_key:
@@ -423,16 +483,12 @@ def main() -> int:
                 return 0
 
     today_ist = sched_status.today_ist if sched_status is not None else datetime.now(IST).date()
-    is_sunday = today_ist.weekday() == 6
+    run_kinds = _decide_run_kinds(args.type, today_ist, args.topic)
     if args.type == "auto":
-        if is_sunday and not args.topic.strip():
-            run_kinds = ["short", "long"]
+        if run_kinds == ["short", "long"]:
             print(f"SUNDAY_DUAL_RULE: {today_ist} is Sunday -> generating BOTH Short and Long videos.")
         else:
-            run_kinds = ["short"]
             print(f"WEEKDAY_RULE: {today_ist} is {today_ist.strftime('%A')} -> generating SHORT video only.")
-    else:
-        run_kinds = [args.type]
 
     all_summary_lines: list[str] = []
     short_pub_at = (

@@ -4,10 +4,13 @@ from __future__ import annotations
 
 import html as html_lib
 import json
+import math
 import os
 import random
 import re
+import struct
 import subprocess
+import wave
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote_plus
@@ -1256,7 +1259,7 @@ def mix_master_audio(
             f"aformat=sample_fmts=fltp:channel_layouts=stereo,volume=0.18,"
             f"afade=t=in:st=0:d=1.2,afade=t=out:st={fade_start:.3f}:d=2.5[bgm]"
         ),
-        "[0:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,asplit=2[dlg_main][dlg_sc]",
+        "[0:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,highpass=f=75,equalizer=f=3200:width_type=h:width=1800:g=2.0,asplit=2[dlg_main][dlg_sc]",
         "[bgm][dlg_sc]sidechaincompress=threshold=0.025:ratio=6:attack=35:release=350:makeup=1[bgm_ducked]",
     ]
 
@@ -1276,7 +1279,7 @@ def mix_master_audio(
     n_in = len(mix_inputs)
     filter_parts.append(
         f"{''.join(mix_inputs)}amix=inputs={n_in}:duration=first:weights={' '.join(weights)}:normalize=0,"
-        f"loudnorm=I=-15.5:TP=-1.5:LRA=11[outa]"
+        f"loudnorm=I=-15.5:TP=-1.5:LRA=11,alimiter=limit=0.89:attack=4:release=50[outa]"
     )
 
     cmd.extend(["-filter_complex", ";".join(filter_parts), "-map", "[outa]", "-ar", "48000", "-ac", "2", str(final_audio_out)])
@@ -1725,7 +1728,17 @@ def render_final_video(
         pre_h = int(profile.height * 1.28)
         post_fx: list[str] = []
         if not is_plate:
-            post_fx.append("eq=contrast=1.08:saturation=1.15,unsharp=5:5:0.45:5:5:0.0,vignette=PI/5")
+            grade_idx = idx % 3
+            if grade_idx == 0:
+                post_fx.append("eq=contrast=1.08:saturation=1.18:gamma=0.98,unsharp=5:5:0.45:5:5:0.0,vignette=PI/5")
+            elif grade_idx == 1:
+                post_fx.append(
+                    "colorbalance=rs=.04:gs=.01:bs=-.03,eq=contrast=1.06:saturation=1.14,unsharp=5:5:0.45:5:5:0.0,vignette=PI/5"
+                )
+            else:
+                post_fx.append(
+                    "colorbalance=rs=-.02:gs=.01:bs=.05,eq=contrast=1.08:saturation=1.15,unsharp=5:5:0.45:5:5:0.0,vignette=PI/5"
+                )
         if idx == 0:
             post_fx.append("fade=t=in:st=0:d=0.30")
         if idx == total_shots - 1:
@@ -1789,7 +1802,7 @@ def render_final_video(
         seg_list.write_text("\n".join(f"file '{p.as_posix()}'" for p in seg_paths), encoding="utf-8")
         run_ffmpeg(["-f", "concat", "-safe", "0", "-i", str(seg_list), "-c", "copy", str(silent_mp4)])
 
-    # Escape ASS path cleanly for FFmpeg filtergraph (works on both Linux & Windows)
+    # Clone-pad tail frame briefly before -shortest so audio dialogue stream is never truncated by 1 frame
     ass_escaped = ass_path.resolve().as_posix().replace(":", "\\:")
     run_ffmpeg(
         [
@@ -1798,7 +1811,7 @@ def render_final_video(
             "-i",
             str(final_audio),
             "-vf",
-            f"ass='{ass_escaped}'",
+            f"ass='{ass_escaped}',tpad=stop_mode=clone:stop_duration=0.22",
             "-c:v",
             "libx264",
             "-preset",
@@ -1849,6 +1862,8 @@ def render_final_video(
         "audio_duration_sec": round(audio_dur, 2),
         "av_diff_sec": round(diff_sec, 3),
         "size_mb": round(size_mb, 2),
+        "shot_count": total_shots,
+        "avg_shot_sec": round(vid_dur / max(1, total_shots), 2),
         "streams": info.get("streams", []),
     }
 
@@ -1863,16 +1878,56 @@ def _map_time_to_beat_id(t_sec: float, beat_timeline: list[dict[str, Any]]) -> s
     return chosen
 
 
+def _scan_beat_audio_continuity(
+    wav_path: Path,
+    beat_timeline: list[dict[str, Any]],
+) -> tuple[float, list[str]]:
+    """Verify every beat interval inside exported MP4 audio carries audible speech rather than dropped silence."""
+    min_beat_rms = 0.0
+    silent_beats: list[str] = []
+    if not wav_path.exists() or not beat_timeline:
+        return -96.0, []
+    with wave.open(str(wav_path), "rb") as wf:
+        sr = wf.getframerate()
+        n_frames = wf.getnframes()
+        raw = wf.readframes(n_frames)
+    if sr <= 0 or len(raw) < 2:
+        return -96.0, [str(b["id"]) for b in beat_timeline]
+    total_samples = len(raw) // 2
+    samples = struct.unpack(f"<{total_samples}h", raw[: total_samples * 2])
+
+    for bt in beat_timeline:
+        bid = str(bt["id"])
+        s_t = max(0.0, float(bt["start"]) + 0.10)
+        e_t = max(s_t + 0.15, float(bt["end"]) - 0.10)
+        i0 = min(total_samples - 1, max(0, int(s_t * sr)))
+        i1 = min(total_samples, max(i0 + 1, int(e_t * sr)))
+        seg = samples[i0:i1]
+        if not seg:
+            silent_beats.append(bid)
+            min_beat_rms = min(min_beat_rms, -96.0)
+            continue
+        mean_sq = sum(s * s for s in seg) / float(len(seg))
+        rms_db = 20.0 * math.log10(max(1e-5, math.sqrt(mean_sq) / 32768.0)) if mean_sq > 0.0 else -96.0
+        min_beat_rms = min(min_beat_rms, rms_db)
+        if rms_db < -34.0:
+            silent_beats.append(bid)
+    return round(min_beat_rms, 1), silent_beats
+
+
 def verify_rendered_video(
     video_out_path: Path,
     expected_audio_dur: float,
     beat_timeline: list[dict[str, Any]],
     profile: RenderProfile,
     work_dir: Path,
+    enforce_short_bounds: bool = True,
+    shot_count: int = 0,
 ) -> dict[str, Any]:
-    """Audit rendered MP4 frame-by-frame for blackouts, freezes, stream specs, and audio levels."""
+    """Audit rendered MP4 frame-by-frame & audio-continuity / broadcast standards before upload."""
     issues: list[str] = []
     bad_beats: set[str] = set()
+    bad_audio_beats: set[str] = set()
 
     probe = subprocess.run(
         [
@@ -1880,7 +1935,7 @@ def verify_rendered_video(
             "-v",
             "error",
             "-show_entries",
-            "stream=codec_type,width,height:format=duration",
+            "stream=codec_type,codec_name,width,height,sample_rate,channels,duration:format=duration",
             "-of",
             "json",
             str(video_out_path),
@@ -1899,24 +1954,85 @@ def verify_rendered_video(
         issues.append(f"resolution_mismatch_{v_streams[0].get('width')}x{v_streams[0].get('height')}")
     if not a_streams:
         issues.append("missing_audio_stream")
+    else:
+        a_dur = float(a_streams[0].get("duration") or vid_dur)
+        if a_dur < expected_audio_dur - 0.18:
+            issues.append(f"audio_truncated_{a_dur:.2f}s_vs_{expected_audio_dur:.2f}s")
     if abs(vid_dur - expected_audio_dur) > 1.0:
         issues.append(f"av_sync_diff_{abs(vid_dur - expected_audio_dur):.2f}s")
-    if profile.kind == "short" and not (120.0 <= vid_dur <= 179.0):
+    if enforce_short_bounds and profile.kind == "short" and not (120.0 <= vid_dur <= 179.0):
         issues.append(f"short_duration_out_of_bounds_{vid_dur:.2f}s")
+    if shot_count > 0:
+        avg_shot = vid_dur / float(shot_count)
+        max_shot_avg = 12.5 if profile.kind == "short" else 16.5
+        if enforce_short_bounds and avg_shot > max_shot_avg:
+            issues.append(f"visual_pacing_too_slow_{avg_shot:.1f}s")
 
-    # Audio loudness sanity check
-    vol_proc = subprocess.run(
-        ["ffmpeg", "-nostdin", "-i", str(video_out_path), "-af", "volumedetect", "-f", "null", "-"],
+    # Broadcast loudness (EBU R128 I/LRA/True Peak), volumedetect, and dead-silence scan
+    ebur_proc = subprocess.run(
+        ["ffmpeg", "-nostdin", "-i", str(video_out_path), "-af", "ebur128=peak=true", "-f", "null", "-"],
         capture_output=True,
         text=True,
         check=False,
     )
-    max_vol_m = re.search(r"max_volume:\s*([-\d.]+)\s*dB", vol_proc.stderr or "")
-    mean_vol_m = re.search(r"mean_volume:\s*([-\d.]+)\s*dB", vol_proc.stderr or "")
+    ebur_txt = ebur_proc.stderr or ""
+    lufs_matches = re.findall(r"I:\s*([-\d.]+)\s*LUFS", ebur_txt)
+    lra_matches = re.findall(r"LRA:\s*([-\d.]+)\s*LU", ebur_txt)
+    peak_matches = re.findall(r"Peak:\s*([-\d.]+)\s*dBFS", ebur_txt)
+    lufs = float(lufs_matches[-1]) if lufs_matches else -99.0
+    lra = float(lra_matches[-1]) if lra_matches else 0.0
+    true_peak = float(peak_matches[-1]) if peak_matches else -99.0
+
+    vol_proc = subprocess.run(
+        [
+            "ffmpeg",
+            "-nostdin",
+            "-i",
+            str(video_out_path),
+            "-af",
+            "volumedetect,silencedetect=noise=-42dB:d=2.2",
+            "-f",
+            "null",
+            "-",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    vol_txt = vol_proc.stderr or ""
+    max_vol_m = re.search(r"max_volume:\s*([-\d.]+)\s*dB", vol_txt)
+    mean_vol_m = re.search(r"mean_volume:\s*([-\d.]+)\s*dB", vol_txt)
     max_vol = float(max_vol_m.group(1)) if max_vol_m else -99.0
     mean_vol = float(mean_vol_m.group(1)) if mean_vol_m else -99.0
+    if true_peak <= -90.0:
+        true_peak = max_vol
+
+    audio_issues: list[str] = []
     if max_vol < -15.0 or mean_vol < -32.0:
-        issues.append(f"audio_too_quiet(mean={mean_vol:.1f}dB,max={max_vol:.1f}dB)")
+        audio_issues.append(f"audio_too_quiet(mean={mean_vol:.1f}dB,max={max_vol:.1f}dB)")
+    if lufs > -90.0 and not (-20.0 <= lufs <= -11.5):
+        audio_issues.append(f"broadcast_lufs_out_of_range({lufs:.1f}LUFS)")
+    if true_peak > -0.2:
+        audio_issues.append(f"audio_peak_clipping({true_peak:.1f}dBTP)")
+    if lra > 17.0:
+        audio_issues.append(f"dynamic_range_excessive(LRA={lra:.1f})")
+
+    for sm in re.finditer(r"silence_start:\s*([\d.]+).*?silence_end:\s*([\d.]+)", vol_txt, flags=re.DOTALL):
+        s0, s1 = float(sm.group(1)), float(sm.group(2))
+        if s0 >= 0.6 and s1 <= max(1.0, vid_dur - 2.2):
+            audio_issues.append(f"dead_audio_gap_{s0:.1f}s-{s1:.1f}s")
+            bad_audio_beats.add(_map_time_to_beat_id((s0 + s1) * 0.5, beat_timeline))
+
+    qa_audio_wav = work_dir / "qa_audio_check.wav"
+    min_beat_rms = 0.0
+    try:
+        run_ffmpeg(["-i", str(video_out_path), "-vn", "-c:a", "pcm_s16le", "-ac", "1", "-ar", "8000", str(qa_audio_wav)])
+        min_beat_rms, silent_beats = _scan_beat_audio_continuity(qa_audio_wav, beat_timeline)
+        for sb in silent_beats:
+            audio_issues.append(f"silent_beat_{sb}")
+            bad_audio_beats.add(sb)
+    finally:
+        qa_audio_wav.unlink(missing_ok=True)
 
     # Frame-by-frame luminance and freeze scan across the entire video
     qa_frames = work_dir / "qa_frames"
@@ -1945,9 +2061,9 @@ def verify_rendered_video(
     dark_streak = 0
     dark_start_t = 0.0
     frozen_streak = 0
-    prev_cmp_gray: Image.Image | None = None
     cmp_step = max(1, sample_fps * 2)
     gray_history: list[Image.Image] = []
+    visual_issues: list[str] = []
 
     body_start = 0.55
     body_end = max(1.0, vid_dur - 0.55)
@@ -1969,7 +2085,7 @@ def verify_rendered_video(
                 bad_beats.add(_map_time_to_beat_id(t_sec, beat_timeline))
             else:
                 if dark_streak >= max(2, sample_fps):
-                    issues.append(f"blackout_{dark_start_t:.1f}s-{t_sec:.1f}s")
+                    visual_issues.append(f"blackout_{dark_start_t:.1f}s-{t_sec:.1f}s")
                 dark_streak = 0
 
             if f_idx >= cmp_step:
@@ -1978,14 +2094,14 @@ def verify_rendered_video(
                 if float(diff_stat.mean[0]) < 0.35:
                     frozen_streak += 1
                     if frozen_streak == max(10 * sample_fps, 10):
-                        issues.append(f"frozen_video_near_{t_sec:.1f}s")
+                        visual_issues.append(f"frozen_video_near_{t_sec:.1f}s")
                         bad_beats.add(_map_time_to_beat_id(t_sec, beat_timeline))
                 else:
                     frozen_streak = 0
         gray_history.append(gray)
 
     if dark_streak >= max(2, sample_fps):
-        issues.append(f"blackout_{dark_start_t:.1f}s-{body_end:.1f}s")
+        visual_issues.append(f"blackout_{dark_start_t:.1f}s-{body_end:.1f}s")
 
     for old_f in qa_frames.iterdir():
         old_f.unlink(missing_ok=True)
@@ -1995,25 +2111,36 @@ def verify_rendered_video(
         pass
 
     avg_luma = (luma_sum / len(frame_files)) if frame_files else 0.0
-    ok = len(issues) == 0 and len(frame_files) > 0
-    if ok:
+    all_issues = [*issues, *visual_issues, *audio_issues]
+    frame_qa_ok = len(issues) == 0 and len(visual_issues) == 0 and len(frame_files) > 0
+    audio_qa_ok = len(audio_issues) == 0 and not any(x.startswith(("missing_audio", "audio_truncated")) for x in issues)
+    overall_qa_ok = frame_qa_ok and audio_qa_ok
+
+    if overall_qa_ok:
         print(
-            f"VIDEO_QA_FRAME_OK: {len(frame_files)} frames verified | "
-            f"min_luma={min_luma:.1f} | avg_luma={avg_luma:.1f} | vol={mean_vol:.1f}/{max_vol:.1f}dB"
+            f"VIDEO_QA_FRAME_OK: {len(frame_files)} frames | min_luma={min_luma:.1f} avg={avg_luma:.1f} | "
+            f"lufs={lufs:.1f} lra={lra:.1f} tp={true_peak:.1f}dBTP min_beat_rms={min_beat_rms:.1f}dB"
         )
     else:
         print(
-            f"VIDEO_QA_FAIL: issues={issues} | bad_beats={sorted(bad_beats)} | "
-            f"min_luma={min_luma:.1f} | avg_luma={avg_luma:.1f}"
+            f"VIDEO_QA_FAIL: issues={all_issues} | bad_beats={sorted(bad_beats)} | "
+            f"bad_audio_beats={sorted(bad_audio_beats)} | tp={true_peak:.1f}dBTP"
         )
 
     return {
-        "frame_qa_ok": ok,
-        "issues": issues,
+        "frame_qa_ok": frame_qa_ok,
+        "audio_qa_ok": audio_qa_ok,
+        "overall_qa_ok": overall_qa_ok,
+        "issues": all_issues,
         "bad_beats": sorted(bad_beats),
+        "bad_audio_beats": sorted(bad_audio_beats),
         "frames_checked": len(frame_files),
         "min_luma": round(min_luma, 1),
         "avg_luma": round(avg_luma, 1),
+        "lufs": round(lufs, 1),
+        "lra": round(lra, 1),
+        "true_peak_db": round(true_peak, 1),
+        "min_beat_rms_db": min_beat_rms,
         "mean_vol_db": round(mean_vol, 1),
         "max_vol_db": round(max_vol, 1),
     }

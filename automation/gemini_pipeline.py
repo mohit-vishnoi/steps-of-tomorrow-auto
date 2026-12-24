@@ -5,10 +5,13 @@ from __future__ import annotations
 import asyncio
 import base64
 import json
+import math
 import os
 import re
+import struct
 import subprocess
 import time
+import wave
 from pathlib import Path
 from typing import Any
 
@@ -497,17 +500,39 @@ def _edge_tts_batch(batch: list[tuple[str, str, Path]]) -> None:
             raise RuntimeError(f"Tier-3 edge-tts failed for {bid}: {last_exc}")
 
 
+def _measure_wav_rms_db(wav_path: Path) -> float:
+    """Measure overall RMS amplitude in dBFS of a PCM WAV file using stdlib wave."""
+    try:
+        with wave.open(str(wav_path), "rb") as wf:
+            frames = wf.readframes(wf.getnframes())
+            sampwidth = wf.getsampwidth()
+        if not frames or sampwidth != 2:
+            return -96.0
+        n_samples = len(frames) // 2
+        if n_samples == 0:
+            return -96.0
+        samples = struct.unpack(f"<{n_samples}h", frames)
+        mean_sq = sum(s * s for s in samples) / float(n_samples)
+        if mean_sq <= 0.0:
+            return -96.0
+        rms = math.sqrt(mean_sq) / 32768.0
+        return round(20.0 * math.log10(max(1e-5, rms)), 2)
+    except Exception:
+        return -96.0
+
+
 def _condition_beat_wav(raw_wav: Path, trim_wav: Path, cond_wav: Path) -> float:
+    # Use gentle -62dB RMS threshold + generous 100ms/160ms padding + 15ms micro fade-in so no soft Hindi word is clipped
     run_ffmpeg(
         [
             "-i",
             str(raw_wav),
             "-af",
             (
-                "silenceremove=start_periods=1:start_duration=0.05:start_threshold=-50dB:"
-                "detection=peak,areverse,"
-                "silenceremove=start_periods=1:start_duration=0.05:start_threshold=-50dB:"
-                "detection=peak,areverse,adelay=60|60,apad=pad_dur=0.08"
+                "silenceremove=start_periods=1:start_duration=0.08:start_threshold=-62dB:"
+                "detection=rms,areverse,"
+                "silenceremove=start_periods=1:start_duration=0.08:start_threshold=-62dB:"
+                "detection=rms,areverse,afade=t=in:st=0:d=0.015,adelay=100|100,apad=pad_dur=0.16"
             ),
             str(trim_wav),
         ]
@@ -609,6 +634,17 @@ def synthesize_beats(
         bid = b["id"]
         raw_wav, trim_wav, cond_wav = beat_files[bid]
         dur = _condition_beat_wav(raw_wav, trim_wav, cond_wav)
+        rms_db = _measure_wav_rms_db(cond_wav)
+        n_words = len([w for w in b["hindi_narration"].split() if w and w not in ("\u2014", "-")])
+        min_expected = max(1.2, n_words * 0.16)
+        if dur < min_expected or rms_db < -38.0:
+            print(
+                f"TTS_INTEGRITY_RETRY: {bid} too short/quiet "
+                f"(dur={dur:.2f}s < {min_expected:.2f}s, rms={rms_db:.1f}dB); re-synthesizing cleanly"
+            )
+            _edge_tts_batch([(bid, b["hindi_narration"], raw_wav)])
+            dur = _condition_beat_wav(raw_wav, trim_wav, cond_wav)
+            rms_db = _measure_wav_rms_db(cond_wav)
         results.append(
             {
                 **b,
@@ -616,10 +652,35 @@ def synthesize_beats(
                 "trim_wav": str(trim_wav),
                 "cond_wav": str(cond_wav),
                 "duration": dur,
+                "rms_db": rms_db,
             }
         )
-        print(f"AUDIO_COND_OK {bid}: {dur:.2f}s")
+        print(f"AUDIO_COND_OK {bid}: {dur:.2f}s (rms={rms_db:.1f}dB)")
     return results
+
+
+def re_synthesize_beats_fallback(
+    beat_records: list[dict[str, Any]],
+    target_beat_ids: list[str],
+) -> list[str]:
+    """Re-synthesize any cut/silent beat via reliable neural Hindi fallback and clear cached words."""
+    target_set = set(target_beat_ids)
+    repaired: list[str] = []
+    for rec in beat_records:
+        bid = str(rec["id"])
+        if bid not in target_set:
+            continue
+        raw_wav = Path(rec["raw_wav"])
+        trim_wav = Path(rec["trim_wav"])
+        cond_wav = Path(rec["cond_wav"])
+        _edge_tts_batch([(bid, rec["hindi_narration"], raw_wav)])
+        dur = _condition_beat_wav(raw_wav, trim_wav, cond_wav)
+        rec["duration"] = dur
+        rec["rms_db"] = _measure_wav_rms_db(cond_wav)
+        rec.pop("cached_words", None)
+        repaired.append(bid)
+        print(f"AUDIO_BEAT_REPAIRED: {bid} -> {dur:.2f}s (rms={rec['rms_db']:.1f}dB)")
+    return repaired
 
 
 def _parse_offset(val: str | float | int | None) -> float:
@@ -812,8 +873,10 @@ def build_dialogue_and_subtitles(
     work_dir: Path,
     srt_out_path: Path,
     ass_out_path: Path,
+    hook_badge_text: str = "",
+    skip_transcribe_existing: bool = False,
 ) -> dict[str, Any]:
-    """Transcribe beats, assemble master dialogue WAV, and generate SRT/ASS subtitles."""
+    """Transcribe beats, verify dialogue completeness, assemble master WAV, and generate rich ASS subtitles."""
     client = _get_genai_client(api_key)
     cond_dir = work_dir / "tts_cond"
 
@@ -831,11 +894,36 @@ def build_dialogue_and_subtitles(
     concat_lines = [f"file '{lead_wav.as_posix()}'"]
     cursor = lead_pad
     timeline: list[dict[str, Any]] = []
+    repaired_dialogue_beats: list[str] = []
 
     for idx, b in enumerate(beat_records):
-        print(f"TRANSCRIBE_TRY: {b['id']}")
-        words = _transcribe_beat(client, Path(b["trim_wav"]))
-        print(f"TRANSCRIBE_DONE: {b['id']} words={len(words)}")
+        script_words = [
+            w for w in b["hindi_narration"].split() if w and w not in ("\u2014", "-")
+        ]
+        if skip_transcribe_existing and b.get("cached_words") is not None:
+            words = list(b["cached_words"])
+        else:
+            print(f"TRANSCRIBE_TRY: {b['id']}")
+            words = _transcribe_beat(client, Path(b["trim_wav"]))
+            print(f"TRANSCRIBE_DONE: {b['id']} words={len(words)}")
+
+            # Verify full dialogue coverage — detect truncated TTS sentences before merging audio
+            dur_check = float(b["duration"])
+            if words and len(script_words) >= 6:
+                ratio = len(words) / float(len(script_words))
+                tail_end = max(float(w.get("end", 0.0)) for w in words)
+                hard_tail_cut = tail_end >= dur_check - 0.03 and ratio < 0.85
+                if ratio < 0.62 or hard_tail_cut:
+                    print(
+                        f"DIALOGUE_CUTOFF_DETECTED ({b['id']}): spoken={len(words)}/{len(script_words)} "
+                        f"ratio={ratio:.2f} tail={tail_end:.2f}/{dur_check:.2f}s -> re-synthesizing!"
+                    )
+                    re_synthesize_beats_fallback([b], [b["id"]])
+                    repaired_dialogue_beats.append(b["id"])
+                    words = _transcribe_beat(client, Path(b["trim_wav"]))
+                    print(f"DIALOGUE_REPAIRED ({b['id']}): words={len(words)}, dur={b['duration']:.2f}s")
+            b["cached_words"] = words
+
         dur = float(b["duration"])
         timeline.append(
             {
@@ -850,7 +938,8 @@ def build_dialogue_and_subtitles(
         if idx < len(beat_records) - 1:
             concat_lines.append(f"file '{gap_wav.as_posix()}'")
             cursor += gap_pad
-        time.sleep(0.4)
+        if not (skip_transcribe_existing and b.get("cached_words") is not None):
+            time.sleep(0.4)
 
     concat_lines.append(f"file '{tail_wav.as_posix()}'")
     cursor += tail_pad
@@ -941,6 +1030,8 @@ def build_dialogue_and_subtitles(
     srt_out_path.write_text("\n".join(srt_lines), encoding="utf-8")
 
     font_name = _detect_subtitle_font()
+    badge_mv = 128 if profile.kind == "short" else 34
+    badge_fs = 34 if profile.kind == "short" else 30
     ass_header = (
         "[Script Info]\n"
         "Title: Steps of Tomorrow Hindi Captions\n"
@@ -955,23 +1046,51 @@ def build_dialogue_and_subtitles(
         "BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n"
         f"Style: Default,{font_name},{profile.ass_fontsize},&H00FFFFFF,&H0000FFFF,&H00000000,"
         f"&H99040814,-1,0,0,0,100,100,0,0,1,4,2,2,{profile.ass_margin_l},{profile.ass_margin_r},"
-        f"{profile.ass_margin_v},1\n\n"
+        f"{profile.ass_margin_v},1\n"
+        f"Style: HookBadge,{font_name},{badge_fs},&H0024BFFB,&H00FFFFFF,&H0028130B,"
+        f"&HCC28130B,-1,0,0,0,100,100,0,0,3,14,0,8,60,60,{badge_mv},1\n"
+        f"Style: ProgTrack,{font_name},20,&H55FFFFFF,&H00FFFFFF,&H00000000,"
+        "&H00000000,0,0,0,0,100,100,0,0,1,0,0,7,0,0,0,1\n"
+        f"Style: ProgFill,{font_name},20,&H00F8BD38,&H00FFFFFF,&H00000000,"
+        "&H00000000,0,0,0,0,100,100,0,0,1,0,0,7,0,0,0,1\n\n"
         "[Events]\n"
         "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"
     )
+    end_ass = _format_ass_time(dlg_dur)
+    dur_ms = max(500, int(round(dlg_dur * 1000)))
+    bar_h = 8 if profile.kind == "short" else 6
     ass_events = [
+        # Top animated retention progress bar across full video duration
+        f"Dialogue: 2,0:00:00.00,{end_ass},ProgTrack,,0,0,0,,"
+        + rf"{{\an7\pos(0,0)\p1}}m 0 0 l {profile.width} 0 l {profile.width} {bar_h} l 0 {bar_h}{{\p0}}",
+        f"Dialogue: 3,0:00:00.00,{end_ass},ProgFill,,0,0,0,,"
+        + rf"{{\an7\pos(0,0)\clip(0,0,1,{bar_h})\t(0,{dur_ms},\clip(0,0,{profile.width},{bar_h}))\p1}}"
+        + f"m 0 0 l {profile.width} 0 l {profile.width} {bar_h} l 0 {bar_h}{{\\p0}}",
+    ]
+    badge_clean = re.sub(r"#\S+", "", hook_badge_text).strip()
+    if badge_clean:
+        if len(badge_clean) > 42:
+            badge_clean = badge_clean[:39].rsplit(" ", 1)[0] + "..."
+        hook_end = _format_ass_time(min(4.4, max(2.2, dlg_dur * 0.25)))
+        ass_events.append(
+            f"Dialogue: 2,0:00:00.20,{hook_end},HookBadge,,0,0,0,," + r"{\fad(240,340)}" + badge_clean
+        )
+
+    ass_events.extend(
         f"Dialogue: 0,{_format_ass_time(c['start'])},{_format_ass_time(c['end'])},Default,,0,0,0,,"
         + r"{\fad(50,35)\fscx95\fscy95\t(0,90,\fscx100\fscy100)}"
         + c["text"].replace("\n", "\\N")
         for c in all_cues
-    ]
+    )
     ass_out_path.write_text(ass_header + "\n".join(ass_events) + "\n", encoding="utf-8")
+    print(f"DIALOGUE_INTEGRITY_OK: {len(beat_records)} beats | repaired={repaired_dialogue_beats} | dur={dlg_dur:.2f}s")
 
     return {
         "timeline": timeline,
         "master_dialogue": str(master_dlg),
         "dialogue_duration": dlg_dur,
         "cue_count": len(all_cues),
+        "repaired_dialogue_beats": repaired_dialogue_beats,
     }
 
 
