@@ -18,7 +18,13 @@ from .gemini_pipeline import (
     load_render_profile,
     synthesize_beats,
 )
-from .media_builder import mix_master_audio, prepare_media_and_audio_assets, render_final_video
+from .media_builder import (
+    mix_master_audio,
+    prepare_media_and_audio_assets,
+    render_final_video,
+    repair_bad_beat_visuals,
+    verify_rendered_video,
+)
 from .youtube_client import (
     ScheduleStatus,
     UploadLimitExceededError,
@@ -166,16 +172,48 @@ def _produce_single_episode(
         final_audio_out=final_audio_path,
     )
     sub_info["bgm_credit"] = media_assets["bgm_credit"]
-    print("STAGE_5_VIDEO: rendering final MP4 segments & burning subtitles...")
-    qa_report = render_final_video(
-        beat_timeline=sub_info["timeline"],
-        beat_visuals=media_assets["beat_visuals"],
-        final_audio=final_audio_path,
-        ass_path=ass_out,
-        profile=profile,
-        work_dir=work_dir,
-        video_out_path=video_out,
-    )
+    max_render_attempts = 3
+    qa_report: dict[str, Any] = {}
+    for render_attempt in range(1, max_render_attempts + 1):
+        print(
+            f"STAGE_5_VIDEO (attempt {render_attempt}/{max_render_attempts}): "
+            "rendering final MP4 segments & burning subtitles..."
+        )
+        qa_report = render_final_video(
+            beat_timeline=sub_info["timeline"],
+            beat_visuals=media_assets["beat_visuals"],
+            final_audio=final_audio_path,
+            ass_path=ass_out,
+            profile=profile,
+            work_dir=work_dir,
+            video_out_path=video_out,
+            beat_visual_sequences=media_assets.get("beat_visual_sequences"),
+        )
+        print("STAGE_6_VERIFY: auditing rendered MP4 frame-by-frame...")
+        frame_qa = verify_rendered_video(
+            video_out_path=video_out,
+            expected_audio_dur=float(qa_report["audio_duration_sec"]),
+            beat_timeline=sub_info["timeline"],
+            profile=profile,
+            work_dir=work_dir,
+        )
+        qa_report["frame_qa"] = frame_qa
+        if frame_qa["frame_qa_ok"]:
+            break
+        print(f"VIDEO_QA_REPAIR_TRIGGERED (attempt {render_attempt}): {frame_qa['issues']}")
+        if render_attempt == max_render_attempts:
+            raise RuntimeError(
+                f"Video failed frame-by-frame QA after {max_render_attempts} attempts: {frame_qa['issues']}"
+            )
+        target_beats = frame_qa.get("bad_beats") or [sub_info["timeline"][-1]["id"]]
+        repair_bad_beat_visuals(
+            bad_beat_ids=target_beats,
+            plan=plan,
+            media_assets=media_assets,
+            profile=profile,
+            work_dir=work_dir,
+            attempt=render_attempt,
+        )
 
     description = _build_description(plan, sub_info, is_long=(profile.kind == "long"))
     desc_out.write_text(description, encoding="utf-8")
@@ -249,10 +287,12 @@ def _produce_single_episode(
             pass
         print("OUTPUT_CLEANUP_OK: deleted produced output files after successful YouTube upload.")
 
+    frame_qa = qa_report.get("frame_qa") or {}
     summary_lines = [
         f"## Steps of Tomorrow — Auto Producer ({profile.kind.upper()})",
         f"- **Title:** {plan['title']}",
         f"- **Duration / Size:** {qa_report['duration_sec']}s · {qa_report['size_mb']} MB · {sub_info['cue_count']} Hindi cues",
+        f"- **Frame-by-Frame QA:** `{frame_qa.get('frames_checked', 0)}` frames checked (min_luma={frame_qa.get('min_luma')}, avg_luma={frame_qa.get('avg_luma')})",
         f"- **Status:** `{upload_status}`",
     ]
     if sched_status:

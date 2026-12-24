@@ -111,6 +111,8 @@ SHORT_MIN_WORDS = 355
 SHORT_MAX_WORDS = 465
 SHORT_MIN_SECONDS = 126.0
 SHORT_MAX_SECONDS = 174.0
+SHORT_IMAGES_PER_PHOTO_BEAT = 2
+LONG_IMAGES_PER_PHOTO_BEAT = 3
 
 SHORT_PROFILE = RenderProfile(
     kind="short",
@@ -122,9 +124,9 @@ SHORT_PROFILE = RenderProfile(
     target_beats=10,
     max_words_per_beat=52,
     ass_fontsize=56,
-    ass_margin_l=80,
-    ass_margin_r=150,
-    ass_margin_v=330,
+    ass_margin_l=85,
+    ass_margin_r=155,
+    ass_margin_v=520,
 )
 
 LONG_PROFILE = RenderProfile(

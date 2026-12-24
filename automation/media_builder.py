@@ -13,10 +13,17 @@ from typing import Any
 from urllib.parse import quote_plus
 
 import requests
-from PIL import Image, ImageDraw
+from PIL import Image, ImageChops, ImageDraw, ImageStat
 from playwright.sync_api import Page, sync_playwright
 
-from .config import BGM_TRACKS, DEFAULT_TRANSITION_SFX_PATH, LOGO_PATH, RenderProfile
+from .config import (
+    BGM_TRACKS,
+    DEFAULT_TRANSITION_SFX_PATH,
+    LOGO_PATH,
+    LONG_IMAGES_PER_PHOTO_BEAT,
+    SHORT_IMAGES_PER_PHOTO_BEAT,
+    RenderProfile,
+)
 from .gemini_pipeline import probe_duration, run_ffmpeg
 
 NASA_SEARCH_URL = "https://images-api.nasa.gov/search"
@@ -398,11 +405,20 @@ function renderPlate() {
   }
 }
 
+window.__PLATE_READY = false;
+function __runPlateRender() {
+  try {
+    renderPlate();
+  } finally {
+    window.__PLATE_READY = true;
+  }
+}
+
 window.addEventListener("load", () => {
   if (document.fonts && document.fonts.ready) {
-    document.fonts.ready.then(renderPlate);
+    document.fonts.ready.then(__runPlateRender);
   } else {
-    renderPlate();
+    __runPlateRender();
   }
 });
 </script>
@@ -600,20 +616,51 @@ window.addEventListener("load", () => {
 
 
 def _create_fallback_cosmos_image(dest: Path, seed: int) -> None:
-    """Create a deep-space starfield fallback image if an external fetch fails."""
+    """Create a rich glowing nebula & starfield fallback image that never reads as black."""
     rng = random.Random(seed)
-    img = Image.new("RGB", (1920, 1080), (4, 8, 22))
+    w, h = 1920, 1080
+    img = Image.new("RGB", (w, h), (10, 20, 48))
     draw = ImageDraw.Draw(img)
-    for _ in range(450):
-        x = rng.randint(0, 1919)
-        y = rng.randint(0, 1079)
+    # Soft layered radial glow blobs so even center 9:16 portrait crop stays vivid
+    glow_palettes = [
+        (32, 74, 155),
+        (82, 46, 138),
+        (24, 102, 132),
+        (135, 76, 46),
+    ]
+    for gx, gy, gr, col in (
+        (w // 2, h // 2, 460, glow_palettes[seed % len(glow_palettes)]),
+        (w // 2 + rng.randint(-180, 180), h // 2 + rng.randint(-140, 140), 320, glow_palettes[(seed + 1) % len(glow_palettes)]),
+        (w // 2, h // 2, 190, (90, 140, 210)),
+    ):
+        for step in range(8, 0, -1):
+            frac = step / 8.0
+            rad = int(gr * frac)
+            blend = tuple(max(12, min(240, int(10 + col[c] * (1.0 - frac * 0.72)))) for c in range(3))
+            draw.ellipse((gx - rad, gy - rad, gx + rad, gy + rad), fill=blend)
+    for _ in range(520):
+        x = rng.randint(0, w - 1)
+        y = rng.randint(0, h - 1)
         r = rng.choice([1, 1, 2, 2, 3])
-        c = rng.randint(170, 255)
+        c = rng.randint(185, 255)
         draw.ellipse((x - r, y - r, x + r, y + r), fill=(c, c, 255))
     img.save(dest, format="JPEG", quality=92)
 
 
+def _measure_image_luma(img_path: Path) -> tuple[float, float]:
+    """Return (mean_luma, std_luma) across the image center region."""
+    with Image.open(img_path) as im:
+        gray = im.convert("L")
+        w, h = gray.size
+        crop_w = min(w, max(64, int(h * 9 / 16)))
+        left = max(0, (w - crop_w) // 2)
+        center = gray.crop((left, 0, left + crop_w, h))
+        st = ImageStat.Stat(center)
+        return float(st.mean[0]), float(st.stddev[0])
+
+
 _RUN_USED_URLS: dict[str, set[str]] = {}
+_RUN_MIN_LUMA: dict[str, float] = {}
 _BAD_IMAGE_URL_HINTS = (
     "cartoon",
     "clipart",
@@ -644,7 +691,13 @@ def _is_clean_image_url(url: str) -> bool:
     return True
 
 
-def _validate_and_save_image(raw_bytes: bytes, dest: Path, min_w: int = 600, min_h: int = 420) -> bool:
+def _validate_and_save_image(
+    raw_bytes: bytes,
+    dest: Path,
+    min_w: int = 600,
+    min_h: int = 420,
+    min_luma: float = 16.0,
+) -> bool:
     if len(raw_bytes) < 25_000:
         return False
     tmp_path = dest.with_suffix(".tmp")
@@ -653,7 +706,18 @@ def _validate_and_save_image(raw_bytes: bytes, dest: Path, min_w: int = 600, min
         with Image.open(tmp_path) as im:
             w, h = im.size
             if w >= min_w and h >= min_h:
-                im.convert("RGB").save(dest, format="JPEG", quality=92)
+                rgb = im.convert("RGB")
+                gray = rgb.convert("L")
+                full_stat = ImageStat.Stat(gray)
+                if full_stat.mean[0] < min_luma or full_stat.stddev[0] < 13.0:
+                    return False
+                # Reject wide images whose 9:16 portrait center strip is empty black void
+                crop_w = min(w, max(64, int(h * 9 / 16)))
+                left = max(0, (w - crop_w) // 2)
+                c_stat = ImageStat.Stat(gray.crop((left, 0, left + crop_w, h)))
+                if c_stat.mean[0] < max(14.0, min_luma - 2.0) or c_stat.stddev[0] < 11.0:
+                    return False
+                rgb.save(dest, format="JPEG", quality=92)
                 return True
     except Exception:
         pass
@@ -674,6 +738,7 @@ def _try_download_url(
         return False
     run_key = str(dest.parent.resolve())
     used = _RUN_USED_URLS.setdefault(run_key, set())
+    min_luma = _RUN_MIN_LUMA.get(run_key, 16.0)
     norm_url = url.split("#", 1)[0].strip()
     if skip_used and norm_url in used:
         return False
@@ -684,7 +749,7 @@ def _try_download_url(
             headers={"User-Agent": BROWSER_UA, "Accept": "image/avif,image/webp,image/apng,image/*,*/*;q=0.8"},
             timeout=10,
         )
-        if resp.ok and _validate_and_save_image(resp.content, dest, min_w=min_w, min_h=min_h):
+        if resp.ok and _validate_and_save_image(resp.content, dest, min_w=min_w, min_h=min_h, min_luma=min_luma):
             used.add(norm_url)
             return True
         if resp.status_code in (401, 403, 406, 429):
@@ -694,7 +759,9 @@ def _try_download_url(
     if page is not None and should_try_browser:
         try:
             api_resp = page.context.request.get(url, timeout=10_000)
-            if api_resp.ok and _validate_and_save_image(api_resp.body(), dest, min_w=min_w, min_h=min_h):
+            if api_resp.ok and _validate_and_save_image(
+                api_resp.body(), dest, min_w=min_w, min_h=min_h, min_luma=min_luma
+            ):
                 used.add(norm_url)
                 return True
         except Exception:
@@ -1234,6 +1301,7 @@ def prepare_media_and_audio_assets(
     sfx_dir.mkdir(parents=True, exist_ok=True)
 
     beat_images: dict[str, Path] = {}
+    beat_image_lists: dict[str, list[Path]] = {}
     cache_by_query: dict[str, Path] = {}
     sfx_cache: dict[str, Path] = {}
     sfx_events: list[tuple[float, Path]] = []
@@ -1263,20 +1331,48 @@ def prepare_media_and_audio_assets(
                 page = context.new_page()
             return page
 
-        # 1. Images for every beat
+        # 1. Images for every beat (multi-image photorealistic B-roll for photo beats)
+        images_per_photo_beat = (
+            SHORT_IMAGES_PER_PHOTO_BEAT if profile.kind == "short" else LONG_IMAGES_PER_PHOTO_BEAT
+        )
         for idx, beat in enumerate(plan["beats"]):
-            q = (beat.get("image_query") or beat.get("nasa_query") or plan.get("title") or "cosmos").strip()
-            if q in cache_by_query:
-                beat_images[beat["id"]] = cache_by_query[q]
-            else:
-                dest = img_dir / f"img_{idx:02d}.jpg"
-                try:
-                    _download_topic_image(q, dest, _ensure_page(), seed=100 + idx)
-                except Exception as exc:
-                    print(f"IMG_SAFE_FALLBACK ({q}): {exc}")
-                    _create_fallback_cosmos_image(dest, seed=100 + idx)
-                cache_by_query[q] = dest
-                beat_images[beat["id"]] = dest
+            bid = beat["id"]
+            is_last = idx == len(plan["beats"]) - 1
+            is_plate = (beat.get("visual_kind") == "plate") or is_last
+            q_main = (beat.get("image_query") or beat.get("nasa_query") or plan.get("title") or "cosmos").strip()
+
+            beat_queries = [q_main]
+            if not is_plate:
+                seen_q = {q_main.lower()}
+                for extra_q in beat.get("extra_image_queries") or []:
+                    cand = str(extra_q).strip()
+                    if cand and cand.lower() not in seen_q:
+                        beat_queries.append(cand)
+                        seen_q.add(cand.lower())
+                for mod in ("wide view space", "closeup real photography"):
+                    if len(beat_queries) >= images_per_photo_beat:
+                        break
+                    beat_queries.append(f"{q_main} {mod}")
+                beat_queries = beat_queries[:images_per_photo_beat]
+
+            paths_for_beat: list[Path] = []
+            for sub_idx, q in enumerate(beat_queries):
+                if is_plate and q in cache_by_query:
+                    dest = cache_by_query[q]
+                else:
+                    suffix_tag = "" if sub_idx == 0 else f"_{sub_idx}"
+                    dest = img_dir / f"img_{idx:02d}{suffix_tag}.jpg"
+                    try:
+                        _download_topic_image(q, dest, _ensure_page(), seed=100 + idx * 10 + sub_idx)
+                    except Exception as exc:
+                        print(f"IMG_SAFE_FALLBACK ({q}): {exc}")
+                        _create_fallback_cosmos_image(dest, seed=100 + idx * 10 + sub_idx)
+                    if sub_idx == 0:
+                        cache_by_query[q] = dest
+                paths_for_beat.append(dest)
+
+            beat_images[bid] = paths_for_beat[0]
+            beat_image_lists[bid] = paths_for_beat
 
         # 2. Thumbnail images
         th = plan["thumbnail"]
@@ -1353,9 +1449,17 @@ def prepare_media_and_audio_assets(
             try:
                 p = _ensure_page()
                 p.goto(html_path.resolve().as_uri(), wait_until="load")
-                p.wait_for_timeout(350)
+                try:
+                    p.wait_for_function("window.__PLATE_READY === true", timeout=8_000)
+                except Exception:
+                    pass
+                p.wait_for_timeout(200)
                 p.screenshot(path=str(png_path))
-                rendered_plates[beat["id"]] = png_path
+                p_mean, p_std = _measure_image_luma(png_path)
+                if p_mean >= 14.0 and p_std >= 12.0:
+                    rendered_plates[beat["id"]] = png_path
+                else:
+                    print(f"PLATE_DARK_SKIP ({beat['id']}): mean={p_mean:.1f}, std={p_std:.1f}; keeping photo visual")
             except Exception as exc:
                 print(f"PLATE_RENDER_WARN ({beat['id']}): {exc}")
 
@@ -1385,6 +1489,10 @@ def prepare_media_and_audio_assets(
     print(f"THUMBNAIL_OK: {thumb_out_path}")
     return {
         "beat_visuals": {bid: rendered_plates.get(bid, beat_images[bid]) for bid in beat_images},
+        "beat_visual_sequences": {
+            bid: ([rendered_plates[bid]] if bid in rendered_plates else beat_image_lists[bid])
+            for bid in beat_images
+        },
         "bgm_path": bgm_path,
         "bgm_credit": bgm_credit,
         "sfx_events": sfx_events,
@@ -1402,6 +1510,8 @@ _PRO_XFADE_TRANSITIONS = (
     "distance",
     "fadewhite",
     "dissolve",
+    "diagtl",
+    "smoothup",
 )
 
 
@@ -1413,46 +1523,134 @@ def _build_ken_burns_expr(
     fps: int,
     is_plate: bool,
 ) -> str:
-    """Return varied documentary Ken Burns camera pan/tilt/zoom expression without commas."""
-    n_den = max(1, frames - 1)
+    """Return dynamic documentary Ken Burns pan/tilt/zoom with organic gimbal float (no commas)."""
+    n_den = max(1, frames)
+    fps_safe = max(1, fps)
     if is_plate:
         if idx % 2 == 0:
-            z_expr = f"1.00+0.05*(on/{n_den})"
+            z_expr = f"1.02+0.09*(on/{n_den})"
         else:
-            z_expr = f"1.06-0.05*(on/{n_den})"
-        return (
-            f"zoompan=z='{z_expr}':"
-            f"x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':"
-            f"d={frames}:s={width}x{height}:fps={fps}"
-        )
+            z_expr = f"1.11-0.08*(on/{n_den})"
+        x_expr = f"(iw-iw/zoom)*(0.50+0.12*sin(2*PI*on/{fps_safe}/5.0))"
+        y_expr = f"(ih-ih/zoom)*(0.50+0.08*cos(2*PI*on/{fps_safe}/6.0))"
+        return f"zoompan=z='{z_expr}':x='{x_expr}':y='{y_expr}':d={frames}:s={width}x{height}:fps={fps}"
 
     mode = idx % 6
     if mode == 0:
-        z_expr = f"1.00+0.15*(on/{n_den})"
-        x_expr = "iw/2-(iw/zoom/2)"
-        y_expr = "ih/2-(ih/zoom/2)"
+        z_expr = f"1.03+0.21*(on/{n_den})"
+        x_expr = f"(iw-iw/zoom)*(0.50+0.08*sin(2*PI*on/{fps_safe}/4.5))"
+        y_expr = f"(ih-ih/zoom)*(0.55-0.14*(on/{n_den}))"
     elif mode == 1:
-        z_expr = f"1.06+0.10*(on/{n_den})"
-        x_expr = f"(iw-iw/zoom)*(0.20+0.60*(on/{n_den}))"
-        y_expr = "ih/2-(ih/zoom/2)"
+        z_expr = f"1.08+0.15*(on/{n_den})"
+        x_expr = f"(iw-iw/zoom)*(0.15+0.68*(on/{n_den}))"
+        y_expr = f"(ih-ih/zoom)*(0.50+0.06*sin(2*PI*on/{fps_safe}/4.0))"
     elif mode == 2:
-        z_expr = f"1.16-0.14*(on/{n_den})"
-        x_expr = "iw/2-(iw/zoom/2)"
-        y_expr = "ih/2-(ih/zoom/2)"
+        z_expr = f"1.24-0.20*(on/{n_den})"
+        x_expr = f"(iw-iw/zoom)*(0.50+0.07*cos(2*PI*on/{fps_safe}/5.0))"
+        y_expr = f"(ih-ih/zoom)*(0.45+0.12*(on/{n_den}))"
     elif mode == 3:
-        z_expr = f"1.06+0.10*(on/{n_den})"
-        x_expr = f"(iw-iw/zoom)*(0.80-0.60*(on/{n_den}))"
-        y_expr = "ih/2-(ih/zoom/2)"
+        z_expr = f"1.08+0.15*(on/{n_den})"
+        x_expr = f"(iw-iw/zoom)*(0.85-0.68*(on/{n_den}))"
+        y_expr = f"(ih-ih/zoom)*(0.50+0.06*sin(2*PI*on/{fps_safe}/4.2))"
     elif mode == 4:
-        z_expr = f"1.06+0.10*(on/{n_den})"
-        x_expr = f"(iw-iw/zoom)*(0.35+0.30*(on/{n_den}))"
-        y_expr = f"(ih-ih/zoom)*(0.75-0.50*(on/{n_den}))"
+        z_expr = f"1.08+0.16*(on/{n_den})"
+        x_expr = f"(iw-iw/zoom)*(0.32+0.36*(on/{n_den}))"
+        y_expr = f"(ih-ih/zoom)*(0.82-0.62*(on/{n_den}))"
     else:
-        z_expr = f"1.15-0.10*(on/{n_den})"
-        x_expr = "iw/2-(iw/zoom/2)"
-        y_expr = f"(ih-ih/zoom)*(0.20+0.60*(on/{n_den}))"
+        z_expr = f"1.22-0.16*(on/{n_den})"
+        x_expr = f"(iw-iw/zoom)*(0.68-0.36*(on/{n_den}))"
+        y_expr = f"(ih-ih/zoom)*(0.18+0.62*(on/{n_den}))"
 
     return f"zoompan=z='{z_expr}':x='{x_expr}':y='{y_expr}':d={frames}:s={width}x{height}:fps={fps}"
+
+
+def _run_xfade_batch(
+    clip_paths: list[Path],
+    local_offsets: list[float],
+    transitions: list[str],
+    trans_d: float,
+    fps: int,
+    out_mp4: Path,
+) -> None:
+    cmd_inputs: list[str] = []
+    filter_chains: list[str] = []
+    for k, sp in enumerate(clip_paths):
+        cmd_inputs.extend(["-i", str(sp)])
+        filter_chains.append(f"[{k}:v]fps={fps},settb=1/90000,format=yuv420p[vin{k}]")
+
+    prev_label = "vin0"
+    for k in range(len(clip_paths) - 1):
+        tr = transitions[k]
+        out_label = "vout" if k == len(clip_paths) - 2 else f"vx{k}"
+        filter_chains.append(
+            f"[{prev_label}][vin{k + 1}]xfade=transition={tr}:duration={trans_d:.3f}:offset={local_offsets[k]:.3f}[{out_label}]"
+        )
+        prev_label = out_label
+
+    run_ffmpeg(
+        [
+            *cmd_inputs,
+            "-filter_complex",
+            ";".join(filter_chains),
+            "-map",
+            "[vout]",
+            "-c:v",
+            "libx264",
+            "-preset",
+            "veryfast",
+            "-crf",
+            "17",
+            "-pix_fmt",
+            "yuv420p",
+            "-r",
+            str(fps),
+            str(out_mp4),
+        ]
+    )
+
+
+def _join_segments_xfade(
+    seg_paths: list[Path],
+    offsets: list[float],
+    transitions: list[str],
+    trans_d: float,
+    fps: int,
+    work_dir: Path,
+    silent_mp4: Path,
+) -> None:
+    """Tree-batch xfade concatenation so long documentaries with 30-50 shots stay memory-safe."""
+    cur_clips = list(seg_paths)
+    cur_offs = list(offsets)
+    cur_trs = list(transitions)
+    level = 0
+
+    while len(cur_clips) > 10:
+        next_clips: list[Path] = []
+        next_offs: list[float] = []
+        next_trs: list[str] = []
+        batch_sz = 8
+        idx = 0
+        c_idx = 0
+        while idx < len(cur_clips):
+            end = min(len(cur_clips) - 1, idx + batch_sz - 1)
+            base_off = 0.0 if idx == 0 else cur_offs[idx - 1]
+            if idx == end:
+                next_clips.append(cur_clips[idx])
+            else:
+                chunk_mp4 = work_dir / "segs" / f"xf_l{level}_{c_idx:02d}.mp4"
+                local_offs = [round(cur_offs[k] - base_off, 3) for k in range(idx, end)]
+                local_trs = [cur_trs[k] for k in range(idx, end)]
+                _run_xfade_batch(cur_clips[idx : end + 1], local_offs, local_trs, trans_d, fps, chunk_mp4)
+                next_clips.append(chunk_mp4)
+            if end < len(cur_clips) - 1:
+                next_offs.append(cur_offs[end])
+                next_trs.append(cur_trs[end])
+            idx = end + 1
+            c_idx += 1
+        cur_clips, cur_offs, cur_trs = next_clips, next_offs, next_trs
+        level += 1
+
+    _run_xfade_batch(cur_clips, cur_offs, cur_trs, trans_d, fps, silent_mp4)
 
 
 def render_final_video(
@@ -1463,8 +1661,9 @@ def render_final_video(
     profile: RenderProfile,
     work_dir: Path,
     video_out_path: Path,
+    beat_visual_sequences: dict[str, list[Path]] | None = None,
 ) -> dict[str, Any]:
-    """Assemble pro Ken Burns + xfade transitions/VFX segments, mux audio, burn ASS captions, and run ffprobe QA."""
+    """Assemble multi-shot pro Ken Burns + xfade transitions/VFX segments, burn ASS captions, and run ffprobe QA."""
     segs_dir = work_dir / "segs"
     segs_dir.mkdir(parents=True, exist_ok=True)
 
@@ -1472,34 +1671,44 @@ def render_final_video(
     total_beats = len(beat_timeline)
     audio_dur = probe_duration(final_audio)
 
-    slot_durs: list[float] = []
-    cum_starts: list[float] = [0.0]
+    # Expand beats into photorealistic B-roll visual shots while preserving exact beat timeline boundaries
+    shots: list[tuple[Path, float]] = []
     for idx, bt in enumerate(beat_timeline):
+        bid = bt["id"]
         start_t = 0.0 if idx == 0 else bt["start"]
         next_start = beat_timeline[idx + 1]["start"] if idx + 1 < total_beats else audio_dur
-        slot_dur = max(1.2, next_start - start_t)
-        slot_durs.append(slot_dur)
-        cum_starts.append(cum_starts[-1] + slot_dur)
+        beat_dur = max(1.2, next_start - start_t)
+        raw_paths = (beat_visual_sequences or {}).get(bid) or [beat_visuals[bid]]
+        max_shots = max(1, int(beat_dur // 2.5))
+        chosen_paths = raw_paths[:max_shots]
+        sub_dur = beat_dur / len(chosen_paths)
+        for p_idx, img_p in enumerate(chosen_paths):
+            dur_piece = sub_dur if p_idx < len(chosen_paths) - 1 else max(1.2, beat_dur - sub_dur * (len(chosen_paths) - 1))
+            shots.append((img_p, dur_piece))
 
-    trans_d = round(min(0.46, min(slot_durs) * 0.30), 3) if total_beats >= 2 else 0.0
-    use_xfade = total_beats >= 2 and trans_d >= 0.20
+    total_shots = len(shots)
+    slot_durs = [s[1] for s in shots]
+    cum_starts: list[float] = [0.0]
+    for sd in slot_durs:
+        cum_starts.append(cum_starts[-1] + sd)
+
+    trans_d = round(min(0.45, min(slot_durs) * 0.28), 3) if total_shots >= 2 else 0.0
+    use_xfade = total_shots >= 2 and trans_d >= 0.20
     offsets: list[float] = []
     render_durs: list[float] = []
     if use_xfade:
-        for idx in range(total_beats - 1):
+        for idx in range(total_shots - 1):
             offsets.append(max(0.4, round(cum_starts[idx + 1] - (trans_d * 0.5), 3)))
         render_durs.append(round(offsets[0] + trans_d + 0.08, 3))
-        for idx in range(1, total_beats - 1):
+        for idx in range(1, total_shots - 1):
             render_durs.append(round(slot_durs[idx] + trans_d + 0.08, 3))
         render_durs.append(max(1.0, round(audio_dur - offsets[-1], 3)))
     else:
         render_durs = [round(d, 3) for d in slot_durs]
 
-    for idx, bt in enumerate(beat_timeline):
-        bid = bt["id"]
+    for idx, (img_path, _) in enumerate(shots):
         seg_dur = render_durs[idx]
         frames = max(profile.fps, int(round(seg_dur * profile.fps)))
-        img_path = beat_visuals[bid]
         seg_mp4 = segs_dir / f"seg_{idx:02d}.mp4"
 
         is_plate = img_path.suffix.lower() == ".png"
@@ -1512,16 +1721,16 @@ def render_final_video(
             is_plate=is_plate,
         )
 
-        pre_w = int(profile.width * 1.2)
-        pre_h = int(profile.height * 1.2)
+        pre_w = int(profile.width * 1.28)
+        pre_h = int(profile.height * 1.28)
         post_fx: list[str] = []
         if not is_plate:
-            post_fx.append("eq=contrast=1.06:saturation=1.12,unsharp=5:5:0.40:5:5:0.0,vignette=PI/5")
+            post_fx.append("eq=contrast=1.08:saturation=1.15,unsharp=5:5:0.45:5:5:0.0,vignette=PI/5")
         if idx == 0:
-            post_fx.append("fade=t=in:st=0:d=0.35")
-        if idx == total_beats - 1:
-            fade_out_st = max(0.1, round(seg_dur - 0.40, 3))
-            post_fx.append(f"fade=t=out:st={fade_out_st:.3f}:d=0.40")
+            post_fx.append("fade=t=in:st=0:d=0.30")
+        if idx == total_shots - 1:
+            fade_out_st = max(0.2, round(seg_dur - 0.22, 3))
+            post_fx.append(f"fade=t=out:st={fade_out_st:.3f}:d=0.22")
         fx_chain = ("," + ",".join(post_fx)) if post_fx else ""
 
         vf = (
@@ -1549,56 +1758,29 @@ def render_final_video(
         try:
             run_ffmpeg(["-i", str(img_path), *seg_args])
         except Exception as exc:
-            print(f"SEG_RETRY_FALLBACK ({idx + 1}/{total_beats}): {exc}")
+            print(f"SEG_RETRY_FALLBACK ({idx + 1}/{total_shots}): {exc}")
             fb_img = segs_dir / f"fallback_{idx:02d}.jpg"
             _create_fallback_cosmos_image(fb_img, seed=700 + idx)
             run_ffmpeg(["-i", str(fb_img), *seg_args])
         seg_paths.append(seg_mp4)
-        print(f"SEG_OK {idx + 1}/{total_beats}: {seg_mp4.name} ({seg_dur:.2f}s)")
+        print(f"SEG_OK {idx + 1}/{total_shots}: {seg_mp4.name} ({seg_dur:.2f}s)")
 
     silent_mp4 = work_dir / "silent_concat.mp4"
     xfade_applied = False
     if use_xfade:
+        used_transitions = [_PRO_XFADE_TRANSITIONS[k % len(_PRO_XFADE_TRANSITIONS)] for k in range(total_shots - 1)]
         try:
-            cmd_inputs: list[str] = []
-            filter_chains: list[str] = []
-            for k, sp in enumerate(seg_paths):
-                cmd_inputs.extend(["-i", str(sp)])
-                filter_chains.append(f"[{k}:v]fps={profile.fps},settb=1/90000,format=yuv420p[vin{k}]")
-
-            prev_label = "vin0"
-            used_transitions: list[str] = []
-            for k in range(len(seg_paths) - 1):
-                tr = _PRO_XFADE_TRANSITIONS[k % len(_PRO_XFADE_TRANSITIONS)]
-                used_transitions.append(tr)
-                out_label = "vout" if k == len(seg_paths) - 2 else f"vx{k}"
-                filter_chains.append(
-                    f"[{prev_label}][vin{k + 1}]xfade=transition={tr}:duration={trans_d:.3f}:offset={offsets[k]:.3f}[{out_label}]"
-                )
-                prev_label = out_label
-
-            run_ffmpeg(
-                [
-                    *cmd_inputs,
-                    "-filter_complex",
-                    ";".join(filter_chains),
-                    "-map",
-                    "[vout]",
-                    "-c:v",
-                    "libx264",
-                    "-preset",
-                    "veryfast",
-                    "-crf",
-                    "17",
-                    "-pix_fmt",
-                    "yuv420p",
-                    "-r",
-                    str(profile.fps),
-                    str(silent_mp4),
-                ]
+            _join_segments_xfade(
+                seg_paths=seg_paths,
+                offsets=offsets,
+                transitions=used_transitions,
+                trans_d=trans_d,
+                fps=profile.fps,
+                work_dir=work_dir,
+                silent_mp4=silent_mp4,
             )
             xfade_applied = True
-            print(f"PRO_EDIT_XFADE_OK: {len(used_transitions)} transitions ({', '.join(used_transitions)})")
+            print(f"PRO_EDIT_XFADE_OK: {len(used_transitions)} transitions ({', '.join(used_transitions[:12])})")
         except Exception as exc:
             print(f"XFADE_FALLBACK_WARN: reverting to hard concat ({exc})")
 
@@ -1669,3 +1851,217 @@ def render_final_video(
         "size_mb": round(size_mb, 2),
         "streams": info.get("streams", []),
     }
+
+
+def _map_time_to_beat_id(t_sec: float, beat_timeline: list[dict[str, Any]]) -> str:
+    chosen = beat_timeline[0]["id"] if beat_timeline else "beat_01"
+    for bt in beat_timeline:
+        if t_sec >= float(bt["start"]):
+            chosen = str(bt["id"])
+        else:
+            break
+    return chosen
+
+
+def verify_rendered_video(
+    video_out_path: Path,
+    expected_audio_dur: float,
+    beat_timeline: list[dict[str, Any]],
+    profile: RenderProfile,
+    work_dir: Path,
+) -> dict[str, Any]:
+    """Audit rendered MP4 frame-by-frame for blackouts, freezes, stream specs, and audio levels."""
+    issues: list[str] = []
+    bad_beats: set[str] = set()
+
+    probe = subprocess.run(
+        [
+            "ffprobe",
+            "-v",
+            "error",
+            "-show_entries",
+            "stream=codec_type,width,height:format=duration",
+            "-of",
+            "json",
+            str(video_out_path),
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    pdata = json.loads(probe.stdout)
+    vid_dur = float(pdata["format"]["duration"])
+    v_streams = [s for s in pdata.get("streams", []) if s.get("codec_type") == "video"]
+    a_streams = [s for s in pdata.get("streams", []) if s.get("codec_type") == "audio"]
+    if not v_streams:
+        issues.append("missing_video_stream")
+    elif (int(v_streams[0].get("width", 0)), int(v_streams[0].get("height", 0))) != (profile.width, profile.height):
+        issues.append(f"resolution_mismatch_{v_streams[0].get('width')}x{v_streams[0].get('height')}")
+    if not a_streams:
+        issues.append("missing_audio_stream")
+    if abs(vid_dur - expected_audio_dur) > 1.0:
+        issues.append(f"av_sync_diff_{abs(vid_dur - expected_audio_dur):.2f}s")
+    if profile.kind == "short" and not (120.0 <= vid_dur <= 179.0):
+        issues.append(f"short_duration_out_of_bounds_{vid_dur:.2f}s")
+
+    # Audio loudness sanity check
+    vol_proc = subprocess.run(
+        ["ffmpeg", "-nostdin", "-i", str(video_out_path), "-af", "volumedetect", "-f", "null", "-"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    max_vol_m = re.search(r"max_volume:\s*([-\d.]+)\s*dB", vol_proc.stderr or "")
+    mean_vol_m = re.search(r"mean_volume:\s*([-\d.]+)\s*dB", vol_proc.stderr or "")
+    max_vol = float(max_vol_m.group(1)) if max_vol_m else -99.0
+    mean_vol = float(mean_vol_m.group(1)) if mean_vol_m else -99.0
+    if max_vol < -15.0 or mean_vol < -32.0:
+        issues.append(f"audio_too_quiet(mean={mean_vol:.1f}dB,max={max_vol:.1f}dB)")
+
+    # Frame-by-frame luminance and freeze scan across the entire video
+    qa_frames = work_dir / "qa_frames"
+    if qa_frames.exists():
+        for old_f in qa_frames.iterdir():
+            old_f.unlink(missing_ok=True)
+    else:
+        qa_frames.mkdir(parents=True, exist_ok=True)
+
+    sample_fps = 2 if vid_dur <= 240.0 else 1
+    run_ffmpeg(
+        [
+            "-i",
+            str(video_out_path),
+            "-vf",
+            f"fps={sample_fps},scale=270:-1",
+            "-q:v",
+            "6",
+            str(qa_frames / "f_%05d.jpg"),
+        ]
+    )
+
+    frame_files = sorted(qa_frames.glob("f_*.jpg"))
+    min_luma = 255.0
+    luma_sum = 0.0
+    dark_streak = 0
+    dark_start_t = 0.0
+    frozen_streak = 0
+    prev_cmp_gray: Image.Image | None = None
+    cmp_step = max(1, sample_fps * 2)
+    gray_history: list[Image.Image] = []
+
+    body_start = 0.55
+    body_end = max(1.0, vid_dur - 0.55)
+    for f_idx, f_path in enumerate(frame_files):
+        t_sec = f_idx / float(sample_fps)
+        with Image.open(f_path) as im:
+            gray = im.convert("L")
+            gray.load()
+        st = ImageStat.Stat(gray)
+        f_mean = float(st.mean[0])
+        f_std = float(st.stddev[0])
+        luma_sum += f_mean
+        if body_start <= t_sec <= body_end:
+            min_luma = min(min_luma, f_mean)
+            if f_mean < 12.0 or f_std < 8.5:
+                if dark_streak == 0:
+                    dark_start_t = t_sec
+                dark_streak += 1
+                bad_beats.add(_map_time_to_beat_id(t_sec, beat_timeline))
+            else:
+                if dark_streak >= max(2, sample_fps):
+                    issues.append(f"blackout_{dark_start_t:.1f}s-{t_sec:.1f}s")
+                dark_streak = 0
+
+            if f_idx >= cmp_step:
+                prev_cmp_gray = gray_history[f_idx - cmp_step]
+                diff_stat = ImageStat.Stat(ImageChops.difference(prev_cmp_gray, gray))
+                if float(diff_stat.mean[0]) < 0.35:
+                    frozen_streak += 1
+                    if frozen_streak == max(10 * sample_fps, 10):
+                        issues.append(f"frozen_video_near_{t_sec:.1f}s")
+                        bad_beats.add(_map_time_to_beat_id(t_sec, beat_timeline))
+                else:
+                    frozen_streak = 0
+        gray_history.append(gray)
+
+    if dark_streak >= max(2, sample_fps):
+        issues.append(f"blackout_{dark_start_t:.1f}s-{body_end:.1f}s")
+
+    for old_f in qa_frames.iterdir():
+        old_f.unlink(missing_ok=True)
+    try:
+        qa_frames.rmdir()
+    except OSError:
+        pass
+
+    avg_luma = (luma_sum / len(frame_files)) if frame_files else 0.0
+    ok = len(issues) == 0 and len(frame_files) > 0
+    if ok:
+        print(
+            f"VIDEO_QA_FRAME_OK: {len(frame_files)} frames verified | "
+            f"min_luma={min_luma:.1f} | avg_luma={avg_luma:.1f} | vol={mean_vol:.1f}/{max_vol:.1f}dB"
+        )
+    else:
+        print(
+            f"VIDEO_QA_FAIL: issues={issues} | bad_beats={sorted(bad_beats)} | "
+            f"min_luma={min_luma:.1f} | avg_luma={avg_luma:.1f}"
+        )
+
+    return {
+        "frame_qa_ok": ok,
+        "issues": issues,
+        "bad_beats": sorted(bad_beats),
+        "frames_checked": len(frame_files),
+        "min_luma": round(min_luma, 1),
+        "avg_luma": round(avg_luma, 1),
+        "mean_vol_db": round(mean_vol, 1),
+        "max_vol_db": round(max_vol, 1),
+    }
+
+
+def repair_bad_beat_visuals(
+    bad_beat_ids: list[str],
+    plan: dict[str, Any],
+    media_assets: dict[str, Any],
+    profile: RenderProfile,
+    work_dir: Path,
+    attempt: int,
+) -> None:
+    """Replace dark/broken visuals on flagged beats before re-rendering."""
+    img_dir = work_dir / "topic_images"
+    segs_dir = work_dir / "segs"
+    if segs_dir.exists():
+        for f in segs_dir.iterdir():
+            f.unlink(missing_ok=True)
+
+    run_key = str(img_dir.resolve())
+    _RUN_MIN_LUMA[run_key] = 28.0 + attempt * 6.0
+    beats_by_id = {b["id"]: b for b in plan.get("beats", [])}
+    seqs: dict[str, list[Path]] = media_assets.setdefault("beat_visual_sequences", {})
+    singles: dict[str, Path] = media_assets["beat_visuals"]
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(headless=True, args=["--no-sandbox", "--disable-dev-shm-usage"])
+        context = browser.new_context(
+            user_agent=BROWSER_UA,
+            viewport={"width": profile.plate_width, "height": profile.plate_height},
+            device_scale_factor=1,
+        )
+        page = context.new_page()
+        for idx, bid in enumerate(bad_beat_ids):
+            beat = beats_by_id.get(bid, {})
+            q_base = str(beat.get("image_query") or plan.get("title") or "cosmos nebula").strip()
+            target_n = len(seqs.get(bid) or [singles.get(bid)]) or 1
+            repaired_list: list[Path] = []
+            for sub_idx in range(target_n):
+                repair_dest = img_dir / f"repair_a{attempt}_{bid}_{sub_idx}.jpg"
+                repair_q = f"{q_base} vibrant colorful high resolution photograph" if attempt == 1 else "Mars red terrain NASA rover colorful daylight"
+                try:
+                    _download_topic_image(repair_q, repair_dest, page, seed=900 + attempt * 50 + idx * 10 + sub_idx)
+                except Exception:
+                    _create_fallback_cosmos_image(repair_dest, seed=900 + attempt * 50 + idx * 10 + sub_idx)
+                repaired_list.append(repair_dest)
+            seqs[bid] = repaired_list
+            singles[bid] = repaired_list[0]
+            print(f"QA_VISUAL_REPAIRED ({bid}): {len(repaired_list)} bright replacement(s)")
+        browser.close()

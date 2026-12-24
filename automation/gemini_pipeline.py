@@ -76,6 +76,7 @@ EPISODE_SCHEMA: dict[str, Any] = {
                     "hindi_narration": {"type": "string"},
                     "visual_kind": {"type": "string", "enum": ["image", "plate"]},
                     "image_query": {"type": "string"},
+                    "extra_image_queries": {"type": "array", "items": {"type": "string"}},
                     "sfx_query": {"type": "string"},
                     "plate": {
                         "type": "object",
@@ -107,6 +108,7 @@ EPISODE_SCHEMA: dict[str, Any] = {
                     "hindi_narration",
                     "visual_kind",
                     "image_query",
+                    "extra_image_queries",
                     "sfx_query",
                     "plate",
                 ],
@@ -244,10 +246,11 @@ STRICT PRODUCTION RULES:
    - `tags`: 10-14 relevant Hindi & English tags, keeping total text concise (<380 chars).
    - `hashtags`: 4-6 concise hashtags without spaces (e.g., `#SpaceFactsHindi`, `#StepsOfTomorrow`).
    - `bgm_query`: short English mood/genre keywords for BGM fallback or fresh download (e.g. `"dark ambient space"`, `"cinematic mystery"`).
-3. Realistic Visuals & Silent Transitions (`image` / `plate` / `sfx_query`):
+3. Realistic Visuals & Multi-Image B-Roll (`image` / `extra_image_queries` / `plate` / `sfx_query`):
    - Mix `visual_kind`: {"use `'plate'` on ONLY 2 beats (`beat_04` for a concise scientific comparison card, and `beat_10` for the closing endcard) and use `'image'` on ALL other 8 beats for dramatic real-world / NASA / documentary photography!" if is_short else "use `'plate'` on 3 to 4 key beats (including final endcard) and `'image'` on all other beats."}
-   - `image_query`: concise, descriptive English search keywords for a **REAL, photorealistic photograph or genuine NASA/JPL/ESO scientific space visual** matching that exact beat (NO cartoon, NO illustration charts, NO poster text). Every beat MUST have a unique `image_query` (e.g., `"NASA Perseverance rover Mars red rocky surface landscape"`, `"Valles Marineris canyon Mars MRO orbital photograph"`, `"Olympus Mons giant volcano Mars space telescope image"`, `"ancient dry river delta Jezero crater Mars NASA"`).
-   - `sfx_query`: ALWAYS set `""` (empty string) — user explicitly wants NO transition sound effects between image changes.
+   - `image_query`: concise, descriptive English search keywords for a **REAL, photorealistic photograph or genuine NASA/JPL/ESO scientific space visual** matching the first half of that beat (NO cartoon, NO illustration charts, NO poster text). Every beat MUST have a unique `image_query`.
+   - `extra_image_queries`: provide {1 if is_short else 2} MORE distinct real photograph search query({"s" if not is_short else ""}) for EVERY `'image'` beat (e.g., different camera angles, rovers, orbiters, surface closeups, craters, nebulae, or real-world documentary scenes matching the second half of that beat so visuals feel rich, realistic, and fast-paced; set `[]` only for `'plate'` beats).
+   - `sfx_query`: set `""` (empty string) — the pipeline automatically applies our bundled studio transition whoosh cleanly at low volume on beat cuts.
    - `plate.stats`: exactly 3 short stat items per plate (`label` <= 18 chars, `value` <= 22 chars).
    - `plate.accent`: bright hex color like `#38bdf8`, `#fbbf24`, `#fb923c`, `#f43f5e`, `#a78bfa`, or `#34d399`.
    - `endcard.items`: exactly 4 concise summary items for the closing screen.
@@ -958,6 +961,7 @@ def build_dialogue_and_subtitles(
     )
     ass_events = [
         f"Dialogue: 0,{_format_ass_time(c['start'])},{_format_ass_time(c['end'])},Default,,0,0,0,,"
+        + r"{\fad(50,35)\fscx95\fscy95\t(0,90,\fscx100\fscy100)}"
         + c["text"].replace("\n", "\\N")
         for c in all_cues
     ]
