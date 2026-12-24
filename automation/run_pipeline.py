@@ -309,6 +309,16 @@ def main() -> int:
 
     shutil.rmtree(work_dir, ignore_errors=True)
 
+    if upload_status == "scheduled":
+        for produced_file in (video_out, srt_out, thumb_out, desc_out, meta_out):
+            produced_file.unlink(missing_ok=True)
+        try:
+            if out_dir.exists() and not any(out_dir.iterdir()):
+                out_dir.rmdir()
+        except OSError:
+            pass
+        print("OUTPUT_CLEANUP_OK: deleted produced output files after successful YouTube upload.")
+
     summary_lines = [
         f"## Steps of Tomorrow — Auto Producer ({profile.kind.upper()})",
         f"- **Title:** {plan['title']}",
@@ -323,6 +333,7 @@ def main() -> int:
                 f"- **YouTube URL:** {upload_result['url']}",
                 f"- **Scheduled Publish (IST):** `{upload_result['publish_at']}`",
                 f"- **Captions / Thumbnail:** `{upload_result['caption_status']}` / `{upload_result['thumbnail_status']}`",
+                "- **Repo & Artifact Cleanup:** Local `output/` video files deleted after successful upload (nothing saved in repo or public artifacts).",
             ]
         )
     elif upload_status == "upload_limit_exceeded":
