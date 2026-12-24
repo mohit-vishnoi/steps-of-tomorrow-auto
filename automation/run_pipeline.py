@@ -85,6 +85,10 @@ def _write_step_summary(markdown_text: str) -> None:
 
 
 def main() -> int:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(line_buffering=True)
+    if hasattr(sys.stderr, "reconfigure"):
+        sys.stderr.reconfigure(line_buffering=True)
     parser = argparse.ArgumentParser(description="Steps of Tomorrow daily schedule check & auto producer.")
     parser.add_argument("--type", choices=["short", "long"], default=os.environ.get("VIDEO_TYPE", "short"))
     parser.add_argument("--topic", default=os.environ.get("CUSTOM_TOPIC", ""))
@@ -209,7 +213,9 @@ def main() -> int:
     meta_out = out_dir / f"{slug}-metadata.json"
 
     print(f"TOPIC_SELECTED: {plan['title']} ({slug})")
+    print("STAGE_1_TTS: synthesizing Hindi narration...")
     beat_records = synthesize_beats(api_key, plan["beats"], work_dir)
+    print("STAGE_2_SUBS: building aligned Hindi subtitles...")
     sub_info = build_dialogue_and_subtitles(
         api_key=api_key,
         beat_records=beat_records,
@@ -218,6 +224,7 @@ def main() -> int:
         srt_out_path=srt_out,
         ass_out_path=ass_out,
     )
+    print("STAGE_3_MEDIA: downloading visuals/BGM/SFX & rendering plates...")
     media_assets = prepare_media_and_audio_assets(
         plan=plan,
         beat_timeline=sub_info["timeline"],
@@ -226,6 +233,7 @@ def main() -> int:
         thumb_out_path=thumb_out,
         force_download_bgm=args.auto_bgm,
     )
+    print("STAGE_4_MIX: mixing master dialogue + ducked BGM + SFX...")
     final_audio_path = work_dir / "final_audio.wav"
     mix_master_audio(
         master_dialogue=Path(sub_info["master_dialogue"]),
@@ -234,6 +242,7 @@ def main() -> int:
         final_audio_out=final_audio_path,
     )
     sub_info["bgm_credit"] = media_assets["bgm_credit"]
+    print("STAGE_5_VIDEO: rendering final MP4 segments & burning subtitles...")
     qa_report = render_final_video(
         beat_timeline=sub_info["timeline"],
         beat_visuals=media_assets["beat_visuals"],

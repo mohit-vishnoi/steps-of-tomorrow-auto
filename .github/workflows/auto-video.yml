@@ -99,7 +99,8 @@ jobs:
           FORCE_RUN: ${{ github.event.inputs.force_run || 'false' }}
           AUTO_DOWNLOAD_BGM: ${{ github.event.inputs.auto_bgm || 'false' }}
           DRY_RUN: ${{ github.event.inputs.dry_run || 'false' }}
-        run: python -m automation.run_pipeline
+          PYTHONUNBUFFERED: '1'
+        run: python -u -m automation.run_pipeline
 
       - name: Upload generated outputs as GitHub Artifact (on dry_run or backup)
         if: always() && (github.event.inputs.dry_run == 'true' || hashFiles('output/*.mp4') != '')

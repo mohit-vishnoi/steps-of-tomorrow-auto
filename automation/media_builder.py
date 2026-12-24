@@ -645,19 +645,22 @@ def _validate_and_save_image(raw_bytes: bytes, dest: Path, min_w: int = 600, min
 def _try_download_url(url: str, dest: Path, page: Page | None = None) -> bool:
     if not _is_clean_image_url(url):
         return False
+    should_try_browser = False
     try:
         resp = requests.get(
             url,
             headers={"User-Agent": BROWSER_UA, "Accept": "image/avif,image/webp,image/apng,image/*,*/*;q=0.8"},
-            timeout=25,
+            timeout=10,
         )
         if resp.ok and _validate_and_save_image(resp.content, dest):
             return True
+        if resp.status_code in (401, 403, 406, 429):
+            should_try_browser = True
     except Exception:
         pass
-    if page is not None:
+    if page is not None and should_try_browser:
         try:
-            api_resp = page.context.request.get(url, timeout=25_000)
+            api_resp = page.context.request.get(url, timeout=10_000)
             if api_resp.ok and _validate_and_save_image(api_resp.body(), dest):
                 return True
         except Exception:
@@ -783,8 +786,8 @@ def _try_browser_image_search(query: str, dest: Path, page: Page) -> bool:
     ]
     for s_url in search_urls:
         try:
-            page.goto(s_url, wait_until="domcontentloaded", timeout=30_000)
-            page.wait_for_timeout(1200)
+            page.goto(s_url, wait_until="domcontentloaded", timeout=15_000)
+            page.wait_for_timeout(900)
             candidates: list[str] = []
 
             if "bing.com" in s_url:
@@ -822,7 +825,7 @@ def _try_browser_image_search(query: str, dest: Path, page: Page) -> bool:
                     for u in img_urls
                 )
 
-            for cand in candidates[:12]:
+            for cand in candidates[:6]:
                 if _try_download_url(cand, dest, page=page):
                     return True
         except Exception as exc:
@@ -865,16 +868,19 @@ def _validate_audio_file(audio_path: Path, min_dur: float, max_dur: float) -> bo
 
 
 def _try_download_binary(url: str, dest: Path, page: Page | None = None, min_bytes: int = 8_000) -> bool:
+    should_try_browser = False
     try:
-        resp = requests.get(url, headers={"User-Agent": BROWSER_UA}, timeout=35)
+        resp = requests.get(url, headers={"User-Agent": BROWSER_UA}, timeout=15)
         if resp.ok and len(resp.content) >= min_bytes:
             dest.write_bytes(resp.content)
             return True
+        if resp.status_code in (401, 403, 406, 429):
+            should_try_browser = True
     except Exception:
         pass
-    if page is not None:
+    if page is not None and should_try_browser:
         try:
-            api_resp = page.context.request.get(url, timeout=35_000)
+            api_resp = page.context.request.get(url, timeout=15_000)
             if api_resp.ok and len(api_resp.body()) >= min_bytes:
                 dest.write_bytes(api_resp.body())
                 return True
@@ -912,11 +918,11 @@ def _download_dynamic_bgm(
     ]
     for m_url in mixkit_urls:
         try:
-            page.goto(m_url, wait_until="domcontentloaded", timeout=30_000)
-            page.wait_for_timeout(1200)
+            page.goto(m_url, wait_until="domcontentloaded", timeout=15_000)
+            page.wait_for_timeout(900)
             html_txt = page.content()
             matches = re.findall(r"https://assets\.mixkit\.co/music/[^\"'\s]+\.mp3", html_txt)
-            for mp3_url in matches[:5]:
+            for mp3_url in matches[:3]:
                 if _try_download_binary(mp3_url, raw_dl, page=page, min_bytes=120_000):
                     if _validate_audio_file(raw_dl, min_dur=20.0, max_dur=900.0):
                         print(f"BGM_DOWNLOAD_OK [Mixkit]: {mp3_url}")
@@ -1019,13 +1025,13 @@ def _download_or_synth_sfx(sfx_query: str, dest_wav: Path, page: Page) -> bool:
     ]
     for m_url in mixkit_urls:
         try:
-            page.goto(m_url, wait_until="domcontentloaded", timeout=25_000)
-            page.wait_for_timeout(900)
+            page.goto(m_url, wait_until="domcontentloaded", timeout=15_000)
+            page.wait_for_timeout(700)
             html_txt = page.content()
             matches = re.findall(
                 r"https://assets\.mixkit\.co/active_storage/sfx/[^\"'\s]+\.(?:mp3|wav)", html_txt
             )
-            for sfx_url in matches[:4]:
+            for sfx_url in matches[:3]:
                 if _try_download_binary(sfx_url, raw_tmp, page=page, min_bytes=4_000):
                     if _validate_audio_file(raw_tmp, min_dur=0.2, max_dur=15.0):
                         run_ffmpeg(
@@ -1175,7 +1181,7 @@ def prepare_media_and_audio_assets(
     rendered_plates: dict[str, Path] = {}
 
     with sync_playwright() as pw:
-        browser = pw.chromium.launch(headless=True)
+        browser = pw.chromium.launch(headless=True, args=["--no-sandbox", "--disable-dev-shm-usage"])
         context = browser.new_context(
             user_agent=BROWSER_UA,
             viewport={"width": profile.plate_width, "height": profile.plate_height},
@@ -1333,8 +1339,8 @@ def render_final_video(
                 f"d={frames}:s={profile.width}x{profile.height}:fps={profile.fps}"
             )
 
-        pre_w = int(profile.width * 1.4)
-        pre_h = int(profile.height * 1.4)
+        pre_w = int(profile.width * 1.2)
+        pre_h = int(profile.height * 1.2)
         vf = (
             f"scale={pre_w}:{pre_h}:force_original_aspect_ratio=increase,"
             f"crop={pre_w}:{pre_h},"
@@ -1351,9 +1357,9 @@ def render_final_video(
                 "-c:v",
                 "libx264",
                 "-preset",
-                "medium",
+                "veryfast",
                 "-crf",
-                "20",
+                "19",
                 "-pix_fmt",
                 "yuv420p",
                 "-r",
@@ -1383,7 +1389,7 @@ def render_final_video(
             "-c:v",
             "libx264",
             "-preset",
-            "medium",
+            "fast",
             "-crf",
             "19",
             "-pix_fmt",

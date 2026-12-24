@@ -149,8 +149,8 @@ EPISODE_SCHEMA: dict[str, Any] = {
 
 def run_ffmpeg(args: list[str]) -> None:
     """Execute ffmpeg and raise a readable error on failure."""
-    cmd = ["ffmpeg", "-y", "-v", "error", *args]
-    proc = subprocess.run(cmd, capture_output=True, text=True)
+    cmd = ["ffmpeg", "-nostdin", "-y", "-v", "error", *args]
+    proc = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True)
     if proc.returncode != 0:
         raise RuntimeError(f"ffmpeg failed ({proc.returncode}): {proc.stderr.strip()}")
 
@@ -176,7 +176,7 @@ def probe_duration(media_path: Path) -> float:
 
 
 def _get_genai_client(api_key: str) -> genai.Client:
-    return genai.Client(api_key=api_key, http_options={"api_version": "v1beta"})
+    return genai.Client(api_key=api_key, http_options={"api_version": "v1beta", "timeout": 90_000})
 
 
 def generate_episode_plan(
@@ -248,6 +248,7 @@ STRICT PRODUCTION RULES:
                     "mime_type": "application/json",
                     "schema": EPISODE_SCHEMA,
                 },
+                timeout=90.0,
             )
             plan = json.loads(interaction.output_text)
             if not plan.get("beats"):
@@ -285,6 +286,7 @@ def _unary_tts(client: genai.Client, model: str, text: str, raw_wav: Path) -> No
         ],
         response_format={"type": "audio"},
         generation_config={"speech_config": [{"voice": TTS_VOICE}]},
+        timeout=90.0,
     )
     if not interaction.output_audio or not interaction.output_audio.data:
         raise RuntimeError(f"{model} returned no output_audio payload.")
@@ -521,6 +523,7 @@ def _transcribe_beat(client: genai.Client, trim_wav: Path) -> list[dict[str, Any
                         "language_codes": ["hi-IN"],
                     }
                 },
+                timeout=90.0,
             )
             words: list[dict[str, Any]] = []
             for step in getattr(interaction, "steps", None) or []:
