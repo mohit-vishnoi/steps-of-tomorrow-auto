@@ -1,0 +1,328 @@
+"""Main CLI entrypoint for daily 5 AM schedule checking, video generation, and YouTube scheduling."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import shutil
+import sys
+from datetime import datetime, timedelta
+from pathlib import Path
+from typing import Any
+
+from .config import IST, ROOT_DIR, STATE_FILE
+from .gemini_pipeline import (
+    build_dialogue_and_subtitles,
+    generate_episode_plan,
+    load_render_profile,
+    synthesize_beats,
+)
+from .media_builder import mix_master_audio, prepare_media_and_audio_assets, render_final_video
+from .youtube_client import (
+    ScheduleStatus,
+    UploadLimitExceededError,
+    YouTubeClient,
+    YouTubeCredentials,
+)
+
+
+def _load_topic_history() -> list[dict[str, Any]]:
+    if not STATE_FILE.exists():
+        return []
+    try:
+        data = json.loads(STATE_FILE.read_text(encoding="utf-8"))
+        return data if isinstance(data, list) else []
+    except Exception:
+        return []
+
+
+def _save_topic_history(entries: list[dict[str, Any]]) -> None:
+    STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
+    STATE_FILE.write_text(json.dumps(entries[-100:], ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def _format_chapter_ts(seconds: float) -> str:
+    sec_i = max(0, int(round(seconds)))
+    m, s = divmod(sec_i, 60)
+    h, m = divmod(m, 60)
+    return f"{h}:{m:02d}:{s:02d}" if h > 0 else f"{m:02d}:{s:02d}"
+
+
+def _build_description(plan: dict[str, Any], sub_info: dict[str, Any], is_long: bool) -> str:
+    lines: list[str] = [plan["description_intro"].strip(), ""]
+    if plan.get("key_points"):
+        lines.append("इस वीडियो में जानें:")
+        for pt in plan["key_points"]:
+            lines.append(f"• {pt.strip()}")
+        lines.append("")
+
+    if is_long and sub_info.get("timeline"):
+        lines.append("⏱️ Chapters:")
+        for idx, bt in enumerate(sub_info["timeline"]):
+            ts = "00:00" if idx == 0 else _format_chapter_ts(bt["start"])
+            ch_title = bt.get("chapter_title") or bt.get("role") or f"Part {idx + 1}"
+            lines.append(f"{ts} — {ch_title}")
+        lines.append("")
+
+    if plan.get("sources"):
+        lines.append(f"🔬 स्रोत व संदर्भ:\n{plan['sources'].strip()}\n")
+
+    lines.append(f"🎵 Background Music Attribution:\n{sub_info['bgm_credit']}\n")
+    hashtags = " ".join(
+        h if h.startswith("#") else f"#{h}" for h in (plan.get("hashtags") or []) if h.strip()
+    )
+    if hashtags:
+        lines.append(hashtags)
+    return "\n".join(lines).strip()
+
+
+def _write_step_summary(markdown_text: str) -> None:
+    summary_file = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary_file:
+        with Path(summary_file).open("a", encoding="utf-8") as fh:
+            fh.write(markdown_text + "\n")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Steps of Tomorrow daily schedule check & auto producer.")
+    parser.add_argument("--type", choices=["short", "long"], default=os.environ.get("VIDEO_TYPE", "short"))
+    parser.add_argument("--topic", default=os.environ.get("CUSTOM_TOPIC", ""))
+    parser.add_argument("--publish-at", default=os.environ.get("PUBLISH_AT", ""))
+    parser.add_argument("--viral-time", default=os.environ.get("VIRAL_TIME_IST", "auto"))
+    parser.add_argument(
+        "--buffer-hours",
+        type=float,
+        default=float(os.environ.get("BUFFER_HOURS", "0") or "0"),
+    )
+    parser.add_argument(
+        "--force",
+        action="store_true",
+        default=os.environ.get("FORCE_RUN", "false").strip().lower() == "true",
+    )
+    parser.add_argument(
+        "--auto-bgm",
+        action="store_true",
+        default=os.environ.get("AUTO_DOWNLOAD_BGM", "false").strip().lower() == "true",
+    )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        default=os.environ.get("DRY_RUN", "false").strip().lower() == "true",
+    )
+    args = parser.parse_args()
+
+    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if not api_key:
+        print("ERROR: GEMINI_API_KEY is not set in environment/GitHub Secrets.", file=sys.stderr)
+        return 1
+
+    profile = load_render_profile(args.type)
+    history = _load_topic_history()
+    known_titles = [item.get("title", "") for item in history if item.get("title")]
+
+    yt_client: YouTubeClient | None = None
+    recent_videos: list[dict[str, Any]] = []
+    sched_status: ScheduleStatus | None = None
+
+    has_yt_creds = all(
+        os.environ.get(k, "").strip() for k in ("YT_CLIENT_ID", "YT_CLIENT_SECRET", "YT_REFRESH_TOKEN")
+    )
+
+    if not args.dry_run or has_yt_creds:
+        yt_client = YouTubeClient(YouTubeCredentials.from_env())
+        recent_videos = yt_client.list_recent_videos(max_results=45)
+        for v in recent_videos:
+            t = (v.get("snippet") or {}).get("title")
+            if t and t not in known_titles:
+                known_titles.append(t)
+
+        sched_status = yt_client.analyze_channel_schedule(
+            recent_videos=recent_videos,
+            viral_time_pref=args.viral_time,
+            requested_publish_at=args.publish_at,
+        )
+        max_cov = str(sched_status.max_scheduled_date) if sched_status.max_scheduled_date else "none"
+        print(
+            f"SCHEDULE_CHECK: today={sched_status.today_ist} | today_covered={sched_status.today_covered} | "
+            f"scheduled_until={max_cov} | viral_time={sched_status.viral_source} | "
+            f"target_publish={sched_status.recommended_publish_at}"
+        )
+
+        # Daily 5 AM check behavior: if today is already covered (and not forced), skip!
+        if sched_status.today_covered and not args.force and not args.topic.strip():
+            covered_list = "\n".join(
+                f"  - [{v['mode']}] `{v['time_ist']}` — {v['title']}"
+                for v in sched_status.today_videos
+            )
+            print(f"SKIP_TODAY: Video already scheduled/published for {sched_status.today_ist}. Taking no action.")
+            _write_step_summary(
+                "\n".join(
+                    [
+                        f"## Daily 5:00 AM Check — `{sched_status.today_ist}` (Skipped)",
+                        f"- **Status:** Today already has a video — no new video needed.",
+                        f"- **Channel Covered Until:** `{max_cov}`",
+                        f"- **Detected Viral Time:** `{sched_status.viral_source}`",
+                        "- **Today's Video(s):**",
+                        covered_list,
+                    ]
+                )
+            )
+            return 0
+
+        # Optional buffer check when user configures BUFFER_HOURS > 0 with more frequent crons
+        if args.buffer_hours > 0 and not args.force and not args.publish_at.strip():
+            now_ist = datetime.now(IST)
+            viral_dt = datetime(
+                sched_status.today_ist.year,
+                sched_status.today_ist.month,
+                sched_status.today_ist.day,
+                sched_status.viral_hour_ist,
+                sched_status.viral_minute_ist,
+                0,
+                tzinfo=IST,
+            )
+            earliest_start = viral_dt - timedelta(hours=args.buffer_hours)
+            if now_ist < earliest_start:
+                print(
+                    f"SKIP_BEFORE_BUFFER: Current IST {now_ist:%H:%M} is earlier than "
+                    f"{earliest_start:%H:%M} ({args.buffer_hours}h before viral time {viral_dt:%H:%M})."
+                )
+                return 0
+
+    print(f"PRODUCER_START: type={profile.kind} | known_titles={len(known_titles)} | dry_run={args.dry_run}")
+    plan = generate_episode_plan(api_key, profile, known_titles, custom_topic=args.topic)
+    slug = "".join(ch if ch.isalnum() or ch in "-_" else "-" for ch in plan["slug"].lower()).strip("-") or "auto-episode"
+
+    work_dir = ROOT_DIR / "build_tmp" / slug
+    out_dir = ROOT_DIR / "output"
+    if work_dir.exists():
+        shutil.rmtree(work_dir)
+    work_dir.mkdir(parents=True, exist_ok=True)
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    video_out = out_dir / f"{slug}.mp4"
+    srt_out = out_dir / f"{slug}.srt"
+    ass_out = work_dir / f"{slug}.ass"
+    thumb_out = out_dir / f"{slug}-thumb.jpg"
+    desc_out = out_dir / f"{slug}-desc.txt"
+    meta_out = out_dir / f"{slug}-metadata.json"
+
+    print(f"TOPIC_SELECTED: {plan['title']} ({slug})")
+    beat_records = synthesize_beats(api_key, plan["beats"], work_dir)
+    sub_info = build_dialogue_and_subtitles(
+        api_key=api_key,
+        beat_records=beat_records,
+        profile=profile,
+        work_dir=work_dir,
+        srt_out_path=srt_out,
+        ass_out_path=ass_out,
+    )
+    media_assets = prepare_media_and_audio_assets(
+        plan=plan,
+        beat_timeline=sub_info["timeline"],
+        profile=profile,
+        work_dir=work_dir,
+        thumb_out_path=thumb_out,
+        force_download_bgm=args.auto_bgm,
+    )
+    final_audio_path = work_dir / "final_audio.wav"
+    mix_master_audio(
+        master_dialogue=Path(sub_info["master_dialogue"]),
+        bgm_path=Path(media_assets["bgm_path"]),
+        sfx_events=media_assets["sfx_events"],
+        final_audio_out=final_audio_path,
+    )
+    sub_info["bgm_credit"] = media_assets["bgm_credit"]
+    qa_report = render_final_video(
+        beat_timeline=sub_info["timeline"],
+        beat_visuals=media_assets["beat_visuals"],
+        final_audio=final_audio_path,
+        ass_path=ass_out,
+        profile=profile,
+        work_dir=work_dir,
+        video_out_path=video_out,
+    )
+
+    description = _build_description(plan, sub_info, is_long=(profile.kind == "long"))
+    desc_out.write_text(description, encoding="utf-8")
+
+    publish_at = (
+        sched_status.recommended_publish_at
+        if sched_status is not None
+        else (args.publish_at.strip() or (datetime.now(IST) + timedelta(hours=4)).isoformat(timespec="seconds"))
+    )
+    meta_payload = {
+        "title": plan["title"],
+        "slug": slug,
+        "video_type": profile.kind,
+        "publish_at": publish_at,
+        "viral_source": sched_status.viral_source if sched_status else "offline",
+        "tags": plan.get("tags", []),
+        "qa": qa_report,
+        "cues": sub_info["cue_count"],
+    }
+    meta_out.write_text(json.dumps(meta_payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+    upload_result: dict[str, Any] | None = None
+    upload_status = "dry_run"
+
+    if not args.dry_run and yt_client is not None:
+        try:
+            upload_result = yt_client.upload_and_schedule(
+                video_path=video_out,
+                title=plan["title"],
+                description=description,
+                tags=plan.get("tags", []),
+                publish_at=publish_at,
+                caption_path=srt_out,
+                thumbnail_path=thumb_out,
+            )
+            upload_status = "scheduled"
+            print(f"YOUTUBE_SCHEDULED_OK: {upload_result['url']} @ {publish_at}")
+        except UploadLimitExceededError as exc:
+            upload_status = "upload_limit_exceeded"
+            print(f"YOUTUBE_LIMIT_WARNING: {exc}")
+
+    if upload_status in ("scheduled", "upload_limit_exceeded"):
+        history.append(
+            {
+                "slug": slug,
+                "title": plan["title"],
+                "video_type": profile.kind,
+                "publish_at": publish_at,
+                "status": upload_status,
+                "video_id": upload_result["video_id"] if upload_result else "",
+                "created_at": datetime.now(IST).isoformat(timespec="seconds"),
+            }
+        )
+        _save_topic_history(history)
+
+    shutil.rmtree(work_dir, ignore_errors=True)
+
+    summary_lines = [
+        f"## Steps of Tomorrow — Auto Producer ({profile.kind.upper()})",
+        f"- **Title:** {plan['title']}",
+        f"- **Duration / Size:** {qa_report['duration_sec']}s · {qa_report['size_mb']} MB · {sub_info['cue_count']} Hindi cues",
+        f"- **Status:** `{upload_status}`",
+    ]
+    if sched_status:
+        summary_lines.append(f"- **Viral Time Strategy:** `{sched_status.viral_source}`")
+    if upload_result:
+        summary_lines.extend(
+            [
+                f"- **YouTube URL:** {upload_result['url']}",
+                f"- **Scheduled Publish (IST):** `{upload_result['publish_at']}`",
+                f"- **Captions / Thumbnail:** `{upload_result['caption_status']}` / `{upload_result['thumbnail_status']}`",
+            ]
+        )
+    elif upload_status == "upload_limit_exceeded":
+        summary_lines.append(
+            "- **Action Needed:** YouTube 24h upload limit reached; rendered files are attached in the workflow Artifacts."
+        )
+    _write_step_summary("\n".join(summary_lines))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

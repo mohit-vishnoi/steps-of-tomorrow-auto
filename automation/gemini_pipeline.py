@@ -1,0 +1,821 @@
+"""Gemini Interactions + Live WebSocket + Transcribe pipeline for Steps of Tomorrow."""
+
+from __future__ import annotations
+
+import asyncio
+import base64
+import json
+import os
+import re
+import subprocess
+import time
+from pathlib import Path
+from typing import Any
+
+import websockets
+from google import genai
+
+from .config import (
+    BGM_TRACKS,
+    LONG_PROFILE,
+    SHORT_PROFILE,
+    TEXT_MODELS,
+    TRANSCRIBE_MODELS,
+    TTS_LIVE_MODELS,
+    TTS_UNARY_MODELS,
+    TTS_VOICE,
+    RenderProfile,
+)
+
+EPISODE_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "slug": {"type": "string"},
+        "title": {"type": "string"},
+        "topic_summary": {"type": "string"},
+        "bgm_id": {"type": "string", "enum": [*list(BGM_TRACKS.keys()), "auto_download"]},
+        "bgm_query": {"type": "string"},
+        "description_intro": {"type": "string"},
+        "key_points": {"type": "array", "items": {"type": "string"}},
+        "sources": {"type": "string"},
+        "tags": {"type": "array", "items": {"type": "string"}},
+        "hashtags": {"type": "array", "items": {"type": "string"}},
+        "thumbnail": {
+            "type": "object",
+            "properties": {
+                "pill": {"type": "string"},
+                "headline_top": {"type": "string"},
+                "headline_bottom": {"type": "string"},
+                "sub_banner": {"type": "string"},
+                "bottom_callout": {"type": "string"},
+                "image_query_primary": {"type": "string"},
+                "image_query_secondary": {"type": "string"},
+            },
+            "required": [
+                "pill",
+                "headline_top",
+                "headline_bottom",
+                "sub_banner",
+                "bottom_callout",
+                "image_query_primary",
+                "image_query_secondary",
+            ],
+        },
+        "beats": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "id": {"type": "string"},
+                    "role": {"type": "string"},
+                    "chapter_title": {"type": "string"},
+                    "hindi_narration": {"type": "string"},
+                    "visual_kind": {"type": "string", "enum": ["image", "plate"]},
+                    "image_query": {"type": "string"},
+                    "sfx_query": {"type": "string"},
+                    "plate": {
+                        "type": "object",
+                        "properties": {
+                            "tag": {"type": "string"},
+                            "title": {"type": "string"},
+                            "subtitle": {"type": "string"},
+                            "accent": {"type": "string"},
+                            "callout": {"type": "string"},
+                            "stats": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "label": {"type": "string"},
+                                        "value": {"type": "string"},
+                                    },
+                                    "required": ["label", "value"],
+                                },
+                            },
+                        },
+                        "required": ["tag", "title", "subtitle", "accent", "callout", "stats"],
+                    },
+                },
+                "required": [
+                    "id",
+                    "role",
+                    "chapter_title",
+                    "hindi_narration",
+                    "visual_kind",
+                    "image_query",
+                    "sfx_query",
+                    "plate",
+                ],
+            },
+        },
+        "endcard": {
+            "type": "object",
+            "properties": {
+                "tagline": {"type": "string"},
+                "cta": {"type": "string"},
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "name": {"type": "string"},
+                            "desc": {"type": "string"},
+                            "color": {"type": "string"},
+                        },
+                        "required": ["name", "desc", "color"],
+                    },
+                },
+            },
+            "required": ["tagline", "cta", "items"],
+        },
+    },
+    "required": [
+        "slug",
+        "title",
+        "topic_summary",
+        "bgm_id",
+        "bgm_query",
+        "description_intro",
+        "key_points",
+        "sources",
+        "tags",
+        "hashtags",
+        "thumbnail",
+        "beats",
+        "endcard",
+    ],
+}
+
+
+def run_ffmpeg(args: list[str]) -> None:
+    """Execute ffmpeg and raise a readable error on failure."""
+    cmd = ["ffmpeg", "-y", "-v", "error", *args]
+    proc = subprocess.run(cmd, capture_output=True, text=True)
+    if proc.returncode != 0:
+        raise RuntimeError(f"ffmpeg failed ({proc.returncode}): {proc.stderr.strip()}")
+
+
+def probe_duration(media_path: Path) -> float:
+    """Return duration in seconds via ffprobe."""
+    proc = subprocess.run(
+        [
+            "ffprobe",
+            "-v",
+            "error",
+            "-show_entries",
+            "format=duration",
+            "-of",
+            "default=nw=1:nk=1",
+            str(media_path),
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return float(proc.stdout.strip())
+
+
+def _get_genai_client(api_key: str) -> genai.Client:
+    return genai.Client(api_key=api_key, http_options={"api_version": "v1beta"})
+
+
+def generate_episode_plan(
+    api_key: str,
+    profile: RenderProfile,
+    existing_titles: list[str],
+    custom_topic: str = "",
+) -> dict[str, Any]:
+    """Generate a complete Hindi space script, visual cues, and YouTube metadata JSON."""
+    client = _get_genai_client(api_key)
+    recent_block = "\n".join(f"- {t}" for t in existing_titles[:35]) or "- (none)"
+    bgm_menu = "\n".join(f"- {k}: {v['mood']}" for k, v in BGM_TRACKS.items())
+    is_short = profile.kind == "short"
+    topic_directive = (
+        f'MANDATORY USER TOPIC: "{custom_topic.strip()}"'
+        if custom_topic.strip()
+        else (
+            "Pick ONE brand-new, high-curiosity, viral Hindi topic NOT covered by any title below. "
+            "You may choose across space/astronomy, incredible Indian or world history, "
+            "mind-blowing science/technology, deep ocean/Earth mysteries, or powerful motivational real-life stories."
+        )
+    )
+
+    prompt = f"""You are the head Hindi writer & creative producer for YouTube channel "Steps of Tomorrow".
+Create a complete, factually accurate Hindi {"YouTube Shorts (9:16 vertical, ~2 to 2.5 minutes)" if is_short else "Long Documentary Video (16:9 widescreen, ~8 to 12 minutes)"} episode plan.
+
+{topic_directive}
+
+ALREADY PUBLISHED / SCHEDULED VIDEOS (DO NOT REPEAT THESE TOPICS):
+{recent_block}
+
+AVAILABLE BACKGROUND MUSIC TRACKS (pick the best matching `bgm_id`, or choose `"auto_download"` when a fresh genre track is better):
+{bgm_menu}
+- auto_download: Search & download a fresh royalty-free BGM track online matching `bgm_query`
+
+STRICT PRODUCTION RULES:
+1. Language & TTS Spelling:
+   - Write `hindi_narration` in natural, dramatic, crystal-clear Hindi Devanagari.
+   - Spell out numbers, years, and English acronyms phonetically in Devanagari inside `hindi_narration` so TTS pronounces them cleanly (e.g., "दो सौ पचास प्रकाश वर्ष", "एच डी एक आठ नौ सात तीन तीन बी", "सोलह सौ ईस्वी", "किलोमीटर प्रति घंटा"), while keeping crisp English/Hindi labels on `plate` and `thumbnail`.
+   - Total beats: exactly {profile.target_beats} beats (`beat_01` .. `beat_{profile.target_beats:02d}`).
+   - Each beat's `hindi_narration` must be roughly {"28 to 45 words" if is_short else "55 to 85 words"} for engaging pacing.
+   - Final beat must close with a memorable takeaway and branded CTA mentioning "स्टेप्स ऑफ़ टुमॉरो" and subscribing.
+2. Title, Slug & Metadata:
+   - `slug`: short lowercase ASCII kebab-case (max 36 chars, e.g. `mariana-trench-mystery`).
+   - `title`: punchy Hindi + English curiosity hook under 90 characters{" ending with #Shorts" if is_short else ""}.
+   - `tags`: 10-14 relevant Hindi & English tags, keeping total text concise (<380 chars).
+   - `hashtags`: 4-6 concise hashtags without spaces (e.g., `#HindiFacts`, `#StepsOfTomorrow`).
+   - `bgm_query`: short English mood/genre keywords for BGM fallback or fresh download (e.g. `"cinematic suspense"`, `"epic orchestral"`, `"dark ambient space"`, `"calm emotional piano"`).
+3. Visuals & Sound Effects (`image` / `plate` / `sfx_query`):
+   - Mix `visual_kind`: use `"plate"` on 3 to 5 key beats (data/comparison/closing cards) and `"image"` on the rest.
+   - `image_query`: concise, descriptive English web-image search keywords matching that beat's exact scene (works for ANY subject — e.g., `"ancient indian fort sunrise"`, `"deep ocean trench underwater light"`, `"mountain climber summit sunrise"`, `"spiral galaxy hubble"`, `"supercomputer server room"`).
+   - `sfx_query`: short English sound effect keywords for key moments/transitions (e.g., `"cinematic whoosh"`, `"thunder boom"`, `"rocket launch"`, `"clock ticking"`, `"ocean waves"`, or `""` for quiet narration beats; use on 3-6 key beats so it stays crisp and cinematic).
+   - `plate.stats`: exactly 3 short stat items per plate (`label` <= 18 chars, `value` <= 22 chars).
+   - `plate.accent`: bright hex color like `#38bdf8`, `#fbbf24`, `#fb923c`, `#f43f5e`, `#a78bfa`, or `#34d399`.
+   - `endcard.items`: exactly 4 concise summary items for the closing screen.
+4. Thumbnail:
+   - Short punchy lines that fit cleanly on a poster (`headline_top` <= 18 chars, `headline_bottom` <= 20 chars, `sub_banner` <= 42 chars, `bottom_callout` <= 28 chars).
+   - Provide `image_query_primary` and `image_query_secondary` for dramatic split/background thumbnail photography.
+"""
+
+    last_err: Exception | None = None
+    for model in TEXT_MODELS:
+        try:
+            interaction = client.interactions.create(
+                model=model,
+                input=prompt,
+                response_format={
+                    "type": "text",
+                    "mime_type": "application/json",
+                    "schema": EPISODE_SCHEMA,
+                },
+            )
+            plan = json.loads(interaction.output_text)
+            if not plan.get("beats"):
+                raise RuntimeError(f"Model {model} returned empty beats.")
+            return plan
+        except Exception as exc:
+            last_err = exc
+            print(f"TEXT_MODEL_RETRY ({model}): {exc}")
+            time.sleep(2)
+    raise RuntimeError(f"All text generation models failed: {last_err}")
+
+
+def _unary_tts(client: genai.Client, model: str, text: str, raw_wav: Path) -> None:
+    interaction = client.interactions.create(
+        model=model,
+        input=[
+            {
+                "type": "user_input",
+                "content": [
+                    {
+                        "type": "text",
+                        "text": text,
+                        "annotations": [
+                            {
+                                "type": "speech_metadata",
+                                "style": (
+                                    "dramatic, authoritative, clear Hindi documentary & storytelling "
+                                    "narration with steady pacing"
+                                ),
+                            }
+                        ],
+                    }
+                ],
+            }
+        ],
+        response_format={"type": "audio"},
+        generation_config={"speech_config": [{"voice": TTS_VOICE}]},
+    )
+    if not interaction.output_audio or not interaction.output_audio.data:
+        raise RuntimeError(f"{model} returned no output_audio payload.")
+    audio_bytes = base64.b64decode(interaction.output_audio.data)
+    if audio_bytes[:4] == b"RIFF":
+        raw_wav.write_bytes(audio_bytes)
+    else:
+        raw_pcm = raw_wav.with_suffix(".pcm")
+        raw_pcm.write_bytes(audio_bytes)
+        run_ffmpeg(["-f", "s16le", "-ar", "24000", "-ac", "1", "-i", str(raw_pcm), str(raw_wav)])
+
+
+async def _live_tts_batch(
+    api_key: str,
+    model: str,
+    batch: list[tuple[str, str, Path]],
+) -> None:
+    """Synthesize a batch of beats over one BidiGenerateContent WebSocket connection."""
+    uri = (
+        "wss://generativelanguage.googleapis.com/ws/"
+        "google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent"
+        f"?key={api_key}"
+    )
+    setup_msg = {
+        "setup": {
+            "model": f"models/{model}",
+            "generationConfig": {
+                "responseModalities": ["AUDIO"],
+                "speechConfig": {
+                    "voiceConfig": {"prebuiltVoiceConfig": {"voiceName": TTS_VOICE}}
+                },
+                "thinkingConfig": {"thinkingLevel": "MINIMAL"},
+            },
+            "outputAudioTranscription": {},
+            "systemInstruction": {
+                "parts": [
+                    {
+                        "text": (
+                            "You are a professional Hindi documentary and storytelling narrator for "
+                            "Steps of Tomorrow. For every user message, read aloud verbatim "
+                            "ONLY the exact Hindi script provided after SCRIPT:, word for word, "
+                            "with dramatic, authoritative, clear Devanagari pronunciation and "
+                            "steady pacing. Never add greetings, commentary, acknowledgments, "
+                            "translations, or extra words. Start immediately with the first word."
+                        )
+                    }
+                ]
+            },
+        }
+    }
+
+    async with websockets.connect(uri, max_size=32 * 1024 * 1024, open_timeout=60) as ws:
+        await ws.send(json.dumps(setup_msg, ensure_ascii=False))
+        ack_raw = await asyncio.wait_for(ws.recv(), timeout=60)
+        ack = json.loads(ack_raw)
+        if not ack.get("setupComplete"):
+            raise RuntimeError(f"Live WS missing setupComplete: {ack_raw[:300]}")
+
+        for beat_id, text, raw_wav in batch:
+            turn_msg = {
+                "clientContent": {
+                    "turns": [{"role": "user", "parts": [{"text": f"SCRIPT:\n{text}"}]}],
+                    "turnComplete": True,
+                }
+            }
+            await ws.send(json.dumps(turn_msg, ensure_ascii=False))
+            pcm_buf = bytearray()
+            while True:
+                raw_msg = await asyncio.wait_for(ws.recv(), timeout=120)
+                msg = json.loads(raw_msg)
+                if msg.get("error"):
+                    raise RuntimeError(f"Live WS returned error: {msg['error']}")
+                sc = msg.get("serverContent")
+                if not sc:
+                    continue
+                mt = sc.get("modelTurn") or {}
+                for part in mt.get("parts") or []:
+                    inline = part.get("inlineData") or {}
+                    if inline.get("data"):
+                        pcm_buf.extend(base64.b64decode(inline["data"]))
+                if sc.get("turnComplete"):
+                    break
+            if len(pcm_buf) < 1600:
+                raise RuntimeError(f"Live TTS produced empty audio for {beat_id}.")
+            raw_pcm = raw_wav.with_suffix(".pcm")
+            raw_pcm.write_bytes(bytes(pcm_buf))
+            run_ffmpeg(["-f", "s16le", "-ar", "24000", "-ac", "1", "-i", str(raw_pcm), str(raw_wav)])
+
+
+def _condition_beat_wav(raw_wav: Path, trim_wav: Path, cond_wav: Path) -> float:
+    run_ffmpeg(
+        [
+            "-i",
+            str(raw_wav),
+            "-af",
+            (
+                "silenceremove=start_periods=1:start_duration=0.05:start_threshold=-50dB:"
+                "detection=peak,areverse,"
+                "silenceremove=start_periods=1:start_duration=0.05:start_threshold=-50dB:"
+                "detection=peak,areverse,adelay=60|60,apad=pad_dur=0.08"
+            ),
+            str(trim_wav),
+        ]
+    )
+    run_ffmpeg(
+        [
+            "-i",
+            str(trim_wav),
+            "-af",
+            "aresample=48000,pan=stereo|c0=c0|c1=c0,highpass=f=75,loudnorm=I=-14:TP=-1.5:LRA=11",
+            "-ar",
+            "48000",
+            "-ac",
+            "2",
+            str(cond_wav),
+        ]
+    )
+    return probe_duration(cond_wav)
+
+
+def synthesize_beats(
+    api_key: str,
+    beats: list[dict[str, Any]],
+    work_dir: Path,
+) -> list[dict[str, Any]]:
+    """Synthesize every Hindi beat with unary TTS and Live WebSocket fallback."""
+    raw_dir = work_dir / "tts_raw"
+    trim_dir = work_dir / "tts_trim"
+    cond_dir = work_dir / "tts_cond"
+    for d in (raw_dir, trim_dir, cond_dir):
+        d.mkdir(parents=True, exist_ok=True)
+
+    client = _get_genai_client(api_key)
+    unary_exhausted = False
+    remaining_for_live: list[tuple[dict[str, Any], Path, Path, Path]] = []
+    beat_files: dict[str, tuple[Path, Path, Path]] = {}
+
+    for b in beats:
+        bid = b["id"]
+        raw_wav = raw_dir / f"{bid}.wav"
+        trim_wav = trim_dir / f"{bid}.wav"
+        cond_wav = cond_dir / f"{bid}.wav"
+        beat_files[bid] = (raw_wav, trim_wav, cond_wav)
+
+        if unary_exhausted:
+            remaining_for_live.append((b, raw_wav, trim_wav, cond_wav))
+            continue
+
+        ok = False
+        for model in TTS_UNARY_MODELS:
+            try:
+                _unary_tts(client, model, b["hindi_narration"], raw_wav)
+                ok = True
+                print(f"TTS_UNARY_OK: {bid} via {model}")
+                time.sleep(1.0)
+                break
+            except Exception as exc:
+                msg = str(exc)
+                print(f"TTS_UNARY_WARN ({bid}, {model}): {msg[:240]}")
+                if "429" in msg or "too_many_requests" in msg or "rate limit" in msg.lower():
+                    continue
+                time.sleep(1.5)
+        if not ok:
+            unary_exhausted = True
+            remaining_for_live.append((b, raw_wav, trim_wav, cond_wav))
+
+    if remaining_for_live:
+        # Group into small batches of 4 beats per Live session to stay well within Free-Tier RPM/RPD.
+        batch_size = 4
+        for start in range(0, len(remaining_for_live), batch_size):
+            chunk = remaining_for_live[start : start + batch_size]
+            batch_payload = [(b["id"], b["hindi_narration"], rw) for b, rw, _, _ in chunk]
+            done = False
+            last_exc: Exception | None = None
+            for live_model in TTS_LIVE_MODELS:
+                try:
+                    asyncio.run(_live_tts_batch(api_key, live_model, batch_payload))
+                    print(f"TTS_LIVE_OK: {[x[0] for x in batch_payload]} via {live_model}")
+                    done = True
+                    break
+                except Exception as exc:
+                    last_exc = exc
+                    print(f"TTS_LIVE_WARN ({live_model}): {str(exc)[:240]}")
+                    time.sleep(2.0)
+            if not done:
+                raise RuntimeError(f"All TTS paths failed for batch {[x[0] for x in batch_payload]}: {last_exc}")
+            time.sleep(1.5)
+
+    results: list[dict[str, Any]] = []
+    for b in beats:
+        bid = b["id"]
+        raw_wav, trim_wav, cond_wav = beat_files[bid]
+        dur = _condition_beat_wav(raw_wav, trim_wav, cond_wav)
+        results.append(
+            {
+                **b,
+                "raw_wav": str(raw_wav),
+                "trim_wav": str(trim_wav),
+                "cond_wav": str(cond_wav),
+                "duration": dur,
+            }
+        )
+        print(f"AUDIO_COND_OK {bid}: {dur:.2f}s")
+    return results
+
+
+def _parse_offset(val: str | float | int | None) -> float:
+    if val is None:
+        return 0.0
+    if isinstance(val, (int, float)):
+        return float(val)
+    return float(str(val).rstrip("s").strip() or "0")
+
+
+def _transcribe_beat(client: genai.Client, trim_wav: Path) -> list[dict[str, Any]]:
+    """Run Gemini Transcribe 1 with word-level timestamps and clean up uploaded file."""
+    last_err: Exception | None = None
+    for model in TRANSCRIBE_MODELS:
+        uploaded = None
+        try:
+            uploaded = client.files.upload(file=str(trim_wav))
+            interaction = client.interactions.create(
+                model=model,
+                input=[
+                    {
+                        "type": "audio",
+                        "uri": uploaded.uri,
+                        "mime_type": uploaded.mime_type or "audio/wav",
+                    }
+                ],
+                generation_config={
+                    "transcription_config": {
+                        "mode": {"type": "verbatim", "timestamp_granularities": ["word"]},
+                        "language_codes": ["hi-IN"],
+                    }
+                },
+            )
+            words: list[dict[str, Any]] = []
+            for step in getattr(interaction, "steps", None) or []:
+                if getattr(step, "type", None) != "model_output":
+                    continue
+                for content in getattr(step, "content", None) or []:
+                    for ann in getattr(content, "annotations", None) or []:
+                        if getattr(ann, "type", None) == "word_info":
+                            words.append(
+                                {
+                                    "text": getattr(ann, "text", ""),
+                                    "start": _parse_offset(getattr(ann, "start_offset", 0.0)),
+                                    "end": _parse_offset(getattr(ann, "end_offset", 0.0)),
+                                }
+                            )
+            return words
+        except Exception as exc:
+            last_err = exc
+            print(f"TRANSCRIBE_WARN ({trim_wav.name}, {model}): {str(exc)[:220]}")
+            time.sleep(1.0)
+        finally:
+            if uploaded is not None:
+                try:
+                    client.files.delete(name=uploaded.name)
+                except Exception:
+                    pass
+    print(f"TRANSCRIBE_FALLBACK ({trim_wav.name}): using proportional timing ({last_err})")
+    return []
+
+
+def _normalize_hindi_token(token: str) -> str:
+    cleaned = re.sub(r"[^\w\u0900-\u097F]+", "", token)
+    cleaned = cleaned.replace("\u093C", "").replace("\u0901", "\u0902")
+    cleaned = cleaned.replace("\u095B", "\u091C").replace("\u095E", "\u092B").replace("\u0959", "\u0916")
+    return cleaned.strip().lower()
+
+
+def _split_cue_two_lines(tokens: list[str]) -> str:
+    joined = " ".join(tokens)
+    if len(tokens) <= 3 or len(joined) <= 26:
+        return joined
+    best_idx = len(tokens) // 2
+    best_score = 99999
+    for k in range(1, len(tokens)):
+        l1 = " ".join(tokens[:k])
+        l2 = " ".join(tokens[k:])
+        diff = abs(len(l1) - len(l2))
+        bonus = -12 if re.search(r"[,|\u0964|\u2014|!|\?]$", tokens[k - 1]) else 0
+        score = diff + bonus
+        if score < best_score:
+            best_score = score
+            best_idx = k
+    return " ".join(tokens[:best_idx]) + "\n" + " ".join(tokens[best_idx:])
+
+
+def _format_srt_time(sec: float) -> str:
+    sec = max(0.0, sec)
+    ms_total = int(round(sec * 1000))
+    hrs, rem = divmod(ms_total, 3600_000)
+    mins, rem = divmod(rem, 60_000)
+    secs, ms = divmod(rem, 1000)
+    return f"{hrs:02d}:{mins:02d}:{secs:02d},{ms:03d}"
+
+
+def _format_ass_time(sec: float) -> str:
+    sec = max(0.0, sec)
+    cs_total = int(round(sec * 100))
+    hrs, rem = divmod(cs_total, 360_000)
+    mins, rem = divmod(rem, 6_000)
+    secs, cs = divmod(rem, 100)
+    return f"{hrs:d}:{mins:02d}:{secs:02d}.{cs:02d}"
+
+
+def _align_script_words(script_words: list[str], words: list[dict[str, Any]], beat_dur: float) -> list[tuple[float, float]]:
+    n_s = len(script_words)
+    if n_s == 0:
+        return []
+    if not words:
+        weights = [max(2.0, float(len(w))) for w in script_words]
+        total_w = sum(weights)
+        usable = max(0.4, beat_dur - 0.14)
+        cur = 0.06
+        out: list[tuple[float, float]] = []
+        for wt in weights:
+            sl = usable * (wt / total_w)
+            out.append((cur, cur + sl))
+            cur += sl
+        return out
+
+    n_w = len(words)
+    if n_s == n_w:
+        return [(w["start"], max(w["start"] + 0.08, w["end"])) for w in words]
+
+    norm_s = [_normalize_hindi_token(w) for w in script_words]
+    norm_w = [_normalize_hindi_token(w["text"]) for w in words]
+    anchors: dict[int, int] = {}
+    wi = 0
+    for si, tok in enumerate(norm_s):
+        if not tok:
+            continue
+        limit = min(n_w - 1, wi + 10)
+        for j in range(wi, limit + 1):
+            if norm_w[j] == tok:
+                anchors[si] = j
+                wi = j + 1
+                break
+
+    w_times: list[tuple[float, float]] = [(0.0, 0.0)] * n_s
+    prev_si = -1
+    prev_time_end = words[0]["start"]
+
+    for si in range(n_s + 1):
+        is_end = si == n_s
+        if is_end or si in anchors:
+            next_time_start = words[-1]["end"] if is_end else words[anchors[si]]["start"]
+            if not is_end:
+                wi_idx = anchors[si]
+                w_times[si] = (words[wi_idx]["start"], max(words[wi_idx]["start"] + 0.06, words[wi_idx]["end"]))
+            gap_start = prev_si + 1
+            gap_end = si - 1
+            if gap_end >= gap_start:
+                span_dur = max(0.05, next_time_start - prev_time_end)
+                weights = [max(2.0, float(len(script_words[g]))) for g in range(gap_start, gap_end + 1)]
+                sum_w = sum(weights)
+                t_cur = prev_time_end
+                for idx, wt in enumerate(weights):
+                    sl = span_dur * (wt / sum_w)
+                    w_times[gap_start + idx] = (t_cur, t_cur + sl)
+                    t_cur += sl
+            if not is_end:
+                prev_si = si
+                prev_time_end = w_times[si][1]
+    return w_times
+
+
+def _detect_subtitle_font() -> str:
+    if os.name == "nt":
+        return "Nirmala UI"
+    try:
+        proc = subprocess.run(
+            ["fc-list", ":family"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if "Noto Sans Devanagari" in proc.stdout:
+            return "Noto Sans Devanagari"
+    except Exception:
+        pass
+    return "Noto Sans Devanagari"
+
+
+def build_dialogue_and_subtitles(
+    api_key: str,
+    beat_records: list[dict[str, Any]],
+    profile: RenderProfile,
+    work_dir: Path,
+    srt_out_path: Path,
+    ass_out_path: Path,
+) -> dict[str, Any]:
+    """Transcribe beats, assemble master dialogue WAV, and generate SRT/ASS subtitles."""
+    client = _get_genai_client(api_key)
+    cond_dir = work_dir / "tts_cond"
+
+    lead_pad = 0.45
+    gap_pad = 0.55
+    tail_pad = 2.50
+
+    lead_wav = cond_dir / "sil_lead.wav"
+    gap_wav = cond_dir / "sil_gap.wav"
+    tail_wav = cond_dir / "sil_tail.wav"
+    run_ffmpeg(["-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-t", str(lead_pad), str(lead_wav)])
+    run_ffmpeg(["-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-t", str(gap_pad), str(gap_wav)])
+    run_ffmpeg(["-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-t", str(tail_pad), str(tail_wav)])
+
+    concat_lines = [f"file '{lead_wav.as_posix()}'"]
+    cursor = lead_pad
+    timeline: list[dict[str, Any]] = []
+
+    for idx, b in enumerate(beat_records):
+        words = _transcribe_beat(client, Path(b["trim_wav"]))
+        dur = float(b["duration"])
+        timeline.append(
+            {
+                **b,
+                "start": cursor,
+                "end": cursor + dur,
+                "words": words,
+            }
+        )
+        concat_lines.append(f"file '{Path(b['cond_wav']).as_posix()}'")
+        cursor += dur
+        if idx < len(beat_records) - 1:
+            concat_lines.append(f"file '{gap_wav.as_posix()}'")
+            cursor += gap_pad
+        time.sleep(0.4)
+
+    concat_lines.append(f"file '{tail_wav.as_posix()}'")
+    cursor += tail_pad
+
+    concat_file = work_dir / "audio_concat.txt"
+    concat_file.write_text("\n".join(concat_lines), encoding="utf-8")
+
+    master_dlg = work_dir / "master_dialogue.wav"
+    run_ffmpeg(["-f", "concat", "-safe", "0", "-i", str(concat_file), "-c", "copy", str(master_dlg)])
+    dlg_dur = probe_duration(master_dlg)
+
+    # Build SRT and ASS subtitle cues
+    all_cues: list[dict[str, Any]] = []
+    for bt in timeline:
+        script_words = [
+            w for w in bt["hindi_narration"].split() if w and w not in ("\u2014", "-")
+        ]
+        w_times = _align_script_words(script_words, bt["words"], bt["duration"])
+        chunks: list[dict[str, Any]] = []
+        cur: list[str] = []
+        cur_start_idx = 0
+        n_s = len(script_words)
+
+        for si, tok in enumerate(script_words):
+            if not cur:
+                cur_start_idx = si
+            cur.append(tok)
+            rem = n_s - 1 - si
+            char_len = len(" ".join(cur))
+            is_punct_end = bool(re.search(r"[,|\u0964|!|\?]$", tok))
+            should_break = (
+                (len(cur) >= 4 and is_punct_end and rem >= 2)
+                or (len(cur) >= 7 and rem >= 3)
+                or (char_len >= 44 and len(cur) >= 5 and rem >= 2)
+            )
+            if should_break or si == n_s - 1:
+                chunks.append(
+                    {
+                        "tokens": list(cur),
+                        "start": bt["start"] + w_times[cur_start_idx][0],
+                        "end": bt["start"] + w_times[si][1],
+                    }
+                )
+                cur = []
+
+        for c_idx, ch in enumerate(chunks):
+            if c_idx < len(chunks) - 1:
+                ch["end"] = chunks[c_idx + 1]["start"]
+            all_cues.append(
+                {
+                    "index": len(all_cues) + 1,
+                    "start": ch["start"],
+                    "end": max(ch["start"] + 0.35, ch["end"]),
+                    "text": _split_cue_two_lines(ch["tokens"]),
+                }
+            )
+
+    srt_lines = []
+    for cue in all_cues:
+        srt_lines.append(str(cue["index"]))
+        srt_lines.append(f"{_format_srt_time(cue['start'])} --> {_format_srt_time(cue['end'])}")
+        srt_lines.append(cue["text"])
+        srt_lines.append("")
+    srt_out_path.write_text("\n".join(srt_lines), encoding="utf-8")
+
+    font_name = _detect_subtitle_font()
+    ass_header = (
+        "[Script Info]\n"
+        "Title: Steps of Tomorrow Hindi Captions\n"
+        "ScriptType: v4.00+\n"
+        "WrapStyle: 0\n"
+        "ScaledBorderAndShadow: yes\n"
+        f"PlayResX: {profile.width}\n"
+        f"PlayResY: {profile.height}\n\n"
+        "[V4+ Styles]\n"
+        "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, "
+        "BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, "
+        "BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n"
+        f"Style: Default,{font_name},{profile.ass_fontsize},&H00FFFFFF,&H0000FFFF,&H00000000,"
+        f"&H99040814,-1,0,0,0,100,100,0,0,1,4,2,2,{profile.ass_margin_l},{profile.ass_margin_r},"
+        f"{profile.ass_margin_v},1\n\n"
+        "[Events]\n"
+        "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"
+    )
+    ass_events = [
+        f"Dialogue: 0,{_format_ass_time(c['start'])},{_format_ass_time(c['end'])},Default,,0,0,0,,"
+        + c["text"].replace("\n", "\\N")
+        for c in all_cues
+    ]
+    ass_out_path.write_text(ass_header + "\n".join(ass_events) + "\n", encoding="utf-8")
+
+    return {
+        "timeline": timeline,
+        "master_dialogue": str(master_dlg),
+        "dialogue_duration": dlg_dur,
+        "cue_count": len(all_cues),
+    }
+
+
+def load_render_profile(video_type: str) -> RenderProfile:
+    """Return SHORT_PROFILE or LONG_PROFILE."""
+    return LONG_PROFILE if video_type.strip().lower() == "long" else SHORT_PROFILE

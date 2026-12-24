@@ -1,0 +1,29 @@
+{
+  "profile_name": "Steps of Tomorrow - Space & Mystery Signature BGM",
+  "reference_youtube_url": "https://youtu.be/8Vpp0fyuHzc",
+  "auto_use_for_genres": ["space", "astronomy", "universe", "cosmic", "mystery", "documentary"],
+  "tracks": [
+    {
+      "id": "martian_cowboy",
+      "file": "space_07_martian_cowboy_ref_bgm.mp3",
+      "title": "Martian Cowboy",
+      "artist": "Kevin MacLeod",
+      "source": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100349",
+      "license": "Creative Commons: By Attribution 4.0 (CC BY 4.0)",
+      "license_url": "http://creativecommons.org/licenses/by/4.0/",
+      "duration_sec": 178.04,
+      "mood": "Deep mysterious synth pulse, cosmic tension, hooks, revelations"
+    },
+    {
+      "id": "lightless_dawn",
+      "file": "space_08_lightless_dawn_ref_bgm.mp3",
+      "title": "Lightless Dawn",
+      "artist": "Kevin MacLeod",
+      "source": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100655",
+      "license": "Creative Commons: By Attribution 4.0 (CC BY 4.0)",
+      "license_url": "http://creativecommons.org/licenses/by/4.0/",
+      "duration_sec": 379.90,
+      "mood": "Dark atmospheric ambient pad with echoing piano/marimba, vast cosmic wonder, philosophical depth"
+    }
+  ]
+}

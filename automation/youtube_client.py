@@ -1,0 +1,486 @@
+"""Cross-platform YouTube Data API v3 client using OAuth 2.0 refresh tokens."""
+
+from __future__ import annotations
+
+import json
+import os
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta
+from pathlib import Path
+from typing import Any
+
+import requests
+
+from .config import (
+    DEFAULT_CATEGORY_ID,
+    DEFAULT_FALLBACK_VIRAL_HOUR_IST,
+    DEFAULT_FALLBACK_VIRAL_MINUTE_IST,
+    DEFAULT_LANGUAGE,
+    IST,
+)
+
+TOKEN_URL = "https://oauth2.googleapis.com/token"
+YT_API_BASE = "https://www.googleapis.com/youtube/v3"
+YT_UPLOAD_BASE = "https://www.googleapis.com/upload/youtube/v3"
+
+
+class UploadLimitExceededError(RuntimeError):
+    """Raised when YouTube enforces the daily upload quota on the channel."""
+
+
+@dataclass
+class YouTubeCredentials:
+    """OAuth 2.0 client credentials and refresh token."""
+
+    client_id: str
+    client_secret: str
+    refresh_token: str
+
+    @classmethod
+    def from_env(cls) -> "YouTubeCredentials":
+        """Load YouTube OAuth credentials from environment variables."""
+        cid = os.environ.get("YT_CLIENT_ID", "").strip()
+        csec = os.environ.get("YT_CLIENT_SECRET", "").strip()
+        rtok = os.environ.get("YT_REFRESH_TOKEN", "").strip()
+        missing = [
+            name
+            for name, val in [
+                ("YT_CLIENT_ID", cid),
+                ("YT_CLIENT_SECRET", csec),
+                ("YT_REFRESH_TOKEN", rtok),
+            ]
+            if not val
+        ]
+        if missing:
+            raise RuntimeError(f"Missing YouTube OAuth environment variables: {', '.join(missing)}")
+        return cls(client_id=cid, client_secret=csec, refresh_token=rtok)
+
+
+@dataclass
+class ScheduleStatus:
+    """Daily schedule inspection result for the YouTube channel."""
+
+    today_ist: date
+    today_covered: bool
+    today_videos: list[dict[str, str]]
+    max_scheduled_date: date | None
+    scheduled_dates_count: int
+    viral_hour_ist: int
+    viral_minute_ist: int
+    viral_source: str
+    recommended_publish_at: str
+
+
+class YouTubeClient:
+    """Lightweight YouTube Data API v3 client for listing, analyzing, uploading, and scheduling."""
+
+    def __init__(self, creds: YouTubeCredentials) -> None:
+        self.creds = creds
+        self._access_token: str | None = None
+
+    def get_access_token(self, force_refresh: bool = False) -> str:
+        """Exchange the OAuth refresh token for a fresh short-lived access token."""
+        if self._access_token and not force_refresh:
+            return self._access_token
+        resp = requests.post(
+            TOKEN_URL,
+            data={
+                "client_id": self.creds.client_id,
+                "client_secret": self.creds.client_secret,
+                "refresh_token": self.creds.refresh_token,
+                "grant_type": "refresh_token",
+            },
+            timeout=30,
+        )
+        if not resp.ok:
+            raise RuntimeError(
+                f"OAuth token refresh failed ({resp.status_code}): {resp.text}. "
+                "If this shows invalid_grant, switch Google Cloud OAuth Consent Screen "
+                "from Testing to In Production and regenerate YT_REFRESH_TOKEN."
+            )
+        payload = resp.json()
+        self._access_token = payload["access_token"]
+        return self._access_token
+
+    def _headers(self) -> dict[str, str]:
+        return {"Authorization": f"Bearer {self.get_access_token()}"}
+
+    def list_recent_videos(self, max_results: int = 40) -> list[dict[str, Any]]:
+        """Return recent uploaded and scheduled videos with statistics on the channel."""
+        ch_resp = requests.get(
+            f"{YT_API_BASE}/channels",
+            params={"part": "snippet,contentDetails", "mine": "true"},
+            headers=self._headers(),
+            timeout=30,
+        )
+        if not ch_resp.ok:
+            raise RuntimeError(f"channels.list failed ({ch_resp.status_code}): {ch_resp.text}")
+        items = ch_resp.json().get("items") or []
+        if not items:
+            raise RuntimeError("No YouTube channel found for the authorized account.")
+
+        uploads_playlist = items[0]["contentDetails"]["relatedPlaylists"]["uploads"]
+        pl_resp = requests.get(
+            f"{YT_API_BASE}/playlistItems",
+            params={
+                "part": "contentDetails",
+                "playlistId": uploads_playlist,
+                "maxResults": min(max(max_results, 1), 50),
+            },
+            headers=self._headers(),
+            timeout=30,
+        )
+        if not pl_resp.ok:
+            raise RuntimeError(f"playlistItems.list failed ({pl_resp.status_code}): {pl_resp.text}")
+        video_ids = [
+            it["contentDetails"]["videoId"]
+            for it in (pl_resp.json().get("items") or [])
+            if it.get("contentDetails", {}).get("videoId")
+        ]
+        if not video_ids:
+            return []
+
+        vid_resp = requests.get(
+            f"{YT_API_BASE}/videos",
+            params={"part": "snippet,status,contentDetails,statistics", "id": ",".join(video_ids)},
+            headers=self._headers(),
+            timeout=30,
+        )
+        if not vid_resp.ok:
+            raise RuntimeError(f"videos.list failed ({vid_resp.status_code}): {vid_resp.text}")
+        return vid_resp.json().get("items") or []
+
+    @staticmethod
+    def _parse_iso_ist(raw: str | None) -> datetime | None:
+        if not raw:
+            return None
+        try:
+            return datetime.fromisoformat(raw.replace("Z", "+00:00")).astimezone(IST)
+        except ValueError:
+            return None
+
+    @classmethod
+    def detect_viral_time_ist(
+        cls,
+        recent_videos: list[dict[str, Any]],
+        viral_time_pref: str = "auto",
+    ) -> tuple[int, int, str]:
+        """Determine best viral publish hour:minute IST from explicit config or top-viewed videos."""
+        pref = (viral_time_pref or "auto").strip().lower()
+        if pref and pref != "auto":
+            parts = pref.split(":")
+            hour = max(0, min(23, int(parts[0])))
+            minute = max(0, min(59, int(parts[1]) if len(parts) > 1 else 0))
+            return hour, minute, f"configured ({hour:02d}:{minute:02d} IST)"
+
+        hour_scores: dict[int, float] = {}
+        hour_minutes: dict[int, list[int]] = {}
+        for vid in recent_videos:
+            status = vid.get("status") or {}
+            if status.get("privacyStatus") != "public":
+                continue
+            views = int((vid.get("statistics") or {}).get("viewCount") or 0)
+            if views < 20:
+                continue
+            pub_dt = cls._parse_iso_ist((vid.get("snippet") or {}).get("publishedAt"))
+            if not pub_dt:
+                continue
+            # Weight by views so high-performing viral hours win naturally
+            hour_scores[pub_dt.hour] = hour_scores.get(pub_dt.hour, 0.0) + float(views)
+            hour_minutes.setdefault(pub_dt.hour, []).append(pub_dt.minute)
+
+        if hour_scores:
+            best_hour = max(hour_scores, key=lambda h: hour_scores[h])
+            mins = hour_minutes.get(best_hour) or [0]
+            avg_min = round(sum(mins) / len(mins) / 15.0) * 15
+            if avg_min >= 60:
+                avg_min = 30
+            return (
+                best_hour,
+                avg_min,
+                f"auto-detected from channel top views ({best_hour:02d}:{avg_min:02d} IST)",
+            )
+
+        return (
+            DEFAULT_FALLBACK_VIRAL_HOUR_IST,
+            DEFAULT_FALLBACK_VIRAL_MINUTE_IST,
+            f"default ({DEFAULT_FALLBACK_VIRAL_HOUR_IST:02d}:{DEFAULT_FALLBACK_VIRAL_MINUTE_IST:02d} IST)",
+        )
+
+    @classmethod
+    def analyze_channel_schedule(
+        cls,
+        recent_videos: list[dict[str, Any]],
+        viral_time_pref: str = "auto",
+        requested_publish_at: str = "",
+    ) -> ScheduleStatus:
+        """Check whether today (IST) already has a scheduled/published video and compute publishAt."""
+        now_ist = datetime.now(IST)
+        today = now_ist.date()
+
+        scheduled_dates: set[date] = set()
+        today_videos: list[dict[str, str]] = []
+
+        for vid in recent_videos:
+            vid_id = vid.get("id", "")
+            title = (vid.get("snippet") or {}).get("title", "")
+            status = vid.get("status") or {}
+            privacy = status.get("privacyStatus", "")
+
+            sched_dt = cls._parse_iso_ist(status.get("publishAt"))
+            if sched_dt:
+                scheduled_dates.add(sched_dt.date())
+                if sched_dt.date() == today:
+                    today_videos.append(
+                        {
+                            "id": vid_id,
+                            "title": title,
+                            "mode": "scheduled",
+                            "time_ist": sched_dt.strftime("%Y-%m-%d %H:%M IST"),
+                        }
+                    )
+                continue
+
+            if privacy == "public":
+                pub_dt = cls._parse_iso_ist((vid.get("snippet") or {}).get("publishedAt"))
+                if pub_dt and pub_dt.date() == today:
+                    today_videos.append(
+                        {
+                            "id": vid_id,
+                            "title": title,
+                            "mode": "published_today",
+                            "time_ist": pub_dt.strftime("%Y-%m-%d %H:%M IST"),
+                        }
+                    )
+
+        max_sched = max(scheduled_dates) if scheduled_dates else None
+        v_hour, v_min, v_src = cls.detect_viral_time_ist(recent_videos, viral_time_pref)
+
+        if requested_publish_at.strip():
+            dt = datetime.fromisoformat(requested_publish_at.strip())
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=IST)
+            min_future = now_ist + timedelta(minutes=20)
+            if dt < min_future:
+                dt = min_future.replace(second=0, microsecond=0)
+            rec_publish = dt.isoformat(timespec="seconds")
+        else:
+            target_today = datetime(
+                today.year, today.month, today.day, v_hour, v_min, 0, tzinfo=IST
+            )
+            if target_today < now_ist + timedelta(minutes=25):
+                # If today's viral time already passed or is <25 min away, schedule 30 min ahead today
+                # (or tomorrow at viral time if it's already after 23:00 IST)
+                if now_ist.hour >= 23:
+                    tom = today + timedelta(days=1)
+                    target_today = datetime(
+                        tom.year, tom.month, tom.day, v_hour, v_min, 0, tzinfo=IST
+                    )
+                else:
+                    target_today = (now_ist + timedelta(minutes=30)).replace(second=0, microsecond=0)
+            rec_publish = target_today.isoformat(timespec="seconds")
+
+        return ScheduleStatus(
+            today_ist=today,
+            today_covered=len(today_videos) > 0,
+            today_videos=today_videos,
+            max_scheduled_date=max_sched,
+            scheduled_dates_count=len(scheduled_dates),
+            viral_hour_ist=v_hour,
+            viral_minute_ist=v_min,
+            viral_source=v_src,
+            recommended_publish_at=rec_publish,
+        )
+
+    @staticmethod
+    def sanitize_tags(tags: list[str], max_total_chars: int = 440) -> list[str]:
+        """Trim tag list so YouTube Data API v3 never rejects on tag length."""
+        cleaned: list[str] = []
+        total = 0
+        seen: set[str] = set()
+        for raw in tags:
+            t = raw.strip().replace("<", "").replace(">", "")
+            if not t or t.lower() in seen:
+                continue
+            added = len(t) + (2 if " " in t else 0) + (1 if cleaned else 0)
+            if total + added > max_total_chars:
+                continue
+            cleaned.append(t)
+            seen.add(t.lower())
+            total += added
+        return cleaned
+
+    def upload_and_schedule(
+        self,
+        video_path: Path,
+        title: str,
+        description: str,
+        tags: list[str],
+        publish_at: str,
+        caption_path: Path | None = None,
+        thumbnail_path: Path | None = None,
+        language: str = DEFAULT_LANGUAGE,
+        category_id: str = DEFAULT_CATEGORY_ID,
+        contains_synthetic_media: bool = True,
+    ) -> dict[str, Any]:
+        """Perform chunked resumable upload, attach captions & thumbnail, and schedule release."""
+        if not video_path.exists() or video_path.stat().st_size <= 0:
+            raise RuntimeError(f"Video file missing or empty: {video_path}")
+
+        safe_title = title.strip()[:100]
+        safe_tags = self.sanitize_tags(tags)
+        total_bytes = video_path.stat().st_size
+
+        status_obj: dict[str, Any] = {
+            "privacyStatus": "private",
+            "selfDeclaredMadeForKids": False,
+            "publishAt": publish_at,
+        }
+        if contains_synthetic_media:
+            status_obj["containsSyntheticMedia"] = True
+
+        metadata = {
+            "snippet": {
+                "title": safe_title,
+                "description": description.strip()[:5000],
+                "categoryId": category_id,
+                "defaultLanguage": language,
+                "defaultAudioLanguage": language,
+                "tags": safe_tags,
+            },
+            "status": status_obj,
+        }
+
+        init_headers = {
+            **self._headers(),
+            "Content-Type": "application/json; charset=utf-8",
+            "X-Upload-Content-Length": str(total_bytes),
+            "X-Upload-Content-Type": "video/mp4",
+        }
+        init_resp = requests.post(
+            f"{YT_UPLOAD_BASE}/videos",
+            params={"uploadType": "resumable", "part": "snippet,status"},
+            headers=init_headers,
+            data=json.dumps(metadata, ensure_ascii=False).encode("utf-8"),
+            timeout=60,
+        )
+        if not init_resp.ok:
+            if "uploadLimitExceeded" in init_resp.text:
+                raise UploadLimitExceededError(init_resp.text)
+            raise RuntimeError(f"Resumable upload init failed ({init_resp.status_code}): {init_resp.text}")
+
+        upload_uri = init_resp.headers.get("Location")
+        if not upload_uri:
+            raise RuntimeError("YouTube API did not return resumable upload Location URL.")
+
+        chunk_size = 8 * 1024 * 1024
+        offset = 0
+        video_res: dict[str, Any] | None = None
+        with video_path.open("rb") as fh:
+            while offset < total_bytes:
+                chunk = fh.read(chunk_size)
+                if not chunk:
+                    break
+                end_byte = offset + len(chunk) - 1
+                put_resp = requests.put(
+                    upload_uri,
+                    headers={
+                        **self._headers(),
+                        "Content-Type": "video/mp4",
+                        "Content-Length": str(len(chunk)),
+                        "Content-Range": f"bytes {offset}-{end_byte}/{total_bytes}",
+                    },
+                    data=chunk,
+                    timeout=300,
+                )
+                if put_resp.status_code == 308:
+                    offset += len(chunk)
+                    pct = (offset / total_bytes) * 100.0
+                    print(f"UPLOAD_PROGRESS={pct:.1f}% ({offset}/{total_bytes})")
+                elif put_resp.status_code in (200, 201):
+                    video_res = put_resp.json()
+                    print("UPLOAD_PROGRESS=100.0%")
+                    break
+                else:
+                    if "uploadLimitExceeded" in put_resp.text:
+                        raise UploadLimitExceededError(put_resp.text)
+                    raise RuntimeError(f"Chunk upload failed ({put_resp.status_code}): {put_resp.text}")
+
+        if not video_res or not video_res.get("id"):
+            raise RuntimeError("Upload finished without a valid YouTube video ID.")
+
+        video_id = video_res["id"]
+        caption_status = "skipped"
+        thumb_status = "skipped"
+
+        if caption_path and caption_path.exists():
+            try:
+                self._upload_caption(video_id, caption_path, language=language)
+                caption_status = "uploaded"
+            except Exception as exc:
+                caption_status = f"warning: {exc}"
+                print(f"CAPTION_WARN: {exc}")
+
+        if thumbnail_path and thumbnail_path.exists():
+            try:
+                self._upload_thumbnail(video_id, thumbnail_path)
+                thumb_status = "uploaded"
+            except Exception as exc:
+                thumb_status = f"warning: {exc}"
+                print(f"THUMBNAIL_WARN: {exc}")
+
+        return {
+            "video_id": video_id,
+            "url": f"https://youtu.be/{video_id}",
+            "studio_url": f"https://studio.youtube.com/video/{video_id}/edit",
+            "publish_at": publish_at,
+            "caption_status": caption_status,
+            "thumbnail_status": thumb_status,
+        }
+
+    def _upload_caption(self, video_id: str, caption_path: Path, language: str = "hi") -> None:
+        boundary = "===SOT_CAPTION_BOUNDARY==="
+        meta_json = json.dumps(
+            {
+                "snippet": {
+                    "videoId": video_id,
+                    "language": language,
+                    "name": "Hindi",
+                    "isDraft": False,
+                }
+            },
+            ensure_ascii=False,
+        ).encode("utf-8")
+        srt_bytes = caption_path.read_bytes()
+        body = (
+            f"--{boundary}\r\n"
+            f"Content-Type: application/json; charset=utf-8\r\n\r\n"
+        ).encode("utf-8") + meta_json + (
+            f"\r\n--{boundary}\r\n"
+            f"Content-Type: application/octet-stream\r\n\r\n"
+        ).encode("utf-8") + srt_bytes + f"\r\n--{boundary}--\r\n".encode("utf-8")
+
+        resp = requests.post(
+            f"{YT_UPLOAD_BASE}/captions",
+            params={"uploadType": "multipart", "part": "snippet"},
+            headers={
+                **self._headers(),
+                "Content-Type": f"multipart/related; boundary={boundary}",
+            },
+            data=body,
+            timeout=120,
+        )
+        if not resp.ok:
+            raise RuntimeError(f"Caption upload failed ({resp.status_code}): {resp.text}")
+
+    def _upload_thumbnail(self, video_id: str, thumbnail_path: Path) -> None:
+        mime = "image/png" if thumbnail_path.suffix.lower() == ".png" else "image/jpeg"
+        resp = requests.post(
+            f"{YT_UPLOAD_BASE}/thumbnails/set",
+            params={"videoId": video_id},
+            headers={**self._headers(), "Content-Type": mime},
+            data=thumbnail_path.read_bytes(),
+            timeout=120,
+        )
+        if not resp.ok:
+            raise RuntimeError(f"Thumbnail upload failed ({resp.status_code}): {resp.text}")

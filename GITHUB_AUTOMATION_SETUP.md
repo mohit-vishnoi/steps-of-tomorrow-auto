@@ -1,0 +1,61 @@
+# Steps of Tomorrow — GitHub Free 100% Cloud Automation Guide
+
+यह पूरा प्रोजेक्ट अब **GitHub Actions (Free Tier)** पर **स्मार्ट डेली चेक** के साथ चलने के लिए तैयार है:
+- **रोज़ सुबह 05:00 AM IST** (`cron: '30 23 * * *'` UTC) एजेंट YouTube Data API v3 से चेक करता है कि **आज की तारीख़** में कोई वीडियो पहले से शेड्यूल या पब्लिश है या नहीं।
+- अगर आज के लिए कोई वीडियो **पहले से शेड्यूल है** (जैसे अभी 1 जनवरी तक शेड्यूल है), तो वह **कुछ नहीं बनाता** और तुरंत बंद हो जाता है।
+- जिस दिन आज के लिए **कोई वीडियो शेड्यूल नहीं मिलती** (जैसे 2 जनवरी को), उस दिन सुबह **05:00 AM IST** को ही नया Short बनाना शुरू करता है और चैनल के **वायरल टाइम** (आपके टॉप-व्यूज़ वाले वीडियो के समय से ऑटो-डिटेक्टेड, जैसे `17:00 IST`, या आपके द्वारा `VIRAL_TIME_IST` वेरिएबल में सेट किया गया समय) पर YouTube पर शेड्यूल कर देता है।
+- **सभी विषयों के इमेजेस, BGM और साउंड इफेक्ट्स:** स्पेस हो, इतिहास, मोटिवेशन, कहानी, विज्ञान या कोई भी टॉपिक — एजेंट **Playwright हेडलेस क्रोमियम ब्राउज़र** व ओपन मीडिया API से हर टॉपिक की हाई-रिज़ॉल्यूशन इमेजेस, नए बैकग्राउंड म्यूज़िक (Mixkit / Internet Archive), और साउंड/ट्रांज़िशन इफेक्ट्स (Mixkit / Wikimedia / FFmpeg) खुद डाउनलोड कर सकता है (और `audio/` के लोकल ट्रैक्स का भी इस्तेमाल करता है)।
+
+---
+
+## शुरू से अंत तक बस ये 4 स्टेप करने हैं
+
+### Step 1: Google Cloud OAuth Consent Screen को **"In Production"** करें *(सबसे ज़रूरी — सिर्फ़ 1 बार)*
+1. इस डायरेक्ट लिंक पर क्लिक करें: **[Google Auth Platform → Audience](https://console.cloud.google.com/auth/audience)** *(या क्लासिक पेज: [OAuth consent screen](https://console.cloud.google.com/apis/credentials/consent))*, ऊपर अपना YouTube API वाला प्रोजेक्ट चुनें।
+2. **Publishing status** के नीचे **Publish App** (या **Push to production**) बटन दबाकर **Confirm** करें।
+   *(अपने खुद के चैनल के लिए Google Verification सबमिट करने की ज़रूरत नहीं; ब्राउज़र में सिर्फ़ एक बार **Advanced → Go to app** क्लिक करके अनुमति देनी होती है।)*
+3. अब अपने Windows PowerShell में नया स्थायी Refresh Token सेव करने के लिए यह कमांड चलाएँ:
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File "C:\Users\pwdmo\antigravity\steps of tomorrow\.agents\skills\youtube-data-api\scripts\yt_api.ps1" -Action auth
+   ```
+
+---
+
+### Step 2: GitHub पर नई Repository बनाएँ और फ़ाइलें डालें
+1. [github.com/new](https://github.com/new) खोलें और `steps-of-tomorrow-auto` नाम से रिपॉज़िटरी बनाएँ (**Private** या **Public**)।
+2. **तरीका A (PowerShell से 1 बार में Push):**
+   ```powershell
+   winget install --id Git.Git -e --source winget
+   winget install --id GitHub.cli -e --source winget
+   ```
+   नया PowerShell खोलकर:
+   ```powershell
+   gh auth login
+   cd "c:\Users\pwdmo\antigravity\steps of tomorrow"
+   git init
+   git add .
+   git commit -m "Initial automated YouTube pipeline"
+   gh repo create steps-of-tomorrow-auto --private --source=. --remote=origin --push
+   ```
+3. **तरीका B (Browser Upload):** `.github/`, `automation/`, `audio/`, `scripts/`, `.gitignore`, `requirements.txt`, `steps-of-tomorrow-logo.png`, और `GITHUB_AUTOMATION_SETUP.md` को सीधे GitHub पर अपलोड करें *(लोकल `.mp4`/`.srt` फ़ाइलें अपलोड न करें)*।
+
+---
+
+### Step 3: चारों GitHub Secrets डालें
+- **तरीका A (`gh` CLI से एक कमांड में):**
+  ```powershell
+  powershell -ExecutionPolicy Bypass -File ".\scripts\export_github_secrets.ps1" -PushWithGh
+  ```
+- **तरीका B (Browser से):** PowerShell में `powershell -ExecutionPolicy Bypass -File ".\scripts\export_github_secrets.ps1" -ShowValues` चलाकर चारों वैल्यू कॉपी करें और Repo की **Settings → Secrets and variables → Actions → New repository secret** में सेव करें:
+  - `GEMINI_API_KEY`
+  - `YT_CLIENT_ID`
+  - `YT_CLIENT_SECRET`
+  - `YT_REFRESH_TOKEN`
+
+*(वैकल्पिक — यदि आप खुद का वायरल टाइम या बफ़र पक्का करना चाहें तो **Variables** टैब में `VIRAL_TIME_IST` जैसे `17:00` या `09:30` डाल सकते हैं; डिफ़ॉल्ट `auto` है।)*
+
+---
+
+### Step 4: पहला टेस्ट और रोज़ का ऑटोमेशन
+- GitHub Repo में **Actions → Steps of Tomorrow Auto Producer → Run workflow** दबाकर टेस्ट करें (`dry_run: true` से बिना अपलोड किए वीडियो **Artifacts** में देख सकते हैं; `force_run: true` से आज शेड्यूल होने पर भी अतिरिक्त वीडियो बना सकते हैं)।
+- इसके बाद रोज़ सुबह **05:00 AM IST** पर एजेंट अपने-आप चेक करेगा — आज की तारीख़ खाली दिखी तो वीडियो बनाकर वायरल टाइम पर शेड्यूल कर देगा, वरना चुपचाप स्किप कर देगा।

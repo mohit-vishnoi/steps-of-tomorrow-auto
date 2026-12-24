@@ -1,0 +1,122 @@
+name: Steps of Tomorrow Auto Producer
+
+on:
+  schedule:
+    # Daily check at 05:00 AM IST (23:30 UTC):
+    # Checks if today already has a video scheduled on YouTube.
+    # If empty -> builds a Short & schedules it at today's viral time.
+    # If covered -> exits cleanly without building anything.
+    - cron: '30 23 * * *'
+  workflow_dispatch:
+    inputs:
+      video_type:
+        description: 'Video format (short = 9:16 ~2m, long = 16:9 ~10m)'
+        type: choice
+        options:
+          - short
+          - long
+        default: short
+        required: true
+      topic:
+        description: 'Custom Hindi topic across any genre (blank = AI picks a fresh topic)'
+        type: string
+        default: ''
+        required: false
+      viral_time_ist:
+        description: 'Target viral publish time IST (e.g. 17:00 or 09:30; "auto" = detect from top channel views)'
+        type: string
+        default: 'auto'
+        required: false
+      publish_at:
+        description: 'Exact schedule override (ISO-8601 IST e.g. 2027-01-05T17:00:00+05:30; blank = auto today at viral time)'
+        type: string
+        default: ''
+        required: false
+      force_run:
+        description: 'Create video even if today already has a video scheduled on YouTube'
+        type: boolean
+        default: false
+        required: false
+      auto_bgm:
+        description: 'Force downloading a fresh royalty-free BGM track online instead of local audio/'
+        type: boolean
+        default: false
+        required: false
+      dry_run:
+        description: 'Generate video & thumbnail only without uploading to YouTube'
+        type: boolean
+        default: false
+        required: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: auto-video-producer
+  cancel-in-progress: false
+
+jobs:
+  produce-and-schedule:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Install FFmpeg & Devanagari Fonts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-noto-core
+          fc-cache -fv
+
+      - name: Install Python dependencies & Playwright Chromium
+        run: |
+          pip install --upgrade pip
+          pip install -r requirements.txt
+          playwright install chromium
+          playwright install-deps chromium
+
+      - name: Daily Schedule Check & Auto Video Producer
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+          VIDEO_TYPE: ${{ github.event.inputs.video_type || 'short' }}
+          CUSTOM_TOPIC: ${{ github.event.inputs.topic || '' }}
+          VIRAL_TIME_IST: ${{ github.event.inputs.viral_time_ist || vars.VIRAL_TIME_IST || 'auto' }}
+          BUFFER_HOURS: ${{ vars.BUFFER_HOURS || '0' }}
+          PUBLISH_AT: ${{ github.event.inputs.publish_at || '' }}
+          FORCE_RUN: ${{ github.event.inputs.force_run || 'false' }}
+          AUTO_DOWNLOAD_BGM: ${{ github.event.inputs.auto_bgm || 'false' }}
+          DRY_RUN: ${{ github.event.inputs.dry_run || 'false' }}
+        run: python -m automation.run_pipeline
+
+      - name: Upload generated outputs as GitHub Artifact (on dry_run or backup)
+        if: always() && (github.event.inputs.dry_run == 'true' || hashFiles('output/*.mp4') != '')
+        uses: actions/upload-artifact@v4
+        with:
+          name: produced-video-${{ github.run_number }}
+          path: output/
+          retention-days: 7
+
+      - name: Save updated topic history back to repo
+        if: success()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add automation/topic_history.json
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: record auto-produced topic [skip ci]"
+            git pull --rebase
+            git push
+          fi
