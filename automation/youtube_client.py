@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import time
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
@@ -210,6 +211,25 @@ class YouTubeClient:
         except ValueError:
             return None
 
+    @staticmethod
+    def _parse_iso_duration_sec(dur_iso: str | None) -> float:
+        if not dur_iso:
+            return 0.0
+        m = re.match(r"^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$", dur_iso.strip().upper())
+        if not m:
+            return 0.0
+        return float(int(m.group(1) or 0) * 3600 + int(m.group(2) or 0) * 60 + int(m.group(3) or 0))
+
+    @classmethod
+    def _classify_video_format(cls, vid: dict[str, Any]) -> str:
+        title = str((vid.get("snippet") or {}).get("title") or "").lower()
+        dur_sec = cls._parse_iso_duration_sec((vid.get("contentDetails") or {}).get("duration"))
+        if dur_sec > 195.0:
+            return "long"
+        if 0 < dur_sec <= 195.0 or "#short" in title:
+            return "short"
+        return "long"
+
     @classmethod
     def detect_viral_time_ist(
         cls,
@@ -287,6 +307,8 @@ class YouTubeClient:
                             "id": vid_id,
                             "title": title,
                             "mode": "scheduled",
+                            "format": cls._classify_video_format(vid),
+                            "publish_iso": sched_dt.isoformat(timespec="seconds"),
                             "time_ist": sched_dt.strftime("%Y-%m-%d %H:%M IST"),
                         }
                     )
@@ -300,6 +322,8 @@ class YouTubeClient:
                             "id": vid_id,
                             "title": title,
                             "mode": "published_today",
+                            "format": cls._classify_video_format(vid),
+                            "publish_iso": pub_dt.isoformat(timespec="seconds"),
                             "time_ist": pub_dt.strftime("%Y-%m-%d %H:%M IST"),
                         }
                     )

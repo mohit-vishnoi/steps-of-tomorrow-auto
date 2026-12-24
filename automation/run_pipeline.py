@@ -91,12 +91,35 @@ def _write_step_summary(markdown_text: str) -> None:
             fh.write(markdown_text + "\n")
 
 
-def _decide_run_kinds(video_type: str, today_ist: Any, custom_topic: str) -> list[str]:
-    if video_type == "auto":
-        if today_ist.weekday() == 6 and not custom_topic.strip():
-            return ["short", "long"]
+def _decide_run_kinds(
+    video_type: str,
+    today_ist: Any,
+    custom_topic: str,
+    today_videos: list[dict[str, Any]] | None = None,
+    force: bool = False,
+) -> list[str]:
+    if video_type != "auto":
+        return [video_type]
+    if custom_topic.strip():
         return ["short"]
-    return [video_type]
+
+    vids = today_videos or []
+    is_sunday = today_ist.weekday() == 6
+    if is_sunday:
+        has_short = any(v.get("format") == "short" for v in vids)
+        has_long = any(v.get("format") == "long" for v in vids)
+        if force and has_short and has_long:
+            return ["short", "long"]
+        missing: list[str] = []
+        if not has_short:
+            missing.append("short")
+        if not has_long:
+            missing.append("long")
+        return missing
+
+    if vids and not force:
+        return []
+    return ["short"]
 
 
 def _pick_sunday_long_publish_at(today_ist: Any, short_publish_at: str) -> str:
@@ -456,65 +479,72 @@ def main() -> int:
             f"target_publish={sched_status.recommended_publish_at}"
         )
 
-        # Daily 5 AM check behavior: if today is already covered (and not forced), skip!
-        if sched_status.today_covered and not args.force and not args.topic.strip():
-            covered_list = "\n".join(
-                f"  - [{v['mode']}] `{v['time_ist']}` — {v['title']}"
-                for v in sched_status.today_videos
+    today_ist = sched_status.today_ist if sched_status is not None else datetime.now(IST).date()
+    today_vids = sched_status.today_videos if sched_status is not None else []
+    run_kinds = _decide_run_kinds(args.type, today_ist, args.topic, today_videos=today_vids, force=args.force)
+
+    if not run_kinds:
+        covered_list = "\n".join(
+            f"  - [{v.get('format', '?').upper()} | {v['mode']}] `{v['time_ist']}` — {v['title']}"
+            for v in today_vids
+        )
+        print(f"SKIP_TODAY: All required videos for {today_ist} already scheduled/published. Taking no action.")
+        _write_step_summary(
+            "\n".join(
+                [
+                    f"## Daily 5:00 AM Check — `{today_ist}` (Skipped)",
+                    f"- **Status:** Today is fully covered ({'Sunday Short+Long' if today_ist.weekday() == 6 else 'Weekday Short'}) — no new video needed.",
+                    f"- **Channel Covered Until:** `{sched_status.max_scheduled_date if sched_status else 'none'}`",
+                    f"- **Detected Viral Time:** `{sched_status.viral_source if sched_status else 'offline'}`",
+                    "- **Today's Video(s):**",
+                    covered_list,
+                ]
             )
-            print(f"SKIP_TODAY: Video already scheduled/published for {sched_status.today_ist}. Taking no action.")
-            _write_step_summary(
-                "\n".join(
-                    [
-                        f"## Daily 5:00 AM Check — `{sched_status.today_ist}` (Skipped)",
-                        f"- **Status:** Today already has a video — no new video needed.",
-                        f"- **Channel Covered Until:** `{max_cov}`",
-                        f"- **Detected Viral Time:** `{sched_status.viral_source}`",
-                        "- **Today's Video(s):**",
-                        covered_list,
-                    ]
-                )
+        )
+        return 0
+
+    if sched_status is not None and args.buffer_hours > 0 and not args.force and not args.publish_at.strip():
+        now_ist = datetime.now(IST)
+        viral_dt = datetime(
+            sched_status.today_ist.year,
+            sched_status.today_ist.month,
+            sched_status.today_ist.day,
+            sched_status.viral_hour_ist,
+            sched_status.viral_minute_ist,
+            0,
+            tzinfo=IST,
+        )
+        earliest_start = viral_dt - timedelta(hours=args.buffer_hours)
+        if now_ist < earliest_start:
+            print(
+                f"SKIP_BEFORE_BUFFER: Current IST {now_ist:%H:%M} is earlier than "
+                f"{earliest_start:%H:%M} ({args.buffer_hours}h before viral time {viral_dt:%H:%M})."
             )
             return 0
 
-        # Optional buffer check when user configures BUFFER_HOURS > 0 with more frequent crons
-        if args.buffer_hours > 0 and not args.force and not args.publish_at.strip():
-            now_ist = datetime.now(IST)
-            viral_dt = datetime(
-                sched_status.today_ist.year,
-                sched_status.today_ist.month,
-                sched_status.today_ist.day,
-                sched_status.viral_hour_ist,
-                sched_status.viral_minute_ist,
-                0,
-                tzinfo=IST,
-            )
-            earliest_start = viral_dt - timedelta(hours=args.buffer_hours)
-            if now_ist < earliest_start:
-                print(
-                    f"SKIP_BEFORE_BUFFER: Current IST {now_ist:%H:%M} is earlier than "
-                    f"{earliest_start:%H:%M} ({args.buffer_hours}h before viral time {viral_dt:%H:%M})."
-                )
-                return 0
-
-    today_ist = sched_status.today_ist if sched_status is not None else datetime.now(IST).date()
-    run_kinds = _decide_run_kinds(args.type, today_ist, args.topic)
     if args.type == "auto":
-        if run_kinds == ["short", "long"]:
-            print(f"SUNDAY_DUAL_RULE: {today_ist} is Sunday -> generating BOTH Short and Long videos.")
+        if today_ist.weekday() == 6:
+            print(f"SUNDAY_RULE_DECISION: {today_ist} -> missing/selected formats = {run_kinds} (existing today={len(today_vids)})")
         else:
-            print(f"WEEKDAY_RULE: {today_ist} is {today_ist.strftime('%A')} -> generating SHORT video only.")
+            print(f"WEEKDAY_RULE: {today_ist} is {today_ist.strftime('%A')} -> generating {run_kinds}.")
 
     all_summary_lines: list[str] = []
+    existing_short_iso = next(
+        (str(v.get("publish_iso") or "") for v in today_vids if v.get("format") == "short" and v.get("publish_iso")),
+        "",
+    )
     short_pub_at = (
-        sched_status.recommended_publish_at
-        if sched_status is not None
-        else (args.publish_at.strip() or (datetime.now(IST) + timedelta(hours=4)).isoformat(timespec="seconds"))
+        existing_short_iso
+        or (
+            sched_status.recommended_publish_at
+            if sched_status is not None
+            else (args.publish_at.strip() or (datetime.now(IST) + timedelta(hours=4)).isoformat(timespec="seconds"))
+        )
     )
 
     for idx, kind in enumerate(run_kinds):
         pub_override = ""
-        if len(run_kinds) > 1 and kind == "long":
+        if today_ist.weekday() == 6 and kind == "long" and not args.publish_at.strip():
             pub_override = _pick_sunday_long_publish_at(today_ist, short_pub_at)
         ep_summary = _produce_single_episode(
             kind=kind,

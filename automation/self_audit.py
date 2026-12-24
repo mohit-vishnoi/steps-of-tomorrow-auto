@@ -47,7 +47,20 @@ def run_self_audit(check_youtube: bool = False) -> dict[str, Any]:
     monday = date(2027, 1, 4)  # Monday
     _assert(sunday.weekday() == 6 and monday.weekday() == 0, "Weekday sanity check failed")
     _assert(_decide_run_kinds("auto", sunday, "") == ["short", "long"], "Sunday auto did not return short+long")
+    _assert(
+        _decide_run_kinds("auto", sunday, "", today_videos=[{"format": "short"}]) == ["long"],
+        "Sunday with Short scheduled should produce only Long",
+    )
+    _assert(
+        _decide_run_kinds("auto", sunday, "", today_videos=[{"format": "long"}]) == ["short"],
+        "Sunday with Long scheduled should produce only Short",
+    )
+    _assert(
+        _decide_run_kinds("auto", sunday, "", today_videos=[{"format": "short"}, {"format": "long"}]) == [],
+        "Sunday with both Short+Long scheduled should skip",
+    )
     _assert(_decide_run_kinds("auto", monday, "") == ["short"], "Monday auto did not return short only")
+    _assert(_decide_run_kinds("auto", monday, "", today_videos=[{"format": "short"}]) == [], "Monday covered should skip")
     _assert(_decide_run_kinds("auto", sunday, "custom topic") == ["short"], "Custom topic auto should stay single")
     _assert(_decide_run_kinds("long", monday, "") == ["long"], "Explicit long override failed")
     sun_long_time = _pick_sunday_long_publish_at(sunday, "2027-01-03T18:15:00+05:30")
