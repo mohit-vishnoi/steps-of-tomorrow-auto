@@ -313,6 +313,7 @@ async def _live_tts_batch(
     api_key: str,
     model: str,
     batch: list[tuple[str, str, Path]],
+    voice_name: str = TTS_VOICE,
 ) -> None:
     """Synthesize a batch of beats over one BidiGenerateContent WebSocket connection."""
     uri = (
@@ -326,7 +327,7 @@ async def _live_tts_batch(
             "generationConfig": {
                 "responseModalities": ["AUDIO"],
                 "speechConfig": {
-                    "voiceConfig": {"prebuiltVoiceConfig": {"voiceName": TTS_VOICE}}
+                    "voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voice_name}}
                 },
                 "thinkingConfig": {"thinkingLevel": "MINIMAL"},
             },
@@ -352,7 +353,7 @@ async def _live_tts_batch(
         await ws.send(json.dumps(setup_msg, ensure_ascii=False))
         ack_raw = await asyncio.wait_for(ws.recv(), timeout=60)
         ack = json.loads(ack_raw)
-        if not ack.get("setupComplete"):
+        if "setupComplete" not in ack:
             raise RuntimeError(f"Live WS missing setupComplete: {ack_raw[:300]}")
 
         for beat_id, text, raw_wav in batch:
@@ -473,15 +474,18 @@ def synthesize_beats(
             done = False
             last_exc: Exception | None = None
             for live_model in TTS_LIVE_MODELS:
-                try:
-                    asyncio.run(_live_tts_batch(api_key, live_model, batch_payload))
-                    print(f"TTS_LIVE_OK: {[x[0] for x in batch_payload]} via {live_model}")
-                    done = True
+                for v_name in (TTS_VOICE, "Fola"):
+                    try:
+                        asyncio.run(_live_tts_batch(api_key, live_model, batch_payload, voice_name=v_name))
+                        print(f"TTS_LIVE_OK: {[x[0] for x in batch_payload]} via {live_model} ({v_name})")
+                        done = True
+                        break
+                    except Exception as exc:
+                        last_exc = exc
+                        print(f"TTS_LIVE_WARN ({live_model}, {v_name}): {str(exc)[:240]}")
+                        time.sleep(1.5)
+                if done:
                     break
-                except Exception as exc:
-                    last_exc = exc
-                    print(f"TTS_LIVE_WARN ({live_model}): {str(exc)[:240]}")
-                    time.sleep(2.0)
             if not done:
                 raise RuntimeError(f"All TTS paths failed for batch {[x[0] for x in batch_payload]}: {last_exc}")
             time.sleep(1.5)
