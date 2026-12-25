@@ -107,6 +107,63 @@ def _fmt_kind_hi(kind: Any) -> str:
     return "शॉर्ट वीडियो (लघु)"
 
 
+def _fmt_date_en(val: Any) -> str:
+    if not val:
+        return ""
+    try:
+        d = _coerce_ist_date(val)
+        return d.strftime("%d %b %Y")
+    except Exception:
+        return str(val)
+
+
+def _fmt_time_en(raw: Any, *, today_ist: Any = None, include_date: bool = True) -> str:
+    txt = str(raw or "").strip()
+    if not txt:
+        return ""
+    dt = _parse_iso_ist(txt)
+    if dt is not None:
+        tm = dt.strftime("%I:%M %p IST").lstrip("0")
+        if not include_date:
+            return tm
+        if today_ist is not None:
+            try:
+                td = _coerce_ist_date(today_ist)
+                if dt.date() == td:
+                    return f"Today at {tm}"
+                if dt.date() == td + timedelta(days=1):
+                    return f"Tomorrow at {tm}"
+            except Exception:
+                pass
+        return f"{dt.strftime('%d %b')}, {tm}"
+    return txt
+
+
+def _fmt_kind_en(kind: Any) -> str:
+    k = str(kind or "").strip().lower()
+    if k == "long":
+        return "Long Documentary Video"
+    return "Short Video"
+
+
+def _fmt_dur_en(dur_sec: Any) -> str:
+    try:
+        sec_i = max(0, int(round(float(dur_sec))))
+    except Exception:
+        return str(dur_sec or "-")
+    mins, secs = divmod(sec_i, 60)
+    if mins > 0 and secs > 0:
+        return f"{mins}m {secs}s"
+    if mins > 0:
+        return f"{mins}m"
+    return f"{secs}s"
+
+
+def _resolve_lang(lang: str | None) -> str:
+    raw = str(lang or os.environ.get("NOTIFY_LANG", "hi")).strip().lower()
+    return "en" if raw.startswith("en") else "hi"
+
+
 def _fmt_dur_hi(dur_sec: Any) -> str:
     try:
         sec_i = max(0, int(round(float(dur_sec))))
@@ -127,8 +184,59 @@ def format_morning_schedule_message(
     max_scheduled_date: Any = None,
     viral_source: str = "",
     target_publish_at: str = "",
+    lang: str = "hi",
 ) -> str:
-    """Format the daily morning schedule report in deep, formal, emoji-free pure Hindi."""
+    """Format the daily morning schedule report in clean, emoji-free Hindi or English."""
+    if _resolve_lang(lang) == "en":
+        day_name = today_ist.strftime("%A") if hasattr(today_ist, "strftime") else ""
+        date_en = _fmt_date_en(today_ist)
+        is_sunday = hasattr(today_ist, "weekday") and today_ist.weekday() == 6
+        shorts = [v for v in today_videos if v.get("format") == "short"]
+        longs = [v for v in today_videos if v.get("format") == "long"]
+
+        def _fmt_vid_en(v: dict[str, Any]) -> str:
+            kind_en = _fmt_kind_en(v.get("format"))
+            tm_en = _fmt_time_en(v.get("publish_iso") or v.get("time_ist"), today_ist=today_ist, include_date=False)
+            mode_en = "already published today" if v.get("mode") == "published_today" else "already scheduled for today"
+            vid_id = str(v.get("id") or "").strip()
+            row = f"- *{kind_en}* ({mode_en} at {tm_en})\n  Title: {v.get('title', '')}"
+            if vid_id:
+                row += f"\n  Link: https://youtu.be/{vid_id}"
+            return row
+
+        lines = [
+            "*Steps of Tomorrow — Morning Schedule Report*",
+            f"Date: {date_en} ({day_name})",
+            "",
+        ]
+        if not run_kinds:
+            lines.append("*Today's Schedule Status:*")
+            lines.append("All required videos for today are already covered on YouTube:")
+            for v in today_videos:
+                lines.append(_fmt_vid_en(v))
+            lines.append("")
+            lines.append("*Decision:*")
+            lines.append(
+                "No new video will be produced today because today's schedule is already complete."
+                if not is_sunday
+                else "Both Sunday Short and Long videos are already scheduled/published today, so no new video will be produced."
+            )
+        else:
+            lines.append("*Today's Schedule Status:*")
+            for v in shorts + longs:
+                lines.append(_fmt_vid_en(v))
+            needed_str = " and ".join(_fmt_kind_en(k) for k in run_kinds)
+            lines.append("")
+            lines.append("*Decision:*")
+            lines.append(f"The pipeline will now automatically produce and schedule: *{needed_str}*.")
+            if target_publish_at:
+                lines.append(f"*Target Publish Time:* {_fmt_time_en(target_publish_at, today_ist=today_ist)}")
+                if viral_source:
+                    lines.append(f"Timing Source: {viral_source}")
+        if max_scheduled_date:
+            lines.extend(["", f"*Schedule Horizon:* Videos are currently lined up through *{_fmt_date_en(max_scheduled_date)}*."])
+        return "\n".join(lines)
+
     day_idx = today_ist.weekday() if hasattr(today_ist, "weekday") else 0
     day_hi = _WEEKDAYS_HI[day_idx] if 0 <= day_idx < 7 else ""
     date_hi = _fmt_hindi_date(today_ist)
@@ -230,12 +338,32 @@ def format_morning_schedule_message(
     return "\n".join(lines)
 
 
-def format_episode_started_message(info: dict[str, Any]) -> str:
-    """Format a deep, emoji-free pure Hindi notification when episode creation starts."""
-    kind_hi = _fmt_kind_hi(info.get("video_type"))
-    title = str(info.get("title") or "नया विषय")
-    publish_hi = _fmt_hindi_time(info.get("publish_at"))
+def format_episode_started_message(info: dict[str, Any], lang: str = "hi") -> str:
+    """Format an emoji-free notification when episode creation starts in Hindi or English."""
+    kind_raw = info.get("video_type")
+    title = str(info.get("title") or "")
     summary = str(info.get("topic_summary") or "").strip()
+    if _resolve_lang(lang) == "en":
+        kind_en = _fmt_kind_en(kind_raw)
+        pub_en = _fmt_time_en(info.get("publish_at"))
+        lines = [
+            "*Steps of Tomorrow — Video Production Started*",
+            "",
+            f"Topic selected and automated creation has started ({kind_en}). Estimated completion time: 3 to 5 minutes.",
+            "",
+            f"- Type: {kind_en}",
+            f"- Title: {title or 'New Episode'}",
+        ]
+        if pub_en:
+            lines.append(f"- Target Publish: {pub_en}")
+        if summary:
+            lines.append(f"- Summary: {summary}")
+        lines.extend(["", "Voiceover, stock motion visuals, subtitles, music mixing, and broadcast QA checks are running now."])
+        return "\n".join(lines)
+
+    kind_hi = _fmt_kind_hi(kind_raw)
+    title = title or "नया विषय"
+    publish_hi = _fmt_hindi_time(info.get("publish_at"))
 
     lines = [
         "*Steps of Tomorrow — नए वीडियो के निर्माण की शुरुआत*",
@@ -269,11 +397,61 @@ def format_night_summary_message(
     max_scheduled_date: Any = None,
     posted_comments_now: list[str] | None = None,
     analytics: dict[str, Any] | None = None,
+    lang: str = "hi",
 ) -> str:
-    """Format the 9-10 PM IST full-day progress summary in deep, emoji-free pure Hindi."""
+    """Format the 9-10 PM IST full-day progress summary in emoji-free Hindi or English."""
     day_date = _coerce_ist_date(today_ist)
     tomorrow = day_date + timedelta(days=1)
     today_str = str(day_date)
+    state = notify_state or {}
+    if _resolve_lang(lang) == "en":
+        produced_today = [h for h in history if str(h.get("created_at") or "").startswith(today_str)]
+        lines = [
+            "*Steps of Tomorrow — Night Daily Progress Report*",
+            f"Date: {_fmt_date_en(day_date)} ({day_date.strftime('%A')})",
+            "",
+            "*1. Morning Check Status:*",
+        ]
+        if str(state.get("last_morning_date") or "") == today_str:
+            act = str(state.get("last_action") or "")
+            lines.append(
+                "- Morning check ran cleanly and found today's schedule already covered (no duplicate created)."
+                if act == "skip_covered"
+                else f"- Morning check triggered automated production action: {act}."
+            )
+        else:
+            lines.append("- No separate morning state entry recorded today.")
+        lines.extend(["", "*2. Today's Production & Scheduling:*"])
+        if produced_today:
+            for item in produced_today:
+                pub_en = _fmt_time_en(item.get("publish_at"), today_ist=day_date)
+                vid_id = str(item.get("video_id") or "").strip()
+                row = f"- *{_fmt_kind_en(item.get('video_type'))}:* {item.get('title', 'New Video')} ({item.get('status', 'scheduled')} @ {pub_en})"
+                if vid_id:
+                    row += f"\n  Link: https://youtu.be/{vid_id}"
+                lines.append(row)
+        else:
+            lines.append("- No new automated video was produced today.")
+        public_views = [
+            int((v.get("statistics") or {}).get("viewCount") or 0)
+            for v in recent_videos
+            if (v.get("status") or {}).get("privacyStatus") == "public"
+        ]
+        lines.extend(["", "*3. Overall Channel & Analytics Summary:*"])
+        if public_views:
+            lines.append(f"- Recent {len(public_views)} public videos average *{int(round(sum(public_views) / len(public_views)))}* views each.")
+        if max_scheduled_date:
+            lines.append(f"- Scheduled queue covered through *{_fmt_date_en(max_scheduled_date)}*.")
+        if analytics and analytics.get("available"):
+            s28 = analytics.get("summary_28d") or {}
+            mins_28 = int(round(float(s28.get("estimatedMinutesWatched") or 0)))
+            avg_pct = round(float(s28.get("averageViewPercentage") or 0), 1)
+            subs_net = int(s28.get("subscribersGained") or 0) - int(s28.get("subscribersLost") or 0)
+            lines.append(
+                f"- YouTube Analytics (28d): *{int(s28.get('views') or 0)}* views, *{mins_28}* watch minutes ({round(mins_28 / 60.0, 1)}h), avg retention *{avg_pct}%*, net subscribers *{subs_net:+}*."
+            )
+        return "\n".join(lines)
+
     day_idx = day_date.weekday()
     day_hi = _WEEKDAYS_HI[day_idx] if 0 <= day_idx < 7 else ""
     date_hi = _fmt_hindi_date(day_date)
@@ -445,11 +623,37 @@ def format_night_summary_message(
     return "\n".join(lines)
 
 
-def format_production_message(info: dict[str, Any]) -> str:
-    """Format a deep, emoji-free pure Hindi notification when episode creation finishes."""
+def format_production_message(info: dict[str, Any], lang: str = "hi") -> str:
+    """Format an emoji-free notification when episode creation finishes in Hindi or English."""
     status = str(info.get("status") or "scheduled")
+    title = str(info.get("title") or "")
+    url = str(info.get("url") or "")
+    if _resolve_lang(lang) == "en":
+        kind_en = _fmt_kind_en(info.get("video_type"))
+        dur_en = _fmt_dur_en(info.get("duration_sec"))
+        pub_en = _fmt_time_en(info.get("publish_at"))
+        header = "*Steps of Tomorrow — New Video Ready & Scheduled*"
+        intro = "Your new video passed all voice clarity, visual continuity, and loudness QA checks."
+        if status == "public":
+            header = "*Steps of Tomorrow — New Video Published Immediately*"
+            intro = "Your new video is live as Public on YouTube right now."
+        elif status == "dry_run":
+            header = "*Steps of Tomorrow — Test Video Ready (Not Uploaded)*"
+            intro = "Your test video passed all QA checks and has been delivered for preview."
+        elif status == "upload_limit_exceeded":
+            header = "*Steps of Tomorrow — Video Ready (YouTube Daily Upload Limit Reached)*"
+            intro = "The video passed QA, but YouTube's 24-hour upload limit blocked uploading today."
+        lines = [header, "", intro, "", f"- Format: {kind_en}", f"- Title: {title or 'New Video'}", f"- Duration: {dur_en}"]
+        if status == "public":
+            lines.append("- Visibility: Published Public Immediately")
+        elif pub_en and status != "dry_run":
+            lines.append(f"- Scheduled Publish: {pub_en}")
+        if url:
+            lines.append(f"- YouTube Link: {url}")
+        return "\n".join(lines)
+
     kind_hi = _fmt_kind_hi(info.get("video_type"))
-    title = str(info.get("title") or "नया वीडियो")
+    title = title or "नया वीडियो"
     pub_hi = _fmt_hindi_time(info.get("publish_at"))
     url = str(info.get("url") or "")
     dur_hi = _fmt_dur_hi(info.get("duration_sec"))
@@ -493,8 +697,21 @@ def format_production_message(info: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
-def format_failure_message(diagnosis: str, run_url: str = "") -> str:
-    """Format a deep, emoji-free pure Hindi failure alert when retry could not recover."""
+def format_failure_message(diagnosis: str, run_url: str = "", lang: str = "hi") -> str:
+    """Format an emoji-free failure alert when retry could not recover in Hindi or English."""
+    if _resolve_lang(lang) == "en":
+        lines = [
+            "*Steps of Tomorrow — Automation Attention Needed*",
+            "",
+            "Automated video production encountered an issue and could not recover after retry.",
+            "",
+            "*Details:*",
+            diagnosis[:350],
+        ]
+        if run_url:
+            lines.extend(["", f"*Workflow Run Link:* {run_url}"])
+        return "\n".join(lines)
+
     lines = [
         "*Steps of Tomorrow — महत्वपूर्ण सूचना (निर्माण कार्य में व्यवधान)*",
         "",

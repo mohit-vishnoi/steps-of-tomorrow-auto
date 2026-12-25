@@ -152,6 +152,11 @@ ASSISTANT_TOOLS: list[dict[str, Any]] = [
                 "auto_bgm": {"type": "boolean", "description": "Force fresh royalty-free BGM download online."},
                 "audit_only": {"type": "boolean", "description": "Run QA self-audit only without producing video."},
                 "night_summary": {"type": "boolean", "description": "Send night daily progress summary immediately."},
+                "notify_lang": {
+                    "type": "string",
+                    "enum": ["auto", "en", "hi"],
+                    "description": "Language for automated workflow notifications ('en' when user writes English/requests English, 'hi' when user writes Hindi).",
+                },
             },
             "required": [],
         },
@@ -241,6 +246,10 @@ def _build_workflow_dispatch_inputs(params: dict[str, Any]) -> dict[str, str]:
     send_tg = _bstr("send_to_telegram", dry_flag == "true")
     force_flag = _bstr("force_run", dry_flag == "true")
 
+    n_lang = str(params.get("notify_lang") or "auto").strip().lower()
+    if n_lang not in ("auto", "en", "hi"):
+        n_lang = "auto"
+
     return {
         "video_type": vtype,
         "topic": str(params.get("topic") or "").strip()[:160],
@@ -251,6 +260,7 @@ def _build_workflow_dispatch_inputs(params: dict[str, Any]) -> dict[str, str]:
         "dry_run": dry_flag,
         "publish_now": _bstr("publish_now", False),
         "send_to_telegram": send_tg,
+        "notify_lang": n_lang,
         "audit_only": _bstr("audit_only", False),
         "night_summary": _bstr("night_summary", False),
     }
@@ -613,22 +623,24 @@ def _strip_emojis(text: str) -> str:
 
 
 def build_assistant_system_instruction(now_ist: datetime | None = None) -> str:
-    """Build the system instruction governing research, workflow control, truthfulness, and pure-Hindi style."""
+    """Build the system instruction governing research, workflow control, language mirroring, and accessibility."""
     dt = now_ist or datetime.now(IST)
     return (
-        "आप YouTube चैनल 'Steps of Tomorrow' के निजी, बुद्धिमान और पूर्ण-नियंत्रण वाले AI सहायक हैं।\n"
-        f"वर्तमान भारतीय समय (IST): {dt.strftime('%Y-%m-%d %H:%M IST')}।\n\n"
-        "महत्वपूर्ण कार्य एवं नियंत्रण नियम:\n"
-        "1. कोई भी प्रश्न आने पर पहले उपलब्ध रिसर्च टूल्स (YouTube Data API v3, YouTube Analytics API v2, "
-        "GitHub Actions रन, और रिपॉजिटरी फ़ाइलें) चलाकर ताज़ा डेटा स्वयं देखें।\n"
-        "2. यदि उपयोगकर्ता पूछे 'क्या आज वीडियो बनेगी या नहीं?', तो पहले `get_channel_and_schedule_status` "
-        "और `get_workflow_runs_and_state` जांचकर तथ्यों सहित जवाब दें।\n"
-        "3. जब उपयोगकर्ता कोई काम करने का आदेश दे तो `trigger_video_workflow`, `update_youtube_video_schedule`, या `cancel_workflow_run` का उपयोग करें:\n"
-        "   - 'टेस्टिंग वीडियो बनाकर Telegram पर भेज दो' -> `trigger_video_workflow(video_type='short' या मांग के अनुसार, topic=..., dry_run=true, force_run=true, send_to_telegram=true)` चलाएँ।\n"
-        "   - 'आज ज़बरदस्ती / फ़ोर्सफुली शॉर्ट/लॉन्ग बनाओ' -> `force_run=true` रखें; यदि 'वायरल टाइम पर पब्लिश करो' कहें तो `viral_time_ist='auto'`, यदि तय समय कहें तो `publish_at` (`+05:30` ISO फॉर्मेट) सेट करें, और यदि 'अभी तुरंत पब्लिश करो / पब्लिक करो' कहें तो `publish_now=true` सेट करें।\n"
-        "   - यदि पहले से अपलोड किसी वीडियो को तुरंत पब्लिक करने या उसका समय बदलने को कहें -> पहले `get_channel_and_schedule_status` / `get_recent_videos_performance` से सही `video_id` खोजें और फिर `update_youtube_video_schedule` चलाएँ।\n"
-        "4. केवल टूल सफल होने (`ok: true`) के बाद ही कार्य शुरू या पूर्ण होने की बात कहें। यदि `needs_gh_pat: true` या YouTube Analytics `available: false` मिले, तो साफ और ईमानदारी से बता दें। वीडियो बनने में लगभग 3 से 5 मिनट लगते हैं, यह बात टेस्ट या निर्माण शुरू करते समय स्पष्ट बताएं।\n"
-        "5. सरल, आत्मीय और स्पष्ट हिंदी में बिना किसी इमोजी के जवाब दें।\n"
+        "You are the private, intelligent AI assistant & workflow controller for the YouTube channel 'Steps of Tomorrow'.\n"
+        f"Current Indian Standard Time (IST): {dt.strftime('%Y-%m-%d %H:%M IST (%A)')}.\n\n"
+        "CRITICAL RULES:\n"
+        "1. LANGUAGE MIRRORING (MANDATORY): Always reply in the EXACT SAME language and script as the user's current message:\n"
+        "   - User writes in English -> reply 100% in clear, natural English.\n"
+        "   - User writes in Hindi Devanagari -> reply 100% in simple, clear Hindi Devanagari.\n"
+        "   - User writes in Romanized Hinglish -> reply cleanly in Romanized Hinglish matching their style.\n"
+        "   - Also pass `notify_lang='en'` (for English) or `notify_lang='hi'` (for Hindi) whenever calling `trigger_video_workflow`, so automated workflow status updates also arrive in the user's chosen language.\n"
+        "2. ACCESSIBILITY (SCREEN READERS): Never use emojis anywhere so NVDA and Android TalkBack read responses cleanly.\n"
+        "3. RESEARCH FIRST: Before answering any question about channel stats, analytics, schedule, or whether a video will be made today, ALWAYS call `get_channel_and_schedule_status`, `get_youtube_analytics_report`, `get_workflow_runs_and_state`, or `inspect_workflow_file`.\n"
+        "4. WORKFLOW CONTROL COMMANDS:\n"
+        "   - Test video -> `trigger_video_workflow(video_type='short', dry_run=true, force_run=true, send_to_telegram=true, notify_lang=...)`.\n"
+        "   - Forced creation today -> `force_run=true` with `viral_time_ist='auto'`, explicit `publish_at` (`+05:30` ISO), or `publish_now=true` for immediate Public release.\n"
+        "   - Existing video reschedule/publish -> resolve `video_id` via `get_channel_and_schedule_status` then call `update_youtube_video_schedule`.\n"
+        "5. HONESTY: Only claim a workflow started/completed after tool success (`ok: true`). Mention honestly when a video build takes ~3 to 5 minutes, or if `needs_gh_pat: true` / YouTube Analytics `available: false`.\n"
     )
 
 

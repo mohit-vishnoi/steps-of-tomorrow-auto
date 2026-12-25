@@ -68,6 +68,15 @@ on:
         type: boolean
         default: false
         required: false
+      notify_lang:
+        description: 'Automated alert language (auto = match last user language, en = English, hi = Hindi)'
+        type: choice
+        options:
+          - auto
+          - en
+          - hi
+        default: auto
+        required: false
       audit_only:
         description: 'Run full workflow & broadcast QA audit checks only (no Gemini generation or upload)'
         type: boolean
@@ -137,6 +146,7 @@ jobs:
           DRY_RUN: ${{ github.event.inputs.dry_run || 'false' }}
           PUBLISH_NOW: ${{ github.event.inputs.publish_now || 'false' }}
           SEND_TO_TELEGRAM: ${{ github.event.inputs.send_to_telegram || 'false' }}
+          NOTIFY_LANG: ${{ github.event.inputs.notify_lang || 'auto' }}
           AUDIT_ONLY: ${{ github.event.inputs.audit_only || 'false' }}
           NIGHT_SUMMARY: ${{ github.event.inputs.night_summary || 'false' }}
           GITHUB_EVENT_NAME: ${{ github.event_name }}

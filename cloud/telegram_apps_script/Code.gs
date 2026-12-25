@@ -231,15 +231,15 @@ function sendVerificationEmailOtp_(email, purpose) {
   cache.put(key, JSON.stringify({ code: code, attempts: 0 }), 900); // 15 min
 
   var subject = purpose === "reset"
-    ? "Steps of Tomorrow पोर्टल — पासवर्ड रीसेट कोड (OTP)"
-    : "Steps of Tomorrow पोर्टल — ईमेल सत्यापन कोड (OTP)";
-  var actionTxt = purpose === "reset" ? "पासवर्ड रीसेट करने" : "अपना ईमेल सत्यापित करके साइन अप पूरा करने";
+    ? "Steps of Tomorrow Portal — Password Reset Code (OTP)"
+    : "Steps of Tomorrow Portal — Email Verification Code (OTP)";
+  var actionTxt = purpose === "reset" ? "reset your password" : "verify your email and finish signing up";
   var body =
-    "नमस्ते,\n\n" +
-    "Steps of Tomorrow क्रिएटर पोर्टल पर " + actionTxt + " के लिए आपका 6-अंकीय सत्यापन कोड (OTP):\n\n" +
+    "Hello,\n\n" +
+    "Your 6-digit verification code (OTP) to " + actionTxt + " on the Steps of Tomorrow Creator Portal:\n\n" +
     "    " + code + "\n\n" +
-    "यह कोड 15 मिनट तक मान्य है। यदि आपने यह अनुरोध नहीं किया है, तो इसे अनदेखा करें।\n\n" +
-    "— Steps of Tomorrow स्वचालित प्रणाली";
+    "This code is valid for 15 minutes. If you did not request this, you can safely ignore this email.\n\n" +
+    "— Steps of Tomorrow Automation";
 
   MailApp.sendEmail({
     to: email,
@@ -253,17 +253,17 @@ function verifyEmailOtp_(email, purpose, otpInput) {
   var key = "otp_" + purpose + "_" + email;
   var raw = cache.get(key);
   if (!raw) {
-    return { ok: false, error: "OTP की समय-सीमा समाप्त हो गई है। कृपया नया कोड मंगाएँ।" };
+    return { ok: false, error: "Verification code expired. Please request a new OTP code." };
   }
   var data = JSON.parse(raw);
   if (data.attempts >= 5) {
     cache.remove(key);
-    return { ok: false, error: "बहुत अधिक गलत प्रयास हुए। कृपया नया OTP कोड भेजें।" };
+    return { ok: false, error: "Too many incorrect attempts. Please request a new OTP code." };
   }
   if (!safeEqual_(String(otpInput || "").trim(), data.code)) {
     data.attempts += 1;
     cache.put(key, JSON.stringify(data), 900);
-    return { ok: false, error: "गलत OTP कोड। कृपया दोबारा जाँचें।" };
+    return { ok: false, error: "Incorrect OTP code. Please check and try again." };
   }
   cache.remove(key);
   return { ok: true };
@@ -306,21 +306,21 @@ function handleWebPortalApi_(payload) {
     var email = normalizeEmail_(payload.email);
     var password = String(payload.password || "");
     if (!isValidEmail_(email)) {
-      return { ok: false, error: "कृपया सही ईमेल पता दर्ज करें।" };
+      return { ok: false, error: "Please enter a valid email address." };
     }
     if (password.length < 8) {
-      return { ok: false, error: "पासवर्ड कम से कम 8 अक्षरों का होना चाहिए।" };
+      return { ok: false, error: "Password must be at least 8 characters long." };
     }
     var allowlist = getAllowedOwnerEmails_();
     if (allowlist.length > 0 && allowlist.indexOf(email) === -1) {
-      return { ok: false, error: "यह पोर्टल केवल चैनल मालिक के अधिकृत ईमेल के लिए सुरक्षित है।" };
+      return { ok: false, error: "This portal is restricted to the authorized channel owner email." };
     }
     var existing = getStoredWebUser_();
     if (existing && existing.verified && existing.email !== email) {
-      return { ok: false, error: "इस पोर्टल पर पहले से ही एक सत्यापित मालिक खाता पंजीकृत है।" };
+      return { ok: false, error: "A verified owner account is already registered on this portal." };
     }
     if (existing && existing.verified && existing.email === email) {
-      return { ok: false, error: "यह ईमेल पहले से पंजीकृत और सत्यापित है। कृपया लॉगिन टैब से लॉगिन करें।" };
+      return { ok: false, error: "This email is already registered and verified. Please sign in from the Sign In tab." };
     }
 
     var salt = randomHex_(24);
@@ -337,7 +337,7 @@ function handleWebPortalApi_(payload) {
       ok: true,
       needs_verification: true,
       email: email,
-      message: "आपके ईमेल पर 6-अंकीय सत्यापन कोड (OTP) भेज दिया गया है।"
+      message: "A 6-digit verification code (OTP) has been sent to your email."
     };
   }
 
@@ -346,7 +346,7 @@ function handleWebPortalApi_(payload) {
     var otp = String(payload.otp || "").trim();
     var user = getStoredWebUser_();
     if (!user || user.email !== vEmail) {
-      return { ok: false, error: "पहले इस ईमेल से साइन अप करें।" };
+      return { ok: false, error: "Please sign up with this email address first." };
     }
     var check = verifyEmailOtp_(vEmail, "verify", otp);
     if (!check.ok) return check;
@@ -354,7 +354,7 @@ function handleWebPortalApi_(payload) {
     user.verified_at = new Date().toISOString();
     saveWebUser_(user);
     var sess = issueSessionToken_(vEmail);
-    appendWebActivityLog_("वेबसाइट ईमेल सत्यापित", vEmail + " का खाता सफलतापूर्वक सत्यापित होकर लॉगिन हुआ।", "auth_verified");
+    appendWebActivityLog_("Portal Email Verified", vEmail + " verified their account and signed in.", "auth_verified");
     return { ok: true, verified: true, email: vEmail, token: sess.token, expires_at: sess.expires_at };
   }
 
@@ -363,10 +363,10 @@ function handleWebPortalApi_(payload) {
     var purpose = payload.purpose === "reset" ? "reset" : "verify";
     var userR = getStoredWebUser_();
     if (!userR || userR.email !== rEmail) {
-      return { ok: false, error: "यह ईमेल पंजीकृत नहीं मिला।" };
+      return { ok: false, error: "Email address not found in portal records." };
     }
     sendVerificationEmailOtp_(rEmail, purpose);
-    return { ok: true, message: "नया सत्यापन कोड आपके ईमेल पर भेज दिया गया है।" };
+    return { ok: true, message: "A new verification code has been sent to your email." };
   }
 
   if (action === "auth_login") {
@@ -374,17 +374,17 @@ function handleWebPortalApi_(payload) {
     var lPass = String(payload.password || "");
     var rlKey = "rl_login_" + lEmail;
     if (!checkRateLimit_(rlKey)) {
-      return { ok: false, error: "लगातार कई गलत प्रयास हुए। कृपया 15 मिनट बाद प्रयास करें या पासवर्ड रीसेट करें।" };
+      return { ok: false, error: "Too many failed attempts. Try again in 15 minutes or reset your password." };
     }
     var lUser = getStoredWebUser_();
     if (!lUser || lUser.email !== lEmail) {
       recordFailureRateLimit_(rlKey);
-      return { ok: false, error: "ईमेल या पासवर्ड गलत है, या पहले साइन अप करें।" };
+      return { ok: false, error: "Incorrect email or password, or sign up first." };
     }
     var calcHash = hashPassword_(lPass, lUser.salt);
     if (!safeEqual_(calcHash, lUser.pw_hash)) {
       recordFailureRateLimit_(rlKey);
-      return { ok: false, error: "पासवर्ड गलत है।" };
+      return { ok: false, error: "Incorrect password." };
     }
     if (!lUser.verified) {
       sendVerificationEmailOtp_(lEmail, "verify");
@@ -392,7 +392,7 @@ function handleWebPortalApi_(payload) {
         ok: true,
         needs_verification: true,
         email: lEmail,
-        message: "आपका ईमेल अभी सत्यापित नहीं है — आपके ईमेल पर नया OTP भेज दिया गया है।"
+        message: "Your email is not verified yet. A fresh 6-digit OTP has been sent to your email."
       };
     }
     CacheService.getScriptCache().remove(rlKey);
@@ -404,10 +404,10 @@ function handleWebPortalApi_(payload) {
     var fEmail = normalizeEmail_(payload.email);
     var fUser = getStoredWebUser_();
     if (!fUser || fUser.email !== fEmail) {
-      return { ok: false, error: "यह ईमेल पंजीकृत नहीं मिला।" };
+      return { ok: false, error: "Registered email address not found." };
     }
     sendVerificationEmailOtp_(fEmail, "reset");
-    return { ok: true, email: fEmail, message: "पासवर्ड रीसेट के लिए 6-अंकीय कोड आपके ईमेल पर भेजा गया है।" };
+    return { ok: true, email: fEmail, message: "A 6-digit password reset code has been sent to your email." };
   }
 
   if (action === "auth_reset_password") {
@@ -415,11 +415,11 @@ function handleWebPortalApi_(payload) {
     var rpOtp = String(payload.otp || "").trim();
     var newPw = String(payload.new_password || "");
     if (newPw.length < 8) {
-      return { ok: false, error: "नया पासवर्ड कम से कम 8 अक्षरों का होना चाहिए।" };
+      return { ok: false, error: "New password must be at least 8 characters long." };
     }
     var rpUser = getStoredWebUser_();
     if (!rpUser || rpUser.email !== rpEmail) {
-      return { ok: false, error: "पंजीकृत खाता नहीं मिला।" };
+      return { ok: false, error: "Registered account not found." };
     }
     var rpCheck = verifyEmailOtp_(rpEmail, "reset", rpOtp);
     if (!rpCheck.ok) return rpCheck;
@@ -429,7 +429,7 @@ function handleWebPortalApi_(payload) {
     rpUser.verified = true;
     saveWebUser_(rpUser);
     var rpSess = issueSessionToken_(rpEmail);
-    return { ok: true, email: rpEmail, token: rpSess.token, message: "पासवर्ड सफलतापूर्वक बदल गया।" };
+    return { ok: true, email: rpEmail, token: rpSess.token, message: "Password updated successfully." };
   }
 
   if (action === "auth_logout") {
@@ -440,7 +440,7 @@ function handleWebPortalApi_(payload) {
   // All actions below require an authenticated verified session token
   var sess = requireWebSession_(payload);
   if (!sess) {
-    return { ok: false, auth_required: true, error: "सत्र समाप्त हो गया है। कृपया पुनः लॉगिन करें।" };
+    return { ok: false, auth_required: true, error: "Session expired. Please sign in again." };
   }
 
   if (action === "auth_me") {
@@ -468,7 +468,7 @@ function handleWebPortalApi_(payload) {
 
   if (action === "chat_ask") {
     var msgTxt = String(payload.message || "").trim();
-    if (!msgTxt) return { ok: false, error: "कृपया अपना प्रश्न या आदेश लिखें।" };
+    if (!msgTxt) return { ok: false, error: "Please enter a question or command." };
     var props = PropertiesService.getScriptProperties();
     var key = "web_prev_int_" + sess.email;
     var prevId = props.getProperty(key) || "";
@@ -477,7 +477,7 @@ function handleWebPortalApi_(payload) {
       props.setProperty(key, res.interactionId);
     }
     if (res.toolsUsed && (res.toolsUsed.indexOf("trigger_video_workflow") !== -1 || res.toolsUsed.indexOf("update_youtube_video_schedule") !== -1)) {
-      appendWebActivityLog_("AI वेबसाइट कमांड चलाया गया", msgTxt + "\n\n" + res.answer.slice(0, 350), "web_ai_command");
+      appendWebActivityLog_("AI Web Command Executed", msgTxt + "\n\n" + res.answer.slice(0, 350), "web_ai_command");
     }
     return { ok: true, answer: res.answer, model: res.model, tools_used: res.toolsUsed || [] };
   }
@@ -491,8 +491,8 @@ function handleWebPortalApi_(payload) {
     var trig = toolTriggerVideoWorkflow_(payload.params || {});
     if (trig.ok) {
       appendWebActivityLog_(
-        "वेबसाइट से वर्कफ़्लो शुरू किया गया",
-        "मोड: " + JSON.stringify(trig.inputs) + "\nरन लिंक: " + trig.run_url,
+        "Workflow Triggered from Web Portal",
+        "Mode: " + JSON.stringify(trig.inputs) + "\nRun URL: " + trig.run_url,
         "web_control_trigger"
       );
     }
@@ -503,7 +503,7 @@ function handleWebPortalApi_(payload) {
     var upd = toolUpdateVideoSchedule_(payload.params || {});
     if (upd.ok) {
       appendWebActivityLog_(
-        "वीडियो स्थिति बदली गई",
+        "YouTube Video Schedule Updated",
         upd.title + " -> " + upd.privacy_status + (upd.publish_at ? " (" + upd.publish_at + ")" : " (Public)"),
         "web_update_video"
       );
@@ -517,21 +517,21 @@ function handleWebPortalApi_(payload) {
 
   if (action === "get_test_video") {
     var fileId = String(payload.file_id || "").trim();
-    if (!fileId) return { ok: false, error: "file_id आवश्यक है।" };
+    if (!fileId) return { ok: false, error: "file_id is required." };
     var botTok = (PropertiesService.getScriptProperties().getProperty("TELEGRAM_BOT_TOKEN") || "").trim();
-    if (!botTok) return { ok: false, error: "TELEGRAM_BOT_TOKEN कॉन्फ़िगर नहीं है।" };
+    if (!botTok) return { ok: false, error: "TELEGRAM_BOT_TOKEN is not configured." };
     var infoResp = UrlFetchApp.fetch(
       "https://api.telegram.org/bot" + botTok + "/getFile?file_id=" + encodeURIComponent(fileId),
       { muteHttpExceptions: true }
     );
     var infoJson = JSON.parse(infoResp.getContentText());
     if (!infoJson.ok || !infoJson.result || !infoJson.result.file_path) {
-      return { ok: false, error: "वीडियो फ़ाइल टेलीग्राम से प्राप्त नहीं हो सकी।" };
+      return { ok: false, error: "Could not locate video file from Telegram storage." };
     }
     var fileUrl = "https://api.telegram.org/file/bot" + botTok + "/" + infoJson.result.file_path;
     var binResp = UrlFetchApp.fetch(fileUrl, { muteHttpExceptions: true });
     if (binResp.getResponseCode() !== 200) {
-      return { ok: false, error: "वीडियो डाउनलोड विफल (HTTP " + binResp.getResponseCode() + ")" };
+      return { ok: false, error: "Video download failed (HTTP " + binResp.getResponseCode() + ")" };
     }
     var bytes = binResp.getBlob().getBytes();
     return {
@@ -723,7 +723,8 @@ function getAssistantTools_() {
           publish_at: { type: "string", description: "Exact ISO-8601 IST time e.g. '2026-12-25T19:30:00+05:30'." },
           auto_bgm: { type: "boolean", description: "Force fresh royalty-free BGM download online." },
           audit_only: { type: "boolean", description: "Run QA self-audit only." },
-          night_summary: { type: "boolean", description: "Send night daily progress report." }
+          night_summary: { type: "boolean", description: "Send night daily progress report." },
+          notify_lang: { type: "string", enum: ["auto", "en", "hi"], description: "Language for automated workflow notifications ('en' when user wrote English/Hinglish or requested English, 'hi' when user wrote Hindi)." }
         },
         required: []
       }
@@ -764,17 +765,21 @@ function askGeminiResearchAgent_(question, previousInteractionId) {
 
   var nowIst = Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd HH:mm 'IST' (EEEE)");
   var sysInst =
-    "आप YouTube चैनल 'Steps of Tomorrow' के निजी, बुद्धिमान और पूर्ण-नियंत्रण वाले AI सहायक हैं।\n" +
-    "वर्तमान भारतीय समय (IST): " + nowIst + "।\n\n" +
-    "महत्वपूर्ण कार्य एवं नियंत्रण नियम:\n" +
-    "1. कोई भी उत्तर देने से पहले हमेशा उपलब्ध रिसर्च टूल्स चलाकर ताज़ा डेटा स्वयं देखें।\n" +
-    "2. यदि उपयोगकर्ता पूछे 'क्या आज वीडियो बनेगी या नहीं?', तो पहले `get_channel_and_schedule_status` और `get_workflow_runs_and_state` जांचें।\n" +
-    "3. जब उपयोगकर्ता कोई काम करने को कहे तो नियंत्रण टूल्स (`trigger_video_workflow`, `update_youtube_video_schedule`, `cancel_workflow_run`) चलाएँ:\n" +
-    "   - 'टेस्टिंग वीडियो बनाकर Telegram पर भेजो' -> `trigger_video_workflow(video_type='short' या मांग के अनुसार, topic=..., dry_run=true, force_run=true, send_to_telegram=true)` चलाएँ।\n" +
-    "   - 'आज ज़बरदस्ती / फ़ोर्सफुली वीडियो बनाओ' -> `force_run=true` रखें; यदि 'वायरल टाइम पर पब्लिश करो' कहें तो `viral_time_ist='auto'`, यदि तय समय दें तो `publish_at` (`+05:30` ISO) दें, और यदि 'अभी तुरंत पब्लिश/पब्लिक करो' कहें तो `publish_now=true` दें।\n" +
-    "   - किसी पहले से शेड्यूल वीडियो का समय बदलने या तुरंत पब्लिक करने के लिए पहले `get_channel_and_schedule_status` से `video_id` लें और फिर `update_youtube_video_schedule` चलाएँ।\n" +
-    "4. केवल टूल सफल (`ok: true`) होने के बाद ही काम शुरू या पूरा होने की बात लिखें। यदि `needs_gh_pat: true` या Analytics `available: false` दिखे, तो साफ बता दें। नया वीडियो बनने में लगभग 3 से 5 मिनट लगते हैं, यह भी स्पष्ट बताएं।\n" +
-    "5. सरल, साफ, आत्मीय और बिना किसी इमोजी के शुद्ध हिंदी में उत्तर दें।";
+    "You are the private, intelligent AI assistant & workflow controller for the YouTube channel 'Steps of Tomorrow'.\n" +
+    "Current Indian Standard Time (IST): " + nowIst + ".\n\n" +
+    "CRITICAL RULES:\n" +
+    "1. LANGUAGE MIRRORING (MANDATORY): Always respond in the EXACT SAME language and script as the user's current message:\n" +
+    "   - English input -> 100% clear English response.\n" +
+    "   - Hindi Devanagari input -> 100% clear Hindi Devanagari response.\n" +
+    "   - Romanized Hinglish input -> clean Romanized Hinglish matching their style.\n" +
+    "   - Also pass `notify_lang: 'en'` (English/Hinglish) or `'hi'` (Hindi) whenever calling `trigger_video_workflow`, so automated status updates match the user's language.\n" +
+    "2. ACCESSIBILITY (SCREEN READERS): Never use emojis anywhere so NVDA and Android TalkBack read responses cleanly.\n" +
+    "3. RESEARCH FIRST: Before answering about stats, analytics, schedule, or whether a video will be made today, ALWAYS inspect live tools (`get_channel_and_schedule_status`, `get_youtube_analytics_report`, `get_workflow_runs_and_state`, `inspect_workflow_file`).\n" +
+    "4. WORKFLOW CONTROLS:\n" +
+    "   - Test video -> `trigger_video_workflow(video_type='short', dry_run=true, force_run=true, send_to_telegram=true, notify_lang=...)`.\n" +
+    "   - Forced creation today -> `force_run=true` with `viral_time_ist='auto'`, custom `publish_at` (+05:30 ISO), or `publish_now=true` for immediate Public release.\n" +
+    "   - Reschedule/publish existing video -> resolve `video_id` via `get_channel_and_schedule_status` then call `update_youtube_video_schedule`.\n" +
+    "5. HONESTY: Claim a run started/completed only after tool success (`ok: true`). State clearly that building a video takes ~3 to 5 minutes, and report honestly if `needs_gh_pat: true` or Analytics `available: false`.";
 
   var tools = getAssistantTools_();
   var prevId = previousInteractionId || "";
@@ -1333,6 +1338,8 @@ function toolTriggerVideoWorkflow_(args) {
   if (["auto", "short", "long"].indexOf(vtype) === -1) vtype = "auto";
   var bstr = function (v, def) { return (v === undefined ? def : Boolean(v)) ? "true" : "false"; };
   var dryFlag = bstr(args.dry_run, false);
+  var nLang = String(args.notify_lang || "auto").trim().toLowerCase();
+  if (["auto", "en", "hi"].indexOf(nLang) === -1) nLang = "auto";
   var inputs = {
     video_type: vtype,
     topic: String(args.topic || "").trim().slice(0, 160),
@@ -1343,6 +1350,7 @@ function toolTriggerVideoWorkflow_(args) {
     dry_run: dryFlag,
     publish_now: bstr(args.publish_now, false),
     send_to_telegram: bstr(args.send_to_telegram, dryFlag === "true"),
+    notify_lang: nLang,
     audit_only: bstr(args.audit_only, false),
     night_summary: bstr(args.night_summary, false)
   };

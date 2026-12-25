@@ -460,12 +460,24 @@ def run_self_audit(check_youtube: bool = False) -> dict[str, Any]:
         _assert(not cut_qa["audio_qa_ok"], "Audio continuity verifier failed to catch dropped beat_02 dialogue")
         _assert("beat_02" in cut_qa["bad_audio_beats"], f"Did not flag beat_02: {cut_qa}")
 
-        _assert((audit_dir / "feed.json").parent.exists() or True, "ok")
         feed_test_path = audit_dir / "test_feed.json"
         feed_rows = _record_notification_feed("Steps of Tomorrow परीक्षण सूचना", event="audit_test", feed_path=feed_test_path)
         _assert(len(feed_rows) == 1 and feed_rows[0]["event"] == "audit_test" and feed_test_path.exists(), "Notification feed persistence failed")
         for web_file in ("index.html", "styles.css", "app.js", "logo.png"):
             _assert((ROOT_DIR / "docs" / web_file).exists(), f"Missing GitHub Pages asset: docs/{web_file}")
+        index_html = (ROOT_DIR / "docs" / "index.html").read_text(encoding="utf-8")
+        for req_marker in ('lang="en"', 'class="skip-link"', 'role="tablist"', 'role="tabpanel"', 'role="log"', 'aria-live="polite"', 'scope="col"'):
+            _assert(req_marker in index_html, f"Missing accessibility marker {req_marker} in docs/index.html")
+        code_gs = (ROOT_DIR / "cloud" / "telegram_apps_script" / "Code.gs").read_text(encoding="utf-8")
+        _assert("notify_lang" in code_gs and "LANGUAGE MIRRORING" in code_gs, "Apps Script Code.gs missing notify_lang / language mirroring")
+        en_morning = format_morning_schedule_message(monday, [{"format": "short", "time_ist": "2027-01-04 17:00 IST", "title": "S"}], [], lang="en")
+        en_prod = format_production_message({"status": "public", "video_type": "short", "title": "Space Fact", "duration_sec": 135}, lang="en")
+        en_night = format_night_summary_message(today_ist=monday, recent_videos=[], history=[], analytics=sample_analytics, lang="en")
+        _assert("Morning Schedule Report" in en_morning and "Published Immediately" in en_prod and "Night Daily Progress Report" in en_night, "English notification formatter check failed")
+        for en_s in (en_morning, en_prod, en_night):
+            _assert(not _has_emoji(en_s), f"Emoji found in English notification: {en_s}")
+        wf_lang = _build_workflow_dispatch_inputs({"video_type": "short", "notify_lang": "en"})
+        _assert(wf_lang["notify_lang"] == "en", f"notify_lang dispatch mismatch: {wf_lang}")
 
         yt_info: dict[str, Any] = {"checked": False}
         if check_youtube:

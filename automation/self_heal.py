@@ -235,7 +235,11 @@ def main() -> int:
         if srv and repo and rid:
             run_url = f"{srv}/{repo}/actions/runs/{rid}"
         send_notifications(
-            format_failure_message(_humanize_failure_hindi(tail), run_url=run_url),
+            format_failure_message(
+                _humanize_failure_hindi(tail),
+                run_url=run_url,
+                lang=os.environ.get("NOTIFY_LANG", "hi"),
+            ),
             event="failure",
         )
         return 1

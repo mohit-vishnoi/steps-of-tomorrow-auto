@@ -64,6 +64,7 @@ def _load_notify_state() -> dict[str, Any]:
         "last_action": "",
         "last_night_date": "",
         "last_night_status": "",
+        "preferred_lang": "hi",
     }
     if not NOTIFY_STATE_FILE.exists():
         return default
@@ -82,6 +83,7 @@ def _save_notify_state(
     morning_action: str | None = None,
     night_date: str | None = None,
     night_status: str | None = None,
+    preferred_lang: str | None = None,
 ) -> None:
     state = _load_notify_state()
     if morning_date is not None:
@@ -92,6 +94,8 @@ def _save_notify_state(
         state["last_night_date"] = night_date
     if night_status is not None:
         state["last_night_status"] = night_status
+    if preferred_lang in ("en", "hi"):
+        state["preferred_lang"] = preferred_lang
     NOTIFY_STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
     NOTIFY_STATE_FILE.write_text(
         json.dumps(state, ensure_ascii=False, indent=2) + "\n",
@@ -264,7 +268,8 @@ def _produce_single_episode(
                 "beat_count": len(plan.get("beats") or []),
                 "publish_at": target_pub_preview,
                 "topic_summary": plan.get("topic_summary") or "",
-            }
+            },
+            lang=getattr(args, "resolved_notify_lang", "hi"),
         )
         send_notifications(
             start_msg,
@@ -472,7 +477,8 @@ def _produce_single_episode(
             "video_clip_shots": qa_report.get("video_clip_shots", 0),
             "shot_count": qa_report.get("shot_count", 0),
             "posted_comments": posted_comments or [],
-        }
+        },
+        lang=getattr(args, "resolved_notify_lang", "hi"),
     )
     send_notifications(
         prod_msg,
@@ -545,6 +551,11 @@ def main() -> int:
         "--send-to-telegram",
         action="store_true",
         default=os.environ.get("SEND_TO_TELEGRAM", "false").strip().lower() == "true",
+    )
+    parser.add_argument(
+        "--notify-lang",
+        choices=["auto", "en", "hi"],
+        default=(os.environ.get("NOTIFY_LANG", "auto").strip().lower() or "auto"),
     )
     parser.add_argument(
         "--audit-only",
@@ -657,6 +668,11 @@ def main() -> int:
     today_ist = sched_status.today_ist if sched_status is not None else datetime.now(IST).date()
     today_vids = sched_status.today_videos if sched_status is not None else []
     notify_state = _load_notify_state()
+    req_lang = str(getattr(args, "notify_lang", "auto") or "auto").strip().lower()
+    active_lang = req_lang if req_lang in ("en", "hi") else str(notify_state.get("preferred_lang") or "hi")
+    args.resolved_notify_lang = active_lang
+    if req_lang in ("en", "hi") and req_lang != notify_state.get("preferred_lang"):
+        _save_notify_state(preferred_lang=req_lang)
     today_key = str(today_ist)
 
     if is_night_summary:
@@ -671,6 +687,7 @@ def main() -> int:
             max_scheduled_date=sched_status.max_scheduled_date if sched_status else None,
             posted_comments_now=posted_comments,
             analytics=yt_analytics,
+            lang=active_lang,
         )
         print(f"NIGHT_SUMMARY_DISPATCH:\n{night_msg}")
         if not args.dry_run:
@@ -696,6 +713,7 @@ def main() -> int:
                 max_scheduled_date=sched_status.max_scheduled_date if sched_status else None,
                 viral_source=sched_status.viral_source if sched_status else "",
                 target_publish_at=sched_status.recommended_publish_at if sched_status else "",
+                lang=active_lang,
             )
             action_tag = "skip_covered" if not run_kinds else f"produce_{'_'.join(run_kinds)}"
             print(f"MORNING_REPORT_DISPATCH ({action_tag}):\n{morning_msg}")
