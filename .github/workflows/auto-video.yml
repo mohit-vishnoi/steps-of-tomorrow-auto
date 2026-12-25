@@ -13,6 +13,9 @@ on:
     - cron: '43 3 * * *'  # 09:13 AM IST
     - cron: '23 5 * * *'  # 10:53 AM IST
     - cron: '41 7 * * *'  # 01:11 PM IST
+    # 2 staggered off-peak night summary windows (09:13 PM & 09:47 PM IST) for daily recap email/alert
+    - cron: '43 15 * * *' # 09:13 PM IST
+    - cron: '17 16 * * *' # 09:47 PM IST
   workflow_dispatch:
     inputs:
       video_type:
@@ -56,6 +59,11 @@ on:
         required: false
       audit_only:
         description: 'Run full workflow & broadcast QA audit checks only (no Gemini generation or upload)'
+        type: boolean
+        default: false
+        required: false
+      night_summary:
+        description: 'Send Night Daily Summary report only (no video production)'
         type: boolean
         default: false
         required: false
@@ -106,6 +114,10 @@ jobs:
           YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
           PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+          GMAIL_USER: ${{ secrets.GMAIL_USER }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          EMAIL_TO: ${{ secrets.EMAIL_TO }}
+          EMAIL_WEBHOOK_URL: ${{ secrets.EMAIL_WEBHOOK_URL }}
           WHATSAPP_PHONE: ${{ secrets.WHATSAPP_PHONE }}
           WHATSAPP_CALLMEBOT_KEY: ${{ secrets.WHATSAPP_CALLMEBOT_KEY }}
           WHATSAPP_CLOUD_TOKEN: ${{ secrets.WHATSAPP_CLOUD_TOKEN }}
@@ -121,6 +133,8 @@ jobs:
           AUTO_DOWNLOAD_BGM: ${{ github.event.inputs.auto_bgm || 'false' }}
           DRY_RUN: ${{ github.event.inputs.dry_run || 'false' }}
           AUDIT_ONLY: ${{ github.event.inputs.audit_only || 'false' }}
+          NIGHT_SUMMARY: ${{ github.event.inputs.night_summary || 'false' }}
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
           PYTHONUNBUFFERED: '1'
         run: |
           set -o pipefail
@@ -151,6 +165,10 @@ jobs:
           YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
           PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+          GMAIL_USER: ${{ secrets.GMAIL_USER }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          EMAIL_TO: ${{ secrets.EMAIL_TO }}
+          EMAIL_WEBHOOK_URL: ${{ secrets.EMAIL_WEBHOOK_URL }}
           WHATSAPP_PHONE: ${{ secrets.WHATSAPP_PHONE }}
           WHATSAPP_CALLMEBOT_KEY: ${{ secrets.WHATSAPP_CALLMEBOT_KEY }}
           WHATSAPP_CLOUD_TOKEN: ${{ secrets.WHATSAPP_CLOUD_TOKEN }}
@@ -165,6 +183,8 @@ jobs:
           FORCE_RUN: ${{ github.event.inputs.force_run || 'false' }}
           AUTO_DOWNLOAD_BGM: ${{ github.event.inputs.auto_bgm || 'false' }}
           DRY_RUN: ${{ github.event.inputs.dry_run || 'false' }}
+          NIGHT_SUMMARY: ${{ github.event.inputs.night_summary || 'false' }}
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
           PYTHONUNBUFFERED: '1'
         run: |
           sleep 20
@@ -175,6 +195,10 @@ jobs:
         if: steps.produce.outcome == 'failure' && steps.retry.outcome != 'success'
         env:
           GH_TOKEN: ${{ github.token }}
+          GMAIL_USER: ${{ secrets.GMAIL_USER }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          EMAIL_TO: ${{ secrets.EMAIL_TO }}
+          EMAIL_WEBHOOK_URL: ${{ secrets.EMAIL_WEBHOOK_URL }}
           WHATSAPP_PHONE: ${{ secrets.WHATSAPP_PHONE }}
           WHATSAPP_CALLMEBOT_KEY: ${{ secrets.WHATSAPP_CALLMEBOT_KEY }}
           WHATSAPP_CLOUD_TOKEN: ${{ secrets.WHATSAPP_CLOUD_TOKEN }}

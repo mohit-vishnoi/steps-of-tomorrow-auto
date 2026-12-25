@@ -27,9 +27,11 @@ from .media_builder import (
     verify_rendered_video,
 )
 from .notifier import (
+    format_episode_started_message,
     format_morning_schedule_whatsapp_message,
+    format_night_summary_message,
     format_production_whatsapp_message,
-    send_whatsapp_notification,
+    send_notifications,
 )
 from .youtube_client import (
     ScheduleStatus,
@@ -54,22 +56,57 @@ def _save_topic_history(entries: list[dict[str, Any]]) -> None:
     STATE_FILE.write_text(json.dumps(entries[-100:], ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
-def _load_notify_state() -> dict[str, str]:
+def _load_notify_state() -> dict[str, Any]:
+    default = {
+        "last_morning_date": "",
+        "last_action": "",
+        "last_night_date": "",
+        "last_night_status": "",
+    }
     if not NOTIFY_STATE_FILE.exists():
-        return {"last_morning_date": "", "last_action": ""}
+        return default
     try:
         data = json.loads(NOTIFY_STATE_FILE.read_text(encoding="utf-8"))
-        return data if isinstance(data, dict) else {"last_morning_date": "", "last_action": ""}
+        if isinstance(data, dict):
+            return {**default, **data}
     except Exception:
-        return {"last_morning_date": "", "last_action": ""}
+        pass
+    return default
 
 
-def _save_notify_state(today_str: str, action: str) -> None:
+def _save_notify_state(
+    *,
+    morning_date: str | None = None,
+    morning_action: str | None = None,
+    night_date: str | None = None,
+    night_status: str | None = None,
+) -> None:
+    state = _load_notify_state()
+    if morning_date is not None:
+        state["last_morning_date"] = morning_date
+    if morning_action is not None:
+        state["last_action"] = morning_action
+    if night_date is not None:
+        state["last_night_date"] = night_date
+    if night_status is not None:
+        state["last_night_status"] = night_status
     NOTIFY_STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
     NOTIFY_STATE_FILE.write_text(
-        json.dumps({"last_morning_date": today_str, "last_action": action}, ensure_ascii=False, indent=2) + "\n",
+        json.dumps(state, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
+
+
+def _should_run_night_summary(
+    night_flag: bool,
+    event_name: str,
+    now_ist: datetime,
+    force: bool = False,
+) -> bool:
+    """Return True only when explicit night summary is requested or a scheduled cron runs >= 20:00 IST."""
+    if night_flag:
+        return True
+    return event_name.strip().lower() == "schedule" and now_ist.hour >= 20 and not force
 
 
 def _format_chapter_ts(seconds: float) -> str:
@@ -208,6 +245,30 @@ def _produce_single_episode(
     meta_out = out_dir / f"{slug}-metadata.json"
 
     print(f"TOPIC_SELECTED: {plan['title']} ({slug})")
+    target_pub_preview = (
+        publish_at_override.strip()
+        or (
+            sched_status.recommended_publish_at
+            if sched_status is not None
+            else (args.publish_at.strip() or (datetime.now(IST) + timedelta(hours=4)).isoformat(timespec="seconds"))
+        )
+    )
+    if not args.dry_run:
+        start_msg = format_episode_started_message(
+            {
+                "video_type": profile.kind,
+                "title": plan["title"],
+                "trend_source": plan.get("trend_source") or "AI trend analysis",
+                "beat_count": len(plan.get("beats") or []),
+                "publish_at": target_pub_preview,
+                "topic_summary": plan.get("topic_summary") or "",
+            }
+        )
+        send_notifications(
+            start_msg,
+            event="episode_started",
+            metadata={"slug": slug, "title": plan["title"]},
+        )
     print("STAGE_1_TTS: synthesizing Hindi narration...")
     beat_records = synthesize_beats(api_key, plan["beats"], work_dir)
     print("STAGE_2_SUBS: building aligned Hindi subtitles...")
@@ -397,7 +458,11 @@ def _produce_single_episode(
             "posted_comments": posted_comments or [],
         }
     )
-    send_whatsapp_notification(wa_msg, event=f"episode_{upload_status}", metadata={"slug": slug})
+    send_notifications(
+        wa_msg,
+        event=f"episode_{upload_status}",
+        metadata={"slug": slug, "title": plan["title"]},
+    )
 
     summary_lines = [
         f"## Steps of Tomorrow — Auto Producer ({profile.kind.upper()})",
@@ -460,6 +525,11 @@ def main() -> int:
         action="store_true",
         default=os.environ.get("AUDIT_ONLY", "false").strip().lower() == "true",
     )
+    parser.add_argument(
+        "--night-summary",
+        action="store_true",
+        default=os.environ.get("NIGHT_SUMMARY", "false").strip().lower() == "true",
+    )
     args = parser.parse_args()
 
     if args.audit_only:
@@ -482,8 +552,17 @@ def main() -> int:
         )
         return 0
 
+    event_name = os.environ.get("GITHUB_EVENT_NAME", "").strip().lower()
+    now_ist_entry = datetime.now(IST)
+    is_night_summary = _should_run_night_summary(
+        args.night_summary,
+        event_name,
+        now_ist_entry,
+        force=args.force,
+    )
+
     api_key = os.environ.get("GEMINI_API_KEY", "").strip()
-    if not api_key:
+    if not api_key and not is_night_summary:
         print("ERROR: GEMINI_API_KEY is not set in environment/GitHub Secrets.", file=sys.stderr)
         return 1
 
@@ -536,11 +615,36 @@ def main() -> int:
 
     today_ist = sched_status.today_ist if sched_status is not None else datetime.now(IST).date()
     today_vids = sched_status.today_videos if sched_status is not None else []
-    run_kinds = _decide_run_kinds(args.type, today_ist, args.topic, today_videos=today_vids, force=args.force)
-
-    # Send daily morning WhatsApp schedule report once per IST day across all scenarios
     notify_state = _load_notify_state()
     today_key = str(today_ist)
+
+    if is_night_summary:
+        if event_name == "schedule" and not args.force and notify_state.get("last_night_date") == today_key:
+            print(f"NIGHT_SUMMARY_ALREADY_SENT: {today_key}")
+            return 0
+        night_msg = format_night_summary_message(
+            today_ist=today_ist,
+            recent_videos=recent_videos,
+            history=history,
+            notify_state=notify_state,
+            max_scheduled_date=sched_status.max_scheduled_date if sched_status else None,
+            posted_comments_now=posted_comments,
+        )
+        print(f"NIGHT_SUMMARY_DISPATCH:\n{night_msg}")
+        if not args.dry_run:
+            night_res = send_notifications(
+                night_msg,
+                event="night_summary",
+                metadata={"date": today_key},
+            )
+            if night_res.get("sent") and (event_name == "schedule" or datetime.now(IST).hour >= 20):
+                _save_notify_state(night_date=today_key, night_status="sent")
+        _write_step_summary(f"## Night Daily Summary — `{today_key}`\n\n{night_msg}")
+        return 0
+
+    run_kinds = _decide_run_kinds(args.type, today_ist, args.topic, today_videos=today_vids, force=args.force)
+
+    # Send daily morning Email/WhatsApp schedule report once per IST day across all scenarios
     if not args.dry_run and not args.force and not args.topic.strip():
         if notify_state.get("last_morning_date") != today_key:
             morning_msg = format_morning_schedule_whatsapp_message(
@@ -548,16 +652,18 @@ def main() -> int:
                 today_videos=today_vids,
                 run_kinds=run_kinds,
                 max_scheduled_date=sched_status.max_scheduled_date if sched_status else None,
+                viral_source=sched_status.viral_source if sched_status else "",
+                target_publish_at=sched_status.recommended_publish_at if sched_status else "",
             )
             action_tag = "skip_covered" if not run_kinds else f"produce_{'_'.join(run_kinds)}"
             print(f"MORNING_REPORT_DISPATCH ({action_tag}):\n{morning_msg}")
-            wa_morning = send_whatsapp_notification(
+            wa_morning = send_notifications(
                 morning_msg,
                 event=f"morning_{action_tag}",
                 metadata={"date": today_key, "run_kinds": run_kinds},
             )
             if wa_morning.get("sent"):
-                _save_notify_state(today_key, action_tag)
+                _save_notify_state(morning_date=today_key, morning_action=action_tag)
         else:
             print(f"MORNING_REPORT_ALREADY_SENT: {today_key} ({notify_state.get('last_action', '')})")
 

@@ -30,11 +30,14 @@ from .gemini_pipeline import (
 )
 from .media_builder import _build_mood_sfx_bank, mix_master_audio, render_final_video, verify_rendered_video
 from .notifier import (
+    build_notification_subject,
+    format_episode_started_message,
     format_morning_schedule_whatsapp_message,
+    format_night_summary_message,
     format_production_whatsapp_message,
-    send_whatsapp_notification,
+    send_notifications,
 )
-from .run_pipeline import _decide_run_kinds, _pick_sunday_long_publish_at
+from .run_pipeline import _decide_run_kinds, _pick_sunday_long_publish_at, _should_run_night_summary
 from .youtube_client import YouTubeClient, YouTubeCredentials
 
 
@@ -104,7 +107,25 @@ def run_self_audit(check_youtube: bool = False) -> dict[str, Any]:
     wa_preview = format_production_whatsapp_message(
         {"status": "scheduled", "video_type": "short", "title": "Test", "publish_at": "2026-12-26T17:00:00+05:30"}
     )
-    _assert("Steps of Tomorrow" in wa_preview and callable(send_whatsapp_notification), "WhatsApp formatter invalid")
+    _assert("Steps of Tomorrow" in wa_preview and callable(send_notifications), "Notifier formatter invalid")
+    _assert("Steps of Tomorrow" in build_notification_subject("morning_skip", {"date": "2027-01-04"}), "Subject builder invalid")
+    _assert("रात" in build_notification_subject("night_summary", {"date": "2027-01-04"}), "Night subject invalid")
+    _assert("शुरू" in build_notification_subject("episode_started", {"title": "Test"}), "Started subject invalid")
+    started_msg = format_episode_started_message(
+        {"video_type": "short", "title": "Test Video", "trend_source": "NASA", "beat_count": 6, "publish_at": "2027-01-04T17:00:00+05:30"}
+    )
+    _assert("बनना शुरू" in started_msg and "NASA" in started_msg, "Started message invalid")
+    night_msg = format_night_summary_message(
+        today_ist=monday,
+        recent_videos=[],
+        history=[{"created_at": "2027-01-04T05:10:00+05:30", "video_type": "short", "title": "Test", "status": "scheduled", "publish_at": "2027-01-04T17:00:00+05:30"}],
+        notify_state={"last_morning_date": "2027-01-04", "last_action": "produce_short"},
+    )
+    _assert("रात की दैनिक रिपोर्ट" in night_msg and "कल (2027-01-05) की तैयारी" in night_msg, f"Night summary invalid: {night_msg}")
+    _assert(_should_run_night_summary(False, "schedule", datetime(2027, 1, 4, 21, 13, tzinfo=IST)), "Night cron >= 20:00 should trigger night summary")
+    _assert(not _should_run_night_summary(False, "schedule", datetime(2027, 1, 4, 5, 11, tzinfo=IST)), "Morning cron should NOT trigger night summary")
+    _assert(not _should_run_night_summary(False, "workflow_dispatch", datetime(2027, 1, 4, 21, 15, tzinfo=IST)), "Manual evening dispatch without night_summary=true must NOT skip video production")
+    _assert(_should_run_night_summary(True, "workflow_dispatch", datetime(2027, 1, 4, 11, 0, tzinfo=IST)), "Explicit night_summary flag must trigger night summary")
     m_skip = format_morning_schedule_whatsapp_message(monday, [{"format": "short", "time_ist": "2027-01-04 17:00 IST", "title": "S"}], [])
     m_both = format_morning_schedule_whatsapp_message(sunday, [], ["short", "long"])
     m_long = format_morning_schedule_whatsapp_message(sunday, [{"format": "short", "time_ist": "2027-01-03 18:15 IST", "title": "S"}], ["long"])
