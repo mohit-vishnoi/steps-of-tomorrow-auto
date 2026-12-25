@@ -157,6 +157,129 @@ class YouTubeClient:
                     continue
         raise RuntimeError(f"YouTube HTTP {method} {url} failed after {retries} attempts: {last_exc}")
 
+    def get_channel_overview(self) -> dict[str, Any]:
+        """Return live channel title, handle, subscriber count, views, and video count."""
+        resp = self._request_with_retry(
+            "GET",
+            f"{YT_API_BASE}/channels",
+            params={"part": "snippet,statistics,contentDetails", "mine": "true"},
+            timeout=30,
+        )
+        if not resp.ok:
+            raise RuntimeError(f"channels.list overview failed ({resp.status_code}): {resp.text}")
+        items = resp.json().get("items") or []
+        if not items:
+            raise RuntimeError("No YouTube channel found for the authorized account.")
+        ch = items[0]
+        snippet = ch.get("snippet") or {}
+        stats = ch.get("statistics") or {}
+        return {
+            "channel_id": str(ch.get("id") or ""),
+            "title": str(snippet.get("title") or ""),
+            "custom_url": str(snippet.get("customUrl") or ""),
+            "subscribers": int(stats.get("subscriberCount") or 0),
+            "total_views": int(stats.get("viewCount") or 0),
+            "video_count": int(stats.get("videoCount") or 0),
+            "uploads_playlist_id": str((ch.get("contentDetails") or {}).get("relatedPlaylists", {}).get("uploads") or ""),
+        }
+
+    def get_video_comments(self, video_id: str, max_results: int = 20) -> list[dict[str, Any]]:
+        """Fetch top-level comments for a specific YouTube video."""
+        vid = video_id.strip()
+        if not vid:
+            return []
+        resp = self._request_with_retry(
+            "GET",
+            f"{YT_API_BASE}/commentThreads",
+            params={
+                "part": "snippet",
+                "videoId": vid,
+                "order": "relevance",
+                "maxResults": min(max(int(max_results), 1), 50),
+                "textFormat": "plainText",
+            },
+            timeout=30,
+        )
+        if not resp.ok:
+            return []
+        rows: list[dict[str, Any]] = []
+        for item in resp.json().get("items") or []:
+            top = ((item.get("snippet") or {}).get("topLevelComment") or {}).get("snippet") or {}
+            rows.append(
+                {
+                    "author": str(top.get("authorDisplayName") or ""),
+                    "text": str(top.get("textDisplay") or "")[:400],
+                    "likes": int(top.get("likeCount") or 0),
+                    "published_at": str(top.get("publishedAt") or ""),
+                }
+            )
+        return rows
+
+    def update_video_schedule_or_privacy(
+        self,
+        video_id: str,
+        *,
+        privacy_status: str | None = None,
+        publish_at: str | None = None,
+    ) -> dict[str, Any]:
+        """Update privacyStatus or scheduled publishAt on an existing YouTube video."""
+        vid = video_id.strip()
+        if not vid:
+            raise ValueError("video_id is required")
+        cur_resp = self._request_with_retry(
+            "GET",
+            f"{YT_API_BASE}/videos",
+            params={"part": "status,snippet", "id": vid},
+            timeout=30,
+        )
+        if not cur_resp.ok:
+            raise RuntimeError(f"videos.list failed ({cur_resp.status_code}): {cur_resp.text}")
+        items = cur_resp.json().get("items") or []
+        if not items:
+            raise RuntimeError(f"Video not found on channel: {vid}")
+        cur_status = dict((items[0].get("status") or {}))
+        title = str((items[0].get("snippet") or {}).get("title") or "")
+
+        req_pub = (publish_at or "").strip()
+        req_priv = (privacy_status or "").strip().lower()
+        status_payload: dict[str, Any] = {
+            "selfDeclaredMadeForKids": bool(cur_status.get("selfDeclaredMadeForKids", False)),
+            "embeddable": bool(cur_status.get("embeddable", True)),
+            "publicStatsViewable": bool(cur_status.get("publicStatsViewable", True)),
+        }
+        if cur_status.get("containsSyntheticMedia"):
+            status_payload["containsSyntheticMedia"] = True
+
+        if req_pub.lower() == "now" or req_priv == "public":
+            status_payload["privacyStatus"] = "public"
+        elif req_pub:
+            status_payload["privacyStatus"] = "private"
+            status_payload["publishAt"] = req_pub
+        else:
+            status_payload["privacyStatus"] = req_priv or str(cur_status.get("privacyStatus") or "private")
+            if status_payload["privacyStatus"] == "private" and cur_status.get("publishAt"):
+                status_payload["publishAt"] = cur_status["publishAt"]
+
+        upd = self._request_with_retry(
+            "PUT",
+            f"{YT_API_BASE}/videos",
+            params={"part": "status"},
+            headers={"Content-Type": "application/json; charset=utf-8"},
+            data=json.dumps({"id": vid, "status": status_payload}, ensure_ascii=False).encode("utf-8"),
+            timeout=30,
+        )
+        if not upd.ok:
+            raise RuntimeError(f"videos.update failed ({upd.status_code}): {upd.text}")
+        out_st = (upd.json().get("status") or {})
+        return {
+            "ok": True,
+            "video_id": vid,
+            "url": f"https://youtu.be/{vid}",
+            "title": title,
+            "privacy_status": str(out_st.get("privacyStatus") or status_payload["privacyStatus"]),
+            "publish_at": str(out_st.get("publishAt") or ""),
+        }
+
     def list_recent_videos(self, max_results: int = 40) -> list[dict[str, Any]]:
         """Return recent uploaded and scheduled videos with statistics on the channel."""
         ch_resp = self._request_with_retry(
@@ -470,7 +593,9 @@ class YouTubeClient:
         max_sched = max(scheduled_dates) if scheduled_dates else None
         v_hour, v_min, v_src = cls.detect_viral_time_ist(recent_videos, viral_time_pref)
 
-        if requested_publish_at.strip():
+        if requested_publish_at.strip().lower() == "now":
+            rec_publish = "now"
+        elif requested_publish_at.strip():
             dt = datetime.fromisoformat(requested_publish_at.strip())
             if dt.tzinfo is None:
                 dt = dt.replace(tzinfo=IST)
@@ -536,20 +661,23 @@ class YouTubeClient:
         language: str = DEFAULT_LANGUAGE,
         category_id: str = DEFAULT_CATEGORY_ID,
         contains_synthetic_media: bool = True,
+        publish_now: bool = False,
     ) -> dict[str, Any]:
-        """Perform chunked resumable upload, attach captions & thumbnail, and schedule release."""
+        """Perform chunked resumable upload, attach captions & thumbnail, and schedule or publish now."""
         if not video_path.exists() or video_path.stat().st_size <= 0:
             raise RuntimeError(f"Video file missing or empty: {video_path}")
 
         safe_title = title.strip()[:100]
         safe_tags = self.sanitize_tags(tags)
         total_bytes = video_path.stat().st_size
+        is_immediate = bool(publish_now or str(publish_at or "").strip().lower() == "now")
 
         status_obj: dict[str, Any] = {
-            "privacyStatus": "private",
+            "privacyStatus": "public" if is_immediate else "private",
             "selfDeclaredMadeForKids": False,
-            "publishAt": publish_at,
         }
+        if not is_immediate:
+            status_obj["publishAt"] = publish_at
         if contains_synthetic_media:
             status_obj["containsSyntheticMedia"] = True
 
@@ -647,7 +775,8 @@ class YouTubeClient:
             "video_id": video_id,
             "url": f"https://youtu.be/{video_id}",
             "studio_url": f"https://studio.youtube.com/video/{video_id}/edit",
-            "publish_at": publish_at,
+            "publish_at": "now" if is_immediate else publish_at,
+            "published_immediately": is_immediate,
             "caption_status": caption_status,
             "thumbnail_status": thumb_status,
         }

@@ -71,15 +71,14 @@ if ($PushWithGh) {
     if (-not $gh) {
         throw "GitHub CLI (gh) is not installed. Run: winget install --id GitHub.cli"
     }
-    if (-not $geminiKey) {
-        throw "GEMINI_API_KEY is missing in your environment variables."
-    }
     $repoArgs = if ($Repo) { @("--repo", $Repo) } else { @() }
-    & gh secret set GEMINI_API_KEY --body $geminiKey @repoArgs
+    if ($geminiKey) {
+        & gh secret set GEMINI_API_KEY --body $geminiKey @repoArgs
+    }
     & gh secret set YT_CLIENT_ID --body $clientId @repoArgs
     & gh secret set YT_CLIENT_SECRET --body $clientSecret @repoArgs
     & gh secret set YT_REFRESH_TOKEN --body $refreshToken @repoArgs
-    Write-Host "GH_SECRETS_OK: All 4 secrets uploaded to GitHub Actions." -ForegroundColor Green
+    Write-Host "GH_SECRETS_OK: YouTube OAuth secrets updated in GitHub Actions." -ForegroundColor Green
     exit 0
 }
 

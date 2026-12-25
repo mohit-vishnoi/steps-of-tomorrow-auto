@@ -1,0 +1,987 @@
+/**
+ * Steps of Tomorrow — 24/7 Cloud Telegram AI Channel Assistant & Workflow Controller (Google Apps Script)
+ *
+ * Script Properties required in Project Settings -> Script properties:
+ *   TELEGRAM_BOT_TOKEN  (BotFather token)
+ *   ALLOWED_CHAT_ID     (Comma-separated authorized Telegram chat IDs, e.g. 6603952547)
+ *   GEMINI_API_KEY      (Google AI Studio / Gemini API key)
+ *   YT_CLIENT_ID        (YouTube OAuth Client ID)
+ *   YT_CLIENT_SECRET    (YouTube OAuth Client Secret)
+ *   YT_REFRESH_TOKEN    (YouTube OAuth Refresh Token with youtube + yt-analytics.readonly)
+ *   GH_PAT              (Fine-grained GitHub PAT with Actions: Read and write on repo for workflow dispatch/cancel)
+ * Optional Script Property:
+ *   GITHUB_REPO         (Default: mohit-vishnoi/steps-of-tomorrow-auto)
+ */
+
+var DEFAULT_GITHUB_REPO = "mohit-vishnoi/steps-of-tomorrow-auto";
+var WORKFLOW_FILENAME = "auto-video.yml";
+var GEMINI_TEXT_MODELS = [
+  "gemini-3.5-flash-lite",
+  "gemini-helium",
+  "gemini-3.1-flash-lite",
+  "gemini-4-hydrogen"
+];
+var ALLOWED_WORKFLOW_FILES = [
+  ".github/workflows/auto-video.yml",
+  "automation/config.py",
+  "automation/run_pipeline.py",
+  "automation/notifier.py",
+  "automation/youtube_client.py",
+  "automation/youtube_analytics.py",
+  "automation/gemini_pipeline.py",
+  "automation/media_builder.py",
+  "automation/self_heal.py",
+  "automation/telegram_assistant.py",
+  "GITHUB_AUTOMATION_SETUP.md"
+];
+
+function doGet() {
+  return ContentService.createTextOutput("Steps of Tomorrow Telegram AI Assistant & Controller is online.");
+}
+
+function doPost(e) {
+  try {
+    if (!e || !e.postData || !e.postData.contents) {
+      return ContentService.createTextOutput("OK");
+    }
+    var update = JSON.parse(e.postData.contents);
+    var updateId = String(update.update_id || "");
+    if (updateId) {
+      var cache = CacheService.getScriptCache();
+      if (cache.get("upd_" + updateId)) {
+        return ContentService.createTextOutput("OK");
+      }
+      cache.put("upd_" + updateId, "1", 600);
+    }
+    processTelegramUpdate_(update);
+  } catch (err) {
+    console.error("doPost error: " + (err && err.stack ? err.stack : err));
+  }
+  return ContentService.createTextOutput("OK");
+}
+
+function registerTelegramWebhook() {
+  var props = PropertiesService.getScriptProperties();
+  var token = (props.getProperty("TELEGRAM_BOT_TOKEN") || "").trim();
+  if (!token) throw new Error("Set TELEGRAM_BOT_TOKEN in Script Properties first.");
+  var webUrl = ScriptApp.getService().getUrl();
+  if (!webUrl) throw new Error("Deploy as Web App first so ScriptApp.getService().getUrl() is active.");
+
+  var resp = UrlFetchApp.fetch("https://api.telegram.org/bot" + token + "/setWebhook", {
+    method: "post",
+    contentType: "application/json",
+    payload: JSON.stringify({ url: webUrl, allowed_updates: ["message"] }),
+    muteHttpExceptions: true
+  });
+  console.log("WEBHOOK_SET: " + resp.getResponseCode() + " " + resp.getContentText());
+}
+
+function clearTelegramWebhook() {
+  var token = (PropertiesService.getScriptProperties().getProperty("TELEGRAM_BOT_TOKEN") || "").trim();
+  if (!token) throw new Error("TELEGRAM_BOT_TOKEN missing.");
+  var resp = UrlFetchApp.fetch("https://api.telegram.org/bot" + token + "/deleteWebhook", {
+    method: "post",
+    muteHttpExceptions: true
+  });
+  console.log("WEBHOOK_CLEAR: " + resp.getContentText());
+}
+
+function testBotSelfCheck() {
+  var ans = askGeminiResearchAgent_("क्या आज मेरे चैनल पर वीडियो बनेगी और पिछले 28 दिनों का प्रदर्शन कैसा है?", "");
+  console.log("TEST_OK (" + ans.model + ", tools=" + JSON.stringify(ans.toolsUsed) + "):\n" + ans.answer);
+}
+
+function processTelegramUpdate_(update) {
+  var props = PropertiesService.getScriptProperties();
+  var token = (props.getProperty("TELEGRAM_BOT_TOKEN") || "").trim();
+  var allowedRaw = (props.getProperty("ALLOWED_CHAT_ID") || "").trim();
+  var msg = update.message || update.edited_message;
+  if (!token || !msg || !msg.chat || !msg.text) return;
+
+  var chatId = String(msg.chat.id || "").trim();
+  var allowed = allowedRaw.split(",").map(function (s) { return s.trim(); }).filter(Boolean);
+  if (allowed.length > 0 && allowed.indexOf(chatId) === -1) {
+    return;
+  }
+
+  var text = String(msg.text || "").trim();
+  if (!text) return;
+
+  if (text.toLowerCase() === "/reset" || text.toLowerCase() === "/new") {
+    props.deleteProperty("prev_int_" + chatId);
+    sendTelegramMessage_(token, chatId, "पिछली बातचीत रीसेट हो गई है। अब आप चैनल के बारे में नया सवाल पूछ सकते हैं या वीडियो बनाने का निर्देश दे सकते हैं।");
+    return;
+  }
+
+  if (text.toLowerCase() === "/start") {
+    sendTelegramMessage_(
+      token,
+      chatId,
+      "नमस्ते! मैं आपके 'Steps of Tomorrow' चैनल का AI सहायक हूँ। आप मुझसे व्यूज़, वॉच टाइम, एनालिटिक्स व 'क्या आज वीडियो बनेगी?' पूछ सकते हैं, और 'टेस्टिंग वीडियो बनाकर भेजो' या 'आज ज़बरदस्ती शॉर्ट वीडियो बनाकर वायरल/तुरंत टाइम पर पब्लिश करो' जैसे आदेश भी दे सकते हैं।"
+    );
+    return;
+  }
+
+  try {
+    UrlFetchApp.fetch("https://api.telegram.org/bot" + token + "/sendChatAction", {
+      method: "post",
+      contentType: "application/json",
+      payload: JSON.stringify({ chat_id: chatId, action: "typing" }),
+      muteHttpExceptions: true
+    });
+  } catch (e) {}
+
+  try {
+    var prevId = props.getProperty("prev_int_" + chatId) || "";
+    var result = askGeminiResearchAgent_(text, prevId);
+    if (result.interactionId) {
+      props.setProperty("prev_int_" + chatId, result.interactionId);
+    }
+    sendTelegramMessage_(token, chatId, result.answer);
+  } catch (err) {
+    console.error("Agent error: " + err);
+    sendTelegramMessage_(token, chatId, "क्षमा करें, अभी चैनल डेटा या कमांड चलाने में अस्थायी समस्या आई: " + String(err).slice(0, 180));
+  }
+}
+
+function getAssistantTools_() {
+  return [
+    {
+      type: "function",
+      name: "get_channel_and_schedule_status",
+      description: "Inspect live YouTube channel totals, today's IST schedule coverage, Sunday dual vs weekday Short production decision (whether a new video will be made today or skipped), upcoming scheduled videos, and viral publish time.",
+      parameters: { type: "object", properties: {}, required: [] }
+    },
+    {
+      type: "function",
+      name: "get_youtube_analytics_report",
+      description: "Fetch YouTube Analytics API v2 channel and video metrics (views, watch time minutes, average view duration, retention percentage, subscribers gained/lost, likes, comments, shares, daily trend, or traffic sources).",
+      parameters: {
+        type: "object",
+        properties: {
+          days: { type: "integer", description: "Past days to query (default 28)." },
+          dimensions: { type: "string", description: "Optional dimension: '', 'day', 'video', 'insightTrafficSourceType', 'subscribedStatus'." },
+          filters: { type: "string", description: "Optional filter e.g. 'video==VIDEO_ID'." },
+          max_results: { type: "integer", description: "Max rows (default 15)." }
+        },
+        required: []
+      }
+    },
+    {
+      type: "function",
+      name: "get_recent_videos_performance",
+      description: "List recent uploaded and scheduled YouTube videos with titles, URLs, short/long format, publish/schedule time IST, views, likes, comments, and duration.",
+      parameters: {
+        type: "object",
+        properties: {
+          limit: { type: "integer", description: "Max videos to return (default 20)." }
+        },
+        required: []
+      }
+    },
+    {
+      type: "function",
+      name: "get_workflow_runs_and_state",
+      description: "Inspect recent and active GitHub Actions workflow runs (including live step progress), daily morning/night notification state JSON, and topic history JSON.",
+      parameters: {
+        type: "object",
+        properties: {
+          limit: { type: "integer", description: "Recent runs and history entries count (default 10)." }
+        },
+        required: []
+      }
+    },
+    {
+      type: "function",
+      name: "inspect_workflow_file",
+      description: "Read an automation workflow file (cron schedules, config constants, pipeline logic, script generation prompts, or analytics) from the GitHub repository.",
+      parameters: {
+        type: "object",
+        properties: {
+          path: { type: "string", enum: ALLOWED_WORKFLOW_FILES, description: "Relative file path in repository." },
+          start_line: { type: "integer", description: "1-based start line (default 1)." },
+          end_line: { type: "integer", description: "1-based end line (default 220)." }
+        },
+        required: ["path"]
+      }
+    },
+    {
+      type: "function",
+      name: "get_video_comments_and_details",
+      description: "Fetch detailed metadata and top viewer comments for a specific YouTube video ID.",
+      parameters: {
+        type: "object",
+        properties: {
+          video_id: { type: "string", description: "11-character YouTube video ID." }
+        },
+        required: ["video_id"]
+      }
+    },
+    {
+      type: "function",
+      name: "trigger_video_workflow",
+      description: "Start a GitHub Actions workflow run with full control: send test MP4 directly to Telegram (dry_run=true, force_run=true, send_to_telegram=true), force-create Short/Long video even if today is covered (force_run=true), publish immediately (publish_now=true), publish at exact IST timestamp (publish_at) or viral time (viral_time_ist), or run audit / night summary.",
+      parameters: {
+        type: "object",
+        properties: {
+          video_type: { type: "string", enum: ["auto", "short", "long"], description: "Video format to create." },
+          topic: { type: "string", description: "Optional custom Hindi/English topic." },
+          force_run: { type: "boolean", description: "Force creation even if today already has a scheduled video." },
+          dry_run: { type: "boolean", description: "Create test video without uploading to YouTube." },
+          send_to_telegram: { type: "boolean", description: "Send rendered MP4 video directly to Telegram chat." },
+          publish_now: { type: "boolean", description: "Publish immediately as public on YouTube instead of scheduling." },
+          viral_time_ist: { type: "string", description: "'auto' or explicit HH:MM IST like '18:30'." },
+          publish_at: { type: "string", description: "Exact ISO-8601 IST time e.g. '2026-12-25T19:30:00+05:30'." },
+          auto_bgm: { type: "boolean", description: "Force fresh royalty-free BGM download online." },
+          audit_only: { type: "boolean", description: "Run QA self-audit only." },
+          night_summary: { type: "boolean", description: "Send night daily progress report." }
+        },
+        required: []
+      }
+    },
+    {
+      type: "function",
+      name: "update_youtube_video_schedule",
+      description: "Update an existing YouTube video's privacy or publish schedule: make a scheduled private video public immediately (privacy_status='public', publish_at='now') or reschedule publish_at (ISO-8601 IST).",
+      parameters: {
+        type: "object",
+        properties: {
+          video_id: { type: "string", description: "YouTube video ID." },
+          privacy_status: { type: "string", enum: ["public", "private", "unlisted"], description: "Target privacy status." },
+          publish_at: { type: "string", description: "New ISO-8601 IST timestamp or 'now' to publish immediately." }
+        },
+        required: ["video_id"]
+      }
+    },
+    {
+      type: "function",
+      name: "cancel_workflow_run",
+      description: "Cancel a queued or in-progress GitHub Actions workflow run by run_id.",
+      parameters: {
+        type: "object",
+        properties: {
+          run_id: { type: "integer", description: "GitHub Actions workflow run ID to cancel." }
+        },
+        required: ["run_id"]
+      }
+    }
+  ];
+}
+
+function askGeminiResearchAgent_(question, previousInteractionId) {
+  var props = PropertiesService.getScriptProperties();
+  var apiKey = (props.getProperty("GEMINI_API_KEY") || "").trim();
+  if (!apiKey) throw new Error("GEMINI_API_KEY is missing in Script Properties.");
+
+  var nowIst = Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd HH:mm 'IST' (EEEE)");
+  var sysInst =
+    "आप YouTube चैनल 'Steps of Tomorrow' के निजी, बुद्धिमान और पूर्ण-नियंत्रण वाले AI सहायक हैं।\n" +
+    "वर्तमान भारतीय समय (IST): " + nowIst + "।\n\n" +
+    "महत्वपूर्ण कार्य एवं नियंत्रण नियम:\n" +
+    "1. कोई भी उत्तर देने से पहले हमेशा उपलब्ध रिसर्च टूल्स चलाकर ताज़ा डेटा स्वयं देखें।\n" +
+    "2. यदि उपयोगकर्ता पूछे 'क्या आज वीडियो बनेगी या नहीं?', तो पहले `get_channel_and_schedule_status` और `get_workflow_runs_and_state` जांचें।\n" +
+    "3. जब उपयोगकर्ता कोई काम करने को कहे तो नियंत्रण टूल्स (`trigger_video_workflow`, `update_youtube_video_schedule`, `cancel_workflow_run`) चलाएँ:\n" +
+    "   - 'टेस्टिंग वीडियो बनाकर Telegram पर भेजो' -> `trigger_video_workflow(video_type='short' या मांग के अनुसार, topic=..., dry_run=true, force_run=true, send_to_telegram=true)` चलाएँ।\n" +
+    "   - 'आज ज़बरदस्ती / फ़ोर्सफुली वीडियो बनाओ' -> `force_run=true` रखें; यदि 'वायरल टाइम पर पब्लिश करो' कहें तो `viral_time_ist='auto'`, यदि तय समय दें तो `publish_at` (`+05:30` ISO) दें, और यदि 'अभी तुरंत पब्लिश/पब्लिक करो' कहें तो `publish_now=true` दें।\n" +
+    "   - किसी पहले से शेड्यूल वीडियो का समय बदलने या तुरंत पब्लिक करने के लिए पहले `get_channel_and_schedule_status` से `video_id` लें और फिर `update_youtube_video_schedule` चलाएँ।\n" +
+    "4. केवल टूल सफल (`ok: true`) होने के बाद ही काम शुरू या पूरा होने की बात लिखें। यदि `needs_gh_pat: true` या Analytics `available: false` दिखे, तो साफ बता दें। नया वीडियो बनने में लगभग 3 से 5 मिनट लगते हैं, यह भी स्पष्ट बताएं।\n" +
+    "5. सरल, साफ, आत्मीय और बिना किसी इमोजी के शुद्ध हिंदी में उत्तर दें।";
+
+  var tools = getAssistantTools_();
+  var prevId = previousInteractionId || "";
+  var lastErr = "";
+
+  for (var mIdx = 0; mIdx < GEMINI_TEXT_MODELS.length; mIdx++) {
+    var model = GEMINI_TEXT_MODELS[mIdx];
+    var toolsUsed = [];
+    try {
+      var body = {
+        model: model,
+        input: question,
+        system_instruction: sysInst,
+        tools: tools,
+        generation_config: { thinking_level: "medium" }
+      };
+      if (prevId) {
+        body.previous_interaction_id = prevId;
+      }
+
+      var data = callGeminiInteractions_(apiKey, body);
+      for (var round = 0; round < 7; round++) {
+        var calls = extractFunctionCalls_(data);
+        if (calls.length === 0) break;
+
+        var toolResults = [];
+        for (var c = 0; c < calls.length; c++) {
+          var fc = calls[c];
+          toolsUsed.push(fc.name);
+          var out = dispatchTool_(fc.name, fc.arguments || {});
+          toolResults.push({
+            type: "function_result",
+            name: fc.name,
+            call_id: fc.id,
+            result: [{ type: "text", text: JSON.stringify(out) }]
+          });
+        }
+        data = callGeminiInteractions_(apiKey, {
+          model: model,
+          input: toolResults,
+          system_instruction: sysInst,
+          tools: tools,
+          previous_interaction_id: data.id,
+          generation_config: { thinking_level: "medium" }
+        });
+      }
+
+      var answerTxt = stripEmojis_(extractFinalText_(data)).trim();
+      if (!answerTxt) throw new Error("Empty model answer from " + model);
+      return {
+        answer: answerTxt,
+        model: model,
+        interactionId: data.id || "",
+        toolsUsed: toolsUsed
+      };
+    } catch (err) {
+      lastErr = String(err);
+      if (prevId && lastErr.toLowerCase().indexOf("interaction") !== -1) {
+        prevId = "";
+      }
+    }
+  }
+  throw new Error("All Gemini models failed: " + lastErr);
+}
+
+function callGeminiInteractions_(apiKey, payload) {
+  var resp = UrlFetchApp.fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
+    method: "post",
+    headers: { "x-goog-api-key": apiKey },
+    contentType: "application/json",
+    payload: JSON.stringify(payload),
+    muteHttpExceptions: true
+  });
+  var code = resp.getResponseCode();
+  var raw = resp.getContentText();
+  if (code < 200 || code >= 300) {
+    throw new Error("Gemini HTTP " + code + ": " + raw.slice(0, 260));
+  }
+  return JSON.parse(raw);
+}
+
+function extractFunctionCalls_(data) {
+  var list = data.steps || data.outputs || [];
+  var calls = [];
+  for (var i = 0; i < list.length; i++) {
+    var step = list[i];
+    if (step && step.type === "function_call") {
+      var args = step.arguments || {};
+      if (typeof args === "string") {
+        try { args = JSON.parse(args); } catch (e) { args = {}; }
+      }
+      calls.push({ id: step.id || "", name: step.name || "", arguments: args });
+    }
+  }
+  return calls;
+}
+
+function extractFinalText_(data) {
+  if (data.output_text) return String(data.output_text);
+  var list = data.steps || data.outputs || [];
+  var parts = [];
+  for (var i = 0; i < list.length; i++) {
+    var step = list[i];
+    if (!step) continue;
+    if (step.type === "model_output" && Array.isArray(step.content)) {
+      for (var j = 0; j < step.content.length; j++) {
+        if (step.content[j] && step.content[j].type === "text" && step.content[j].text) {
+          parts.push(step.content[j].text);
+        }
+      }
+    } else if (step.type === "text" && step.text) {
+      parts.push(step.text);
+    }
+  }
+  return parts.join("\n").trim();
+}
+
+function dispatchTool_(name, args) {
+  try {
+    if (name === "get_channel_and_schedule_status") return toolChannelAndSchedule_();
+    if (name === "get_youtube_analytics_report") return toolYouTubeAnalytics_(args);
+    if (name === "get_recent_videos_performance") return toolRecentVideos_(args);
+    if (name === "get_workflow_runs_and_state") return toolWorkflowRunsAndState_(args);
+    if (name === "inspect_workflow_file") return toolInspectWorkflowFile_(args);
+    if (name === "get_video_comments_and_details") return toolVideoCommentsAndDetails_(args);
+    if (name === "trigger_video_workflow") return toolTriggerVideoWorkflow_(args);
+    if (name === "update_youtube_video_schedule") return toolUpdateVideoSchedule_(args);
+    if (name === "cancel_workflow_run") return toolCancelWorkflowRun_(args);
+    return { ok: false, error: "Unknown tool: " + name };
+  } catch (err) {
+    return { ok: false, error: String(err) };
+  }
+}
+
+function getYouTubeAccessToken_() {
+  var cache = CacheService.getScriptCache();
+  var cached = cache.get("yt_access_tok");
+  if (cached) return cached;
+
+  var props = PropertiesService.getScriptProperties();
+  var cid = (props.getProperty("YT_CLIENT_ID") || "").trim();
+  var csec = (props.getProperty("YT_CLIENT_SECRET") || "").trim();
+  var rtok = (props.getProperty("YT_REFRESH_TOKEN") || "").trim();
+  if (!cid || !csec || !rtok) {
+    throw new Error("YouTube OAuth secrets missing in Script Properties.");
+  }
+
+  var resp = UrlFetchApp.fetch("https://oauth2.googleapis.com/token", {
+    method: "post",
+    payload: {
+      client_id: cid,
+      client_secret: csec,
+      refresh_token: rtok,
+      grant_type: "refresh_token"
+    },
+    muteHttpExceptions: true
+  });
+  var obj = JSON.parse(resp.getContentText());
+  if (!obj.access_token) {
+    throw new Error("YouTube OAuth refresh failed: " + resp.getContentText().slice(0, 200));
+  }
+  cache.put("yt_access_tok", obj.access_token, Math.max(60, Number(obj.expires_in || 3600) - 180));
+  return obj.access_token;
+}
+
+function ytJsonRequest_(method, url, bodyObj) {
+  var tok = getYouTubeAccessToken_();
+  var opts = {
+    method: method,
+    headers: { Authorization: "Bearer " + tok },
+    muteHttpExceptions: true
+  };
+  if (bodyObj !== null && bodyObj !== undefined) {
+    opts.contentType = "application/json";
+    opts.payload = JSON.stringify(bodyObj);
+  }
+  var resp = UrlFetchApp.fetch(url, opts);
+  var code = resp.getResponseCode();
+  var txt = resp.getContentText();
+  if (code < 200 || code >= 300) {
+    throw new Error("HTTP " + code + ": " + txt.slice(0, 260));
+  }
+  return JSON.parse(txt);
+}
+
+function ytJsonGet_(url) {
+  return ytJsonRequest_("get", url, null);
+}
+
+function parseDurationSec_(iso) {
+  if (!iso) return 0;
+  var m = String(iso).toUpperCase().match(/^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/);
+  if (!m) return 0;
+  return Number(m[1] || 0) * 3600 + Number(m[2] || 0) * 60 + Number(m[3] || 0);
+}
+
+function classifyFormat_(vid) {
+  var title = ((vid.snippet && vid.snippet.title) || "").toLowerCase();
+  var dur = parseDurationSec_(vid.contentDetails && vid.contentDetails.duration);
+  if (dur > 195) return "long";
+  if ((dur > 0 && dur <= 195) || title.indexOf("#short") !== -1) return "short";
+  return "long";
+}
+
+function fmtIst_(isoStr) {
+  if (!isoStr) return "";
+  return Utilities.formatDate(new Date(isoStr), "Asia/Kolkata", "yyyy-MM-dd HH:mm 'IST'");
+}
+
+function istDateKey_(isoStr) {
+  if (!isoStr) return "";
+  return Utilities.formatDate(new Date(isoStr), "Asia/Kolkata", "yyyy-MM-dd");
+}
+
+function fetchRecentVideosCore_(maxCount) {
+  var ch = ytJsonGet_("https://www.googleapis.com/youtube/v3/channels?part=snippet,statistics,contentDetails&mine=true");
+  if (!ch.items || ch.items.length === 0) throw new Error("No YouTube channel found.");
+  var item = ch.items[0];
+  var uploadsId = item.contentDetails.relatedPlaylists.uploads;
+  var pl = ytJsonGet_(
+    "https://www.googleapis.com/youtube/v3/playlistItems?part=contentDetails&playlistId=" +
+      encodeURIComponent(uploadsId) + "&maxResults=" + Math.min(Math.max(maxCount || 45, 1), 50)
+  );
+  var ids = (pl.items || []).map(function (x) { return x.contentDetails && x.contentDetails.videoId; }).filter(Boolean);
+  var videos = [];
+  if (ids.length > 0) {
+    var vResp = ytJsonGet_(
+      "https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics,status,contentDetails&id=" +
+        encodeURIComponent(ids.join(","))
+    );
+    videos = vResp.items || [];
+  }
+  return {
+    channel: {
+      id: item.id,
+      title: (item.snippet && item.snippet.title) || "",
+      custom_url: (item.snippet && item.snippet.customUrl) || "",
+      subscribers: Number((item.statistics && item.statistics.subscriberCount) || 0),
+      total_views: Number((item.statistics && item.statistics.viewCount) || 0),
+      video_count: Number((item.statistics && item.statistics.videoCount) || 0)
+    },
+    videos: videos
+  };
+}
+
+function toolChannelAndSchedule_() {
+  var core = fetchRecentVideosCore_(45);
+  var todayStr = Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd");
+  var dayName = Utilities.formatDate(new Date(), "Asia/Kolkata", "EEEE");
+  var isSunday = dayName === "Sunday";
+
+  var todayVideos = [];
+  var upcoming = [];
+  var scheduledDates = {};
+
+  for (var i = 0; i < core.videos.length; i++) {
+    var v = core.videos[i];
+    var status = v.status || {};
+    var snippet = v.snippet || {};
+    var fmt = classifyFormat_(v);
+    if (status.publishAt) {
+      var sKey = istDateKey_(status.publishAt);
+      scheduledDates[sKey] = true;
+      var entry = {
+        video_id: v.id,
+        url: "https://youtu.be/" + v.id,
+        title: snippet.title || "",
+        format: fmt,
+        mode: "scheduled",
+        publish_ist: fmtIst_(status.publishAt)
+      };
+      if (sKey === todayStr) todayVideos.push(entry);
+      if (sKey >= todayStr) upcoming.push(entry);
+    } else if (status.privacyStatus === "public" && istDateKey_(snippet.publishedAt) === todayStr) {
+      todayVideos.push({
+        video_id: v.id,
+        url: "https://youtu.be/" + v.id,
+        title: snippet.title || "",
+        format: fmt,
+        mode: "published_today",
+        publish_ist: fmtIst_(snippet.publishedAt)
+      });
+    }
+  }
+
+  var hasShortToday = todayVideos.some(function (x) { return x.format === "short"; });
+  var hasLongToday = todayVideos.some(function (x) { return x.format === "long"; });
+  var needed = [];
+  if (!hasShortToday) needed.push("short");
+  if (isSunday && !hasLongToday) needed.push("long");
+
+  var schedKeys = Object.keys(scheduledDates).sort();
+  upcoming.sort(function (a, b) { return a.publish_ist < b.publish_ist ? -1 : 1; });
+
+  return {
+    ok: true,
+    channel: core.channel,
+    schedule_decision: {
+      today_ist: todayStr,
+      weekday: dayName,
+      is_sunday: isSunday,
+      today_covered_completely: needed.length === 0,
+      will_produce_today: needed.length > 0,
+      formats_needed_today: needed,
+      today_videos: todayVideos,
+      scheduled_until: schedKeys.length ? schedKeys[schedKeys.length - 1] : null,
+      upcoming_scheduled_videos: upcoming.slice(0, 15)
+    }
+  };
+}
+
+function queryAnalyticsSingle_(startDate, endDate, metrics, dimensions, sort, filters, maxResults) {
+  var qs = [
+    "ids=" + encodeURIComponent("channel==MINE"),
+    "startDate=" + encodeURIComponent(startDate),
+    "endDate=" + encodeURIComponent(endDate),
+    "metrics=" + encodeURIComponent(metrics)
+  ];
+  if (dimensions) qs.push("dimensions=" + encodeURIComponent(dimensions));
+  if (sort) qs.push("sort=" + encodeURIComponent(sort));
+  if (filters) qs.push("filters=" + encodeURIComponent(filters));
+  if (dimensions && maxResults) qs.push("maxResults=" + Number(maxResults));
+
+  var tok = getYouTubeAccessToken_();
+  var resp = UrlFetchApp.fetch("https://youtubeanalytics.googleapis.com/v2/reports?" + qs.join("&"), {
+    method: "get",
+    headers: { Authorization: "Bearer " + tok },
+    muteHttpExceptions: true
+  });
+  var code = resp.getResponseCode();
+  var txt = resp.getContentText();
+  if (code < 200 || code >= 300) {
+    return { available: false, status_code: code, error: txt.slice(0, 260) };
+  }
+  var parsed = JSON.parse(txt);
+  var headers = (parsed.columnHeaders || []).map(function (c) { return c.name; });
+  var rows = (parsed.rows || []).map(function (r) {
+    var obj = {};
+    for (var i = 0; i < headers.length; i++) obj[headers[i]] = r[i];
+    return obj;
+  });
+  return { available: true, start_date: startDate, end_date: endDate, dimensions: dimensions || "", rows: rows };
+}
+
+function toolYouTubeAnalytics_(args) {
+  var days = Math.min(Math.max(Number(args.days || 28), 1), 365);
+  var endMs = Date.now();
+  var startDate = Utilities.formatDate(new Date(endMs - days * 86400000), "Asia/Kolkata", "yyyy-MM-dd");
+  var endDate = Utilities.formatDate(new Date(endMs), "Asia/Kolkata", "yyyy-MM-dd");
+  var metrics = "views,estimatedMinutesWatched,averageViewDuration,averageViewPercentage,subscribersGained,subscribersLost,likes,comments,shares";
+  var dim = String(args.dimensions || "").trim();
+
+  if (!dim || dim === "bundle") {
+    var s28 = queryAnalyticsSingle_(startDate, endDate, metrics, "", "", "", 0);
+    if (!s28.available) return s28;
+    var start7 = Utilities.formatDate(new Date(endMs - 7 * 86400000), "Asia/Kolkata", "yyyy-MM-dd");
+    var s7 = queryAnalyticsSingle_(start7, endDate, metrics, "", "", "", 0);
+    var daily = queryAnalyticsSingle_(
+      Utilities.formatDate(new Date(endMs - 14 * 86400000), "Asia/Kolkata", "yyyy-MM-dd"),
+      endDate,
+      "views,estimatedMinutesWatched,averageViewDuration,averageViewPercentage,subscribersGained",
+      "day",
+      "day",
+      "",
+      20
+    );
+    var topVids = queryAnalyticsSingle_(
+      startDate,
+      endDate,
+      "views,estimatedMinutesWatched,averageViewDuration,averageViewPercentage,subscribersGained",
+      "video",
+      "-estimatedMinutesWatched",
+      "",
+      10
+    );
+    return {
+      available: true,
+      period_days: days,
+      summary_28d: (s28.rows && s28.rows[0]) || {},
+      summary_7d: (s7.available && s7.rows && s7.rows[0]) || {},
+      daily_trend: daily.available ? daily.rows : [],
+      top_videos: topVids.available ? topVids.rows : []
+    };
+  }
+
+  var sortMap = { day: "day", video: "-estimatedMinutesWatched", insightTrafficSourceType: "-views", subscribedStatus: "-views" };
+  return queryAnalyticsSingle_(startDate, endDate, metrics, dim, sortMap[dim] || "", args.filters || "", args.max_results || 15);
+}
+
+function toolRecentVideos_(args) {
+  var core = fetchRecentVideosCore_(45);
+  var limit = Math.min(Math.max(Number(args.limit || 20), 1), 45);
+  var rows = [];
+  for (var i = 0; i < Math.min(core.videos.length, limit); i++) {
+    var v = core.videos[i];
+    var snippet = v.snippet || {};
+    var stats = v.statistics || {};
+    var status = v.status || {};
+    rows.push({
+      video_id: v.id,
+      url: "https://youtu.be/" + v.id,
+      title: snippet.title || "",
+      format: classifyFormat_(v),
+      duration_sec: parseDurationSec_(v.contentDetails && v.contentDetails.duration),
+      privacy: status.privacyStatus || "",
+      scheduled_publish_ist: status.publishAt ? fmtIst_(status.publishAt) : "",
+      published_ist: snippet.publishedAt ? fmtIst_(snippet.publishedAt) : "",
+      views: Number(stats.viewCount || 0),
+      likes: Number(stats.likeCount || 0),
+      comments: Number(stats.commentCount || 0)
+    });
+  }
+  return { ok: true, channel: core.channel, videos: rows };
+}
+
+function getGithubHeaders_(requireAuth) {
+  var props = PropertiesService.getScriptProperties();
+  var pat = (props.getProperty("GH_PAT") || "").trim();
+  if (requireAuth && !pat) return null;
+  var headers = {
+    Accept: "application/vnd.github+json",
+    "User-Agent": "StepsOfTomorrowBot",
+    "X-GitHub-Api-Version": "2022-11-28"
+  };
+  if (pat) headers.Authorization = "Bearer " + pat;
+  return headers;
+}
+
+function toolWorkflowRunsAndState_(args) {
+  var repo = (PropertiesService.getScriptProperties().getProperty("GITHUB_REPO") || DEFAULT_GITHUB_REPO).trim();
+  var limit = Math.min(Math.max(Number(args.limit || 10), 1), 25);
+  var headers = getGithubHeaders_(false);
+
+  var runs = [];
+  try {
+    var rResp = UrlFetchApp.fetch("https://api.github.com/repos/" + repo + "/actions/runs?per_page=" + limit, {
+      headers: headers,
+      muteHttpExceptions: true
+    });
+    if (rResp.getResponseCode() === 200) {
+      var list = JSON.parse(rResp.getContentText()).workflow_runs || [];
+      runs = list.map(function (r) {
+        var row = {
+          id: r.id,
+          name: r.name,
+          event: r.event,
+          status: r.status,
+          conclusion: r.conclusion,
+          created_ist: fmtIst_(r.created_at),
+          url: r.html_url
+        };
+        if (r.status === "queued" || r.status === "in_progress") {
+          try {
+            var jResp = UrlFetchApp.fetch("https://api.github.com/repos/" + repo + "/actions/runs/" + r.id + "/jobs", {
+              headers: headers,
+              muteHttpExceptions: true
+            });
+            if (jResp.getResponseCode() === 200) {
+              var jobs = JSON.parse(jResp.getContentText()).jobs || [];
+              if (jobs.length > 0 && Array.isArray(jobs[0].steps)) {
+                var active = jobs[0].steps.filter(function (s) { return s.status === "in_progress"; });
+                row.active_step = active.length ? active[0].name : "";
+              }
+            }
+          } catch (je) {}
+        }
+        return row;
+      });
+    }
+  } catch (e) {}
+
+  var notifyState = {};
+  var history = [];
+  try {
+    var nResp = UrlFetchApp.fetch("https://raw.githubusercontent.com/" + repo + "/main/automation/daily_notify_state.json", { muteHttpExceptions: true });
+    if (nResp.getResponseCode() === 200) notifyState = JSON.parse(nResp.getContentText());
+  } catch (e) {}
+  try {
+    var hResp = UrlFetchApp.fetch("https://raw.githubusercontent.com/" + repo + "/main/automation/topic_history.json", { muteHttpExceptions: true });
+    if (hResp.getResponseCode() === 200) {
+      var arr = JSON.parse(hResp.getContentText());
+      if (Array.isArray(arr)) history = arr.slice(-limit);
+    }
+  } catch (e) {}
+
+  return { ok: true, repo: repo, daily_notify_state: notifyState, recent_topic_history: history, workflow_runs: runs };
+}
+
+function toolInspectWorkflowFile_(args) {
+  var path = String(args.path || "").trim().replace(/^\/+/, "");
+  if (ALLOWED_WORKFLOW_FILES.indexOf(path) === -1) {
+    return { ok: false, error: "File not allowed: " + path };
+  }
+  var repo = (PropertiesService.getScriptProperties().getProperty("GITHUB_REPO") || DEFAULT_GITHUB_REPO).trim();
+  var resp = UrlFetchApp.fetch("https://raw.githubusercontent.com/" + repo + "/main/" + path, { muteHttpExceptions: true });
+  if (resp.getResponseCode() !== 200) {
+    return { ok: false, error: "HTTP " + resp.getResponseCode() + " reading " + path };
+  }
+  var lines = resp.getContentText().split("\n");
+  var s = Math.max(1, Number(args.start_line || 1));
+  var e = Math.min(lines.length, Math.max(s, Number(args.end_line || (s + 219))));
+  var out = [];
+  for (var i = s; i <= e; i++) {
+    out.push(i + ": " + lines[i - 1]);
+  }
+  return { ok: true, path: path, total_lines: lines.length, start_line: s, end_line: e, content: out.join("\n").slice(0, 12000) };
+}
+
+function toolVideoCommentsAndDetails_(args) {
+  var vid = String(args.video_id || "").trim();
+  if (!vid) return { ok: false, error: "video_id is required." };
+  var vResp = ytJsonGet_("https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics,status,contentDetails&id=" + encodeURIComponent(vid));
+  if (!vResp.items || vResp.items.length === 0) return { ok: false, error: "Video not found." };
+  var item = vResp.items[0];
+  var comments = [];
+  try {
+    var cResp = ytJsonGet_("https://www.googleapis.com/youtube/v3/commentThreads?part=snippet&order=relevance&maxResults=20&textFormat=plainText&videoId=" + encodeURIComponent(vid));
+    comments = (cResp.items || []).map(function (c) {
+      var top = (c.snippet && c.snippet.topLevelComment && c.snippet.topLevelComment.snippet) || {};
+      return {
+        author: top.authorDisplayName || "",
+        text: String(top.textDisplay || "").slice(0, 400),
+        likes: Number(top.likeCount || 0),
+        published_ist: top.publishedAt ? fmtIst_(top.publishedAt) : ""
+      };
+    });
+  } catch (e) {}
+
+  return {
+    ok: true,
+    video: {
+      id: vid,
+      url: "https://youtu.be/" + vid,
+      title: (item.snippet && item.snippet.title) || "",
+      description: String((item.snippet && item.snippet.description) || "").slice(0, 1200),
+      tags: (item.snippet && item.snippet.tags) || [],
+      privacy: (item.status && item.status.privacyStatus) || "",
+      publish_at: (item.status && item.status.publishAt) || "",
+      statistics: item.statistics || {}
+    },
+    top_comments: comments
+  };
+}
+
+function toolTriggerVideoWorkflow_(args) {
+  var headers = getGithubHeaders_(true);
+  if (!headers) {
+    return {
+      ok: false,
+      needs_gh_pat: true,
+      error: "GH_PAT (Actions: Read and write) Script Property is missing in Google Apps Script."
+    };
+  }
+  var repo = (PropertiesService.getScriptProperties().getProperty("GITHUB_REPO") || DEFAULT_GITHUB_REPO).trim();
+  var vtype = String(args.video_type || "auto").toLowerCase();
+  if (["auto", "short", "long"].indexOf(vtype) === -1) vtype = "auto";
+  var bstr = function (v, def) { return (v === undefined ? def : Boolean(v)) ? "true" : "false"; };
+  var dryFlag = bstr(args.dry_run, false);
+  var inputs = {
+    video_type: vtype,
+    topic: String(args.topic || "").trim().slice(0, 160),
+    viral_time_ist: String(args.viral_time_ist || "auto").trim() || "auto",
+    publish_at: String(args.publish_at || "").trim(),
+    force_run: bstr(args.force_run, dryFlag === "true"),
+    auto_bgm: bstr(args.auto_bgm, false),
+    dry_run: dryFlag,
+    publish_now: bstr(args.publish_now, false),
+    send_to_telegram: bstr(args.send_to_telegram, dryFlag === "true"),
+    audit_only: bstr(args.audit_only, false),
+    night_summary: bstr(args.night_summary, false)
+  };
+
+  var resp = UrlFetchApp.fetch(
+    "https://api.github.com/repos/" + repo + "/actions/workflows/" + WORKFLOW_FILENAME + "/dispatches",
+    {
+      method: "post",
+      headers: headers,
+      contentType: "application/json",
+      payload: JSON.stringify({ ref: "main", inputs: inputs }),
+      muteHttpExceptions: true
+    }
+  );
+  if (resp.getResponseCode() < 200 || resp.getResponseCode() >= 300) {
+    return { ok: false, status_code: resp.getResponseCode(), error: resp.getContentText().slice(0, 260), inputs: inputs };
+  }
+
+  Utilities.sleep(2000);
+  var runUrl = "https://github.com/" + repo + "/actions/workflows/" + WORKFLOW_FILENAME;
+  var runId = null;
+  try {
+    var rResp = UrlFetchApp.fetch(
+      "https://api.github.com/repos/" + repo + "/actions/runs?per_page=3&event=workflow_dispatch",
+      { headers: headers, muteHttpExceptions: true }
+    );
+    if (rResp.getResponseCode() === 200) {
+      var list = JSON.parse(rResp.getContentText()).workflow_runs || [];
+      if (list.length > 0) {
+        runId = list[0].id;
+        runUrl = list[0].html_url || runUrl;
+      }
+    }
+  } catch (e) {}
+
+  return { ok: true, dispatched: true, run_id: runId, run_url: runUrl, inputs: inputs };
+}
+
+function toolUpdateVideoSchedule_(args) {
+  var vid = String(args.video_id || "").trim();
+  if (!vid) return { ok: false, error: "video_id is required." };
+  var cur = ytJsonGet_("https://www.googleapis.com/youtube/v3/videos?part=status,snippet&id=" + encodeURIComponent(vid));
+  if (!cur.items || cur.items.length === 0) return { ok: false, error: "Video not found: " + vid };
+  var curSt = cur.items[0].status || {};
+  var reqPub = String(args.publish_at || "").trim();
+  var reqPriv = String(args.privacy_status || "").trim().toLowerCase();
+
+  var statusObj = {
+    selfDeclaredMadeForKids: Boolean(curSt.selfDeclaredMadeForKids),
+    embeddable: curSt.embeddable !== undefined ? Boolean(curSt.embeddable) : true,
+    publicStatsViewable: curSt.publicStatsViewable !== undefined ? Boolean(curSt.publicStatsViewable) : true
+  };
+  if (curSt.containsSyntheticMedia) statusObj.containsSyntheticMedia = true;
+
+  if (reqPub.toLowerCase() === "now" || reqPriv === "public") {
+    statusObj.privacyStatus = "public";
+  } else if (reqPub) {
+    statusObj.privacyStatus = "private";
+    statusObj.publishAt = reqPub;
+  } else {
+    statusObj.privacyStatus = reqPriv || curSt.privacyStatus || "private";
+    if (statusObj.privacyStatus === "private" && curSt.publishAt) statusObj.publishAt = curSt.publishAt;
+  }
+
+  var upd = ytJsonRequest_("put", "https://www.googleapis.com/youtube/v3/videos?part=status", {
+    id: vid,
+    status: statusObj
+  });
+  var outSt = upd.status || {};
+  return {
+    ok: true,
+    video_id: vid,
+    url: "https://youtu.be/" + vid,
+    title: (cur.items[0].snippet && cur.items[0].snippet.title) || "",
+    privacy_status: outSt.privacyStatus || statusObj.privacyStatus,
+    publish_at: outSt.publishAt || ""
+  };
+}
+
+function toolCancelWorkflowRun_(args) {
+  var headers = getGithubHeaders_(true);
+  if (!headers) return { ok: false, needs_gh_pat: true, error: "GH_PAT missing." };
+  var runId = Number(args.run_id || 0);
+  if (!runId) return { ok: false, error: "run_id is required." };
+  var repo = (PropertiesService.getScriptProperties().getProperty("GITHUB_REPO") || DEFAULT_GITHUB_REPO).trim();
+  var resp = UrlFetchApp.fetch("https://api.github.com/repos/" + repo + "/actions/runs/" + runId + "/cancel", {
+    method: "post",
+    headers: headers,
+    muteHttpExceptions: true
+  });
+  var code = resp.getResponseCode();
+  return { ok: code >= 200 && code < 300, status_code: code, run_id: runId };
+}
+
+function stripEmojis_(text) {
+  return String(text || "").replace(/[\u2600-\u27BF\uFE0F]|[\uD83C-\uDBFF][\uDC00-\uDFFF]/g, "");
+}
+
+function markdownToTelegramHtml_(text) {
+  var escaped = String(text || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+  escaped = escaped.replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>");
+  escaped = escaped.replace(/\*([^*]+)\*/g, "<b>$1</b>");
+  escaped = escaped.replace(/`([^`]+)`/g, "<code>$1</code>");
+  return escaped;
+}
+
+function sendTelegramMessage_(token, chatId, text) {
+  var url = "https://api.telegram.org/bot" + token + "/sendMessage";
+  var htmlBody = markdownToTelegramHtml_(text);
+  for (var i = 0; i < htmlBody.length; i += 3900) {
+    var chunk = htmlBody.slice(i, i + 3900);
+    var resp = UrlFetchApp.fetch(url, {
+      method: "post",
+      contentType: "application/json",
+      payload: JSON.stringify({ chat_id: chatId, text: chunk, parse_mode: "HTML", disable_web_page_preview: true }),
+      muteHttpExceptions: true
+    });
+    if (resp.getResponseCode() < 200 || resp.getResponseCode() >= 300) {
+      UrlFetchApp.fetch(url, {
+        method: "post",
+        contentType: "application/json",
+        payload: JSON.stringify({ chat_id: chatId, text: String(text).slice(0, 4000), disable_web_page_preview: true }),
+        muteHttpExceptions: true
+      });
+      break;
+    }
+  }
+}

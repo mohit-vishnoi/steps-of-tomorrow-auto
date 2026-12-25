@@ -11,12 +11,12 @@
 ## शुरू से अंत तक बस ये 4 स्टेप करने हैं
 
 ### Step 1: Google Cloud OAuth Consent Screen को **"In Production"** करें *(सबसे ज़रूरी — सिर्फ़ 1 बार)*
-1. इस डायरेक्ट लिंक पर क्लिक करें: **[Google Auth Platform → Audience](https://console.cloud.google.com/auth/audience)** *(या क्लासिक पेज: [OAuth consent screen](https://console.cloud.google.com/apis/credentials/consent))*, ऊपर अपना YouTube API वाला प्रोजेक्ट चुनें।
+1. इस डायरेक्ट लिंक पर क्लिक करें: **[Google Cloud — Enable YouTube Analytics API](https://console.developers.google.com/apis/api/youtubeanalytics.googleapis.com/overview?project=632448322100)** और **Enable** दबाएँ, फिर **[Google Auth Platform → Audience](https://console.cloud.google.com/auth/audience)** *(या क्लासिक पेज: [OAuth consent screen](https://console.cloud.google.com/apis/credentials/consent))* पर जाकर अपना YouTube API प्रोजेक्ट चुनें।
 2. **Publishing status** के नीचे **Publish App** (या **Push to production**) बटन दबाकर **Confirm** करें।
    *(अपने खुद के चैनल के लिए Google Verification सबमिट करने की ज़रूरत नहीं; ब्राउज़र में सिर्फ़ एक बार **Advanced → Go to app** क्लिक करके अनुमति देनी होती है।)*
 3. अब अपने Windows PowerShell में नया स्थायी Refresh Token सेव करने के लिए यह कमांड चलाएँ:
    ```powershell
-   powershell -ExecutionPolicy Bypass -File "C:\Users\pwdmo\antigravity\steps of tomorrow\.agents\skills\youtube-data-api\scripts\yt_api.ps1" -Action auth
+   powershell -ExecutionPolicy Bypass -File "C:\Users\pwdmo\antigravity\steps of tomorrow\.agents\skills\youtube-data-api\scripts\yt_api.ps1" -Action auth -IncludeAnalytics
    ```
 
 ---
@@ -94,13 +94,8 @@ GitHub के फ्री क्रॉन शेड्यूल में क�
 ### वैकल्पिक: HD मोशन वीडियो (Pexels / Pixabay) और Telegram अलर्ट Secrets जोड़ना
 1. **Pexels & Pixabay Stock Video B-Roll (फ्री):**
    - [Pexels API](https://www.pexels.com/api/new/) और [Pixabay API](https://pixabay.com/api/docs/) से फ्री API Key लेकर GitHub Repo की **Settings → Secrets → Actions** में `PEXELS_API_KEY` और `PIXABAY_API_KEY` नाम से सेव करें।
-2. **Telegram पर पल-पल के विस्तृत शुद्ध हिंदी अलर्ट पाना (100% फ्री, अनलिमिटेड):**
+2. **Telegram पर पल-पल के विस्तृत शुद्ध हिंदी अलर्ट + 24/7 AI टू-वे चैट पाना (100% फ्री, अनलिमिटेड):**
    - Telegram में `@BotFather` से `/newbot` द्वारा बॉट बनाएँ, बॉट को एक बार **Start** / `Hi` भेजें, और GitHub Repo की **Settings → Secrets → Actions** में दो Secrets जोड़ें:
      - `TELEGRAM_BOT_TOKEN`: BotFather से मिला HTTP API Token
      - `TELEGRAM_CHAT_ID`: आपकी Telegram Chat ID (`getUpdates` से प्राप्त)
-3. **WhatsApp पर अपने-आप हिंदी अपडेट पाना (Official Meta WhatsApp Cloud API):**
-   - Meta Developer Portal पर Business App बनाकर System User (`Never`-expiring token) के साथ GitHub Repo की **Settings → Secrets → Actions** में ये Secrets जोड़ें:
-     - `WHATSAPP_CLOUD_TOKEN`: Meta System User Permanent Token
-     - `WHATSAPP_PHONE_NUMBER_ID`: WhatsApp Business Cloud API Phone Number ID
-     - `WHATSAPP_TO`: आपका सत्यापित WhatsApp नंबर देश कोड के साथ बिना `+` के (जैसे `9198XXXXXXXX`)
-   - पाइपलाइन स्वतः पहले स्वीकृत शुद्ध हिंदी यूटिलिटी टेम्पलेट (`steps_tomorrow_update_hi`) से संदेश भेजती है, और टेम्पलेट उपलब्ध न होने पर सीधे टेक्स्ट (`type=text`) व `hello_world` फ़ॉलबैक का उपयोग करती है। (वैकल्पिक: `WHATSAPP_CLOUD_TEMPLATE` से कस्टम टेम्पलेट नाम बदला जा सकता है या CallMeBot के लिए `WHATSAPP_PHONE` + `WHATSAPP_CALLMEBOT_KEY` जोड़ा जा सकता है।)
+   - **24/7 Telegram AI चैट और पूर्ण वर्कफ़्लो कंट्रोल (लैपटॉप बंद रहने पर भी तुरंत जवाब):** [script.google.com](https://script.google.com) पर नया Apps Script प्रोजेक्ट बनाकर इस रिपॉजिटरी की `cloud/telegram_apps_script/Code.gs` फ़ाइल पेस्ट करें, **Project Settings → Script properties** में `TELEGRAM_BOT_TOKEN`, `ALLOWED_CHAT_ID`, `GEMINI_API_KEY`, `YT_CLIENT_ID`, `YT_CLIENT_SECRET`, `YT_REFRESH_TOKEN`, और `GH_PAT` (GitHub `Actions: Read and write` टोकन) जोड़ें, **Deploy → Web app (Execute as: Me, Access: Anyone)** करें, और `registerTelegramWebhook()` चलाकर वेबहुक जोड़ दें। इसके बाद आप Telegram में चैनल के व्यूज़, एनालिटिक्स, *"क्या आज वीडियो बनेगी?"* पूछ सकते हैं, और *"टेस्ट वीडियो बनाकर Telegram पर भेजो"* या *"आज ज़बरदस्ती शॉर्ट वीडियो बनाकर वायरल/तुरंत टाइम पर पब्लिश करो"* जैसे कमांड भी दे सकते हैं।

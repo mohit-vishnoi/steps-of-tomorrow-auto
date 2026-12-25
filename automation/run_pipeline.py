@@ -28,12 +28,13 @@ from .media_builder import (
 )
 from .notifier import (
     format_episode_started_message,
-    format_morning_schedule_whatsapp_message,
+    format_morning_schedule_message,
     format_night_summary_message,
-    format_production_whatsapp_message,
+    format_production_message,
     send_notifications,
-    send_whatsapp_notification,
+    send_telegram_video,
 )
+from .youtube_analytics import fetch_channel_analytics_bundle, format_analytics_prompt_context
 from .youtube_client import (
     ScheduleStatus,
     UploadLimitExceededError,
@@ -371,12 +372,17 @@ def _produce_single_episode(
     description = _build_description(plan, sub_info, is_long=(profile.kind == "long"))
     desc_out.write_text(description, encoding="utf-8")
 
+    publish_now_flag = bool(getattr(args, "publish_now", False) or str(publish_at_override or args.publish_at).strip().lower() == "now")
     publish_at = (
-        publish_at_override.strip()
-        or (
-            sched_status.recommended_publish_at
-            if sched_status is not None
-            else (args.publish_at.strip() or (datetime.now(IST) + timedelta(hours=4)).isoformat(timespec="seconds"))
+        "now"
+        if publish_now_flag
+        else (
+            publish_at_override.strip()
+            or (
+                sched_status.recommended_publish_at
+                if sched_status is not None
+                else (args.publish_at.strip() or (datetime.now(IST) + timedelta(hours=4)).isoformat(timespec="seconds"))
+            )
         )
     )
     meta_payload = {
@@ -405,9 +411,10 @@ def _produce_single_episode(
                 publish_at=publish_at,
                 caption_path=srt_out,
                 thumbnail_path=thumb_out,
+                publish_now=publish_now_flag,
             )
-            upload_status = "scheduled"
-            print(f"YOUTUBE_SCHEDULED_OK: {upload_result['url']} @ {publish_at}")
+            upload_status = "public" if upload_result.get("published_immediately") else "scheduled"
+            print(f"YOUTUBE_{'PUBLISHED_NOW' if upload_status == 'public' else 'SCHEDULED'}_OK: {upload_result['url']} @ {upload_result['publish_at']}")
         except UploadLimitExceededError as exc:
             upload_status = "upload_limit_exceeded"
             print(f"YOUTUBE_LIMIT_WARNING: {exc}")
@@ -415,13 +422,13 @@ def _produce_single_episode(
     if plan["title"] not in known_titles:
         known_titles.append(plan["title"])
 
-    if upload_status in ("scheduled", "upload_limit_exceeded"):
+    if upload_status in ("scheduled", "public", "upload_limit_exceeded"):
         history.append(
             {
                 "slug": slug,
                 "title": plan["title"],
                 "video_type": profile.kind,
-                "publish_at": publish_at,
+                "publish_at": upload_result["publish_at"] if upload_result else publish_at,
                 "status": upload_status,
                 "video_id": upload_result["video_id"] if upload_result else "",
                 "engagement_comment": str(plan.get("engagement_comment") or "").strip(),
@@ -433,7 +440,14 @@ def _produce_single_episode(
 
     shutil.rmtree(work_dir, ignore_errors=True)
 
-    if upload_status == "scheduled":
+    if getattr(args, "send_to_telegram", False):
+        send_telegram_video(
+            video_out,
+            caption=f"*{plan['title']}*\nअवधि: {qa_report.get('duration_sec', '-')} सेकंड",
+            thumb_path=thumb_out,
+        )
+
+    if upload_status in ("scheduled", "public"):
         for produced_file in (video_out, srt_out, thumb_out, desc_out, meta_out):
             produced_file.unlink(missing_ok=True)
         try:
@@ -444,7 +458,7 @@ def _produce_single_episode(
         print("OUTPUT_CLEANUP_OK: deleted produced output files after successful YouTube upload.")
 
     frame_qa = qa_report.get("frame_qa") or {}
-    wa_msg = format_production_whatsapp_message(
+    prod_msg = format_production_message(
         {
             "status": upload_status,
             "video_type": profile.kind,
@@ -460,7 +474,7 @@ def _produce_single_episode(
         }
     )
     send_notifications(
-        wa_msg,
+        prod_msg,
         event=f"episode_{upload_status}",
         metadata={"slug": slug, "title": plan["title"]},
     )
@@ -522,6 +536,16 @@ def main() -> int:
         default=os.environ.get("DRY_RUN", "false").strip().lower() == "true",
     )
     parser.add_argument(
+        "--publish-now",
+        action="store_true",
+        default=os.environ.get("PUBLISH_NOW", "false").strip().lower() == "true",
+    )
+    parser.add_argument(
+        "--send-to-telegram",
+        action="store_true",
+        default=os.environ.get("SEND_TO_TELEGRAM", "false").strip().lower() == "true",
+    )
+    parser.add_argument(
         "--audit-only",
         action="store_true",
         default=os.environ.get("AUDIT_ONLY", "false").strip().lower() == "true",
@@ -530,11 +554,6 @@ def main() -> int:
         "--night-summary",
         action="store_true",
         default=os.environ.get("NIGHT_SUMMARY", "false").strip().lower() == "true",
-    )
-    parser.add_argument(
-        "--whatsapp-test",
-        action="store_true",
-        default=os.environ.get("WHATSAPP_TEST", "false").strip().lower() == "true",
     )
     args = parser.parse_args()
 
@@ -557,19 +576,6 @@ def main() -> int:
             )
         )
         return 0
-
-    if args.whatsapp_test:
-        prev_tpl = os.environ.get("WHATSAPP_CLOUD_TEMPLATE")
-        os.environ["WHATSAPP_CLOUD_TEMPLATE"] = "hello_world"
-        try:
-            wa_res = send_whatsapp_notification("Steps of Tomorrow WhatsApp test ping", event="whatsapp_test")
-        finally:
-            if prev_tpl is None:
-                os.environ.pop("WHATSAPP_CLOUD_TEMPLATE", None)
-            else:
-                os.environ["WHATSAPP_CLOUD_TEMPLATE"] = prev_tpl
-        print(f"WHATSAPP_TEST_RESULT: {json.dumps(wa_res, ensure_ascii=False)}")
-        return 0 if wa_res.get("sent") else 1
 
     event_name = os.environ.get("GITHUB_EVENT_NAME", "").strip().lower()
     now_ist_entry = datetime.now(IST)
@@ -598,6 +604,7 @@ def main() -> int:
 
     viral_hits: list[str] = []
     perf_brief: dict[str, Any] | None = None
+    yt_analytics: dict[str, Any] | None = None
     posted_comments: list[str] = []
     if not args.dry_run or has_yt_creds:
         yt_client = YouTubeClient(YouTubeCredentials.from_env())
@@ -625,6 +632,20 @@ def main() -> int:
             viral_time_pref=args.viral_time,
             requested_publish_at=args.publish_at,
         )
+        yt_analytics = fetch_channel_analytics_bundle(yt_client, days=28, today_ist=sched_status.today_ist)
+        if yt_analytics.get("available"):
+            title_map = {str(v.get("id") or ""): str((v.get("snippet") or {}).get("title") or "") for v in recent_videos}
+            analytics_txt = format_analytics_prompt_context(yt_analytics, title_map)
+            if analytics_txt:
+                perf_brief["prompt_summary"] = f"{perf_brief['prompt_summary']}\n\n{analytics_txt}"
+            s28 = yt_analytics.get("summary_28d") or {}
+            print(
+                f"YT_ANALYTICS_OK: 28d_views={int(s28.get('views') or 0)} | "
+                f"watch_min={int(round(float(s28.get('estimatedMinutesWatched') or 0)))} | "
+                f"avg_retention={round(float(s28.get('averageViewPercentage') or 0), 1)}%"
+            )
+        else:
+            print(f"YT_ANALYTICS_INFO: {yt_analytics.get('error', 'unavailable')}")
         max_cov = str(sched_status.max_scheduled_date) if sched_status.max_scheduled_date else "none"
         print(
             f"SCHEDULE_CHECK: today={sched_status.today_ist} | today_covered={sched_status.today_covered} | "
@@ -648,6 +669,7 @@ def main() -> int:
             notify_state=notify_state,
             max_scheduled_date=sched_status.max_scheduled_date if sched_status else None,
             posted_comments_now=posted_comments,
+            analytics=yt_analytics,
         )
         print(f"NIGHT_SUMMARY_DISPATCH:\n{night_msg}")
         if not args.dry_run:
@@ -663,10 +685,10 @@ def main() -> int:
 
     run_kinds = _decide_run_kinds(args.type, today_ist, args.topic, today_videos=today_vids, force=args.force)
 
-    # Send daily morning Email/WhatsApp schedule report once per IST day across all scenarios
+    # Send daily morning Telegram schedule report once per IST day across all scenarios
     if not args.dry_run and not args.force and not args.topic.strip():
         if notify_state.get("last_morning_date") != today_key:
-            morning_msg = format_morning_schedule_whatsapp_message(
+            morning_msg = format_morning_schedule_message(
                 today_ist=today_ist,
                 today_videos=today_vids,
                 run_kinds=run_kinds,
@@ -676,12 +698,12 @@ def main() -> int:
             )
             action_tag = "skip_covered" if not run_kinds else f"produce_{'_'.join(run_kinds)}"
             print(f"MORNING_REPORT_DISPATCH ({action_tag}):\n{morning_msg}")
-            wa_morning = send_notifications(
+            tg_morning = send_notifications(
                 morning_msg,
                 event=f"morning_{action_tag}",
                 metadata={"date": today_key, "run_kinds": run_kinds},
             )
-            if wa_morning.get("sent"):
+            if tg_morning.get("sent"):
                 _save_notify_state(morning_date=today_key, morning_action=action_tag)
         else:
             print(f"MORNING_REPORT_ALREADY_SENT: {today_key} ({notify_state.get('last_action', '')})")
@@ -747,7 +769,7 @@ def main() -> int:
 
     for idx, kind in enumerate(run_kinds):
         pub_override = ""
-        if today_ist.weekday() == 6 and kind == "long" and not args.publish_at.strip():
+        if today_ist.weekday() == 6 and kind == "long" and not args.publish_at.strip() and not args.publish_now:
             pub_override = _pick_sunday_long_publish_at(today_ist, short_pub_at)
         ep_summary = _produce_single_episode(
             kind=kind,

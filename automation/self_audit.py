@@ -37,19 +37,25 @@ from .media_builder import (
     verify_rendered_video,
 )
 from .notifier import (
-    _build_meta_whatsapp_attempts,
-    _format_whatsapp_template_param,
     _markdown_to_telegram_html,
     format_episode_started_message,
-    format_failure_whatsapp_message,
-    format_morning_schedule_whatsapp_message,
+    format_failure_message,
+    format_morning_schedule_message,
     format_night_summary_message,
-    format_production_whatsapp_message,
+    format_production_message,
     send_notifications,
     send_telegram_notification,
+    send_telegram_video,
 )
 from .run_pipeline import _decide_run_kinds, _pick_sunday_long_publish_at, _should_run_night_summary
 from .self_heal import _humanize_failure_hindi
+from .telegram_assistant import (
+    _build_workflow_dispatch_inputs,
+    _compute_today_decision_fields,
+    build_assistant_system_instruction,
+    execute_assistant_tool,
+)
+from .youtube_analytics import _parse_analytics_rows, format_analytics_prompt_context, query_analytics_report
 from .youtube_client import YouTubeClient, YouTubeCredentials
 
 
@@ -95,7 +101,7 @@ def run_self_audit(check_youtube: bool = False) -> dict[str, Any]:
     sun_long_time = _pick_sunday_long_publish_at(sunday, "2027-01-03T18:15:00+05:30")
     _assert("T" in sun_long_time and "+05:30" in sun_long_time, f"Invalid Sunday long schedule: {sun_long_time}")
 
-    # 2b. Trending RSS XML parser + Channel performance brief + Karaoke ASS + All Morning WhatsApp scenarios
+    # 2b. Trending RSS XML parser + Channel performance brief + Karaoke ASS + Morning Telegram scenarios
     sample_rss = "<rss><channel><item><title>Daily Search Trends</title></item><item><title>NASA Webb Exoplanet</title></item></channel></rss>"
     _assert(_parse_rss_titles(sample_rss) == ["NASA Webb Exoplanet"], "RSS trending parser failed")
     perf = YouTubeClient.build_channel_performance_brief(
@@ -122,7 +128,7 @@ def run_self_audit(check_youtube: bool = False) -> dict[str, Any]:
             for ch in txt
         )
 
-    wa_preview = format_production_whatsapp_message(
+    prod_preview = format_production_message(
         {
             "status": "scheduled",
             "video_type": "short",
@@ -132,38 +138,53 @@ def run_self_audit(check_youtube: bool = False) -> dict[str, Any]:
         }
     )
     _assert(
-        "Steps of Tomorrow" in wa_preview and "शॉर्ट वीडियो" in wa_preview and "2 मिनट 34 सेकंड" in wa_preview and callable(send_notifications),
-        f"Notifier formatter invalid: {wa_preview}",
+        "Steps of Tomorrow" in prod_preview and "शॉर्ट वीडियो" in prod_preview and "2 मिनट 34 सेकंड" in prod_preview and callable(send_notifications),
+        f"Notifier formatter invalid: {prod_preview}",
     )
     _assert(
-        "<b>Steps</b> <code>ok</code>" in _markdown_to_telegram_html("*Steps* `ok` & more") and callable(send_telegram_notification),
+        "<b>Steps</b> <code>ok</code>" in _markdown_to_telegram_html("**Steps** `ok` & more") and callable(send_telegram_notification),
         "Telegram HTML formatter invalid",
     )
     started_msg = format_episode_started_message(
         {"video_type": "short", "title": "Test Video", "beat_count": 6, "publish_at": "2027-01-04T17:00:00+05:30"}
     )
     _assert("निर्माण की शुरुआत" in started_msg and "शॉर्ट वीडियो" in started_msg and "शाम 5:00 बजे" in started_msg, f"Started message invalid: {started_msg}")
+    sample_analytics = {
+        "available": True,
+        "period_days": 28,
+        "summary_28d": {
+            "views": 4100,
+            "estimatedMinutesWatched": 1820,
+            "averageViewDuration": 54,
+            "averageViewPercentage": 61.5,
+            "subscribersGained": 19,
+            "subscribersLost": 2,
+        },
+        "summary_7d": {"views": 950, "estimatedMinutesWatched": 420, "averageViewPercentage": 64.0, "subscribersGained": 5},
+        "top_videos": [{"video": "abc123", "views": 1200, "estimatedMinutesWatched": 510, "averageViewPercentage": 68.2}],
+    }
     night_msg = format_night_summary_message(
         today_ist=monday,
         recent_videos=[],
         history=[{"created_at": "2027-01-04T05:10:00+05:30", "video_type": "short", "title": "Test", "status": "scheduled", "publish_at": "2027-01-04T17:00:00+05:30"}],
         notify_state={"last_morning_date": "2027-01-04", "last_action": "produce_short"},
+        analytics=sample_analytics,
     )
-    _assert("संपूर्ण दैनिक प्रगति रिपोर्ट" in night_msg and "5 जनवरी 2027" in night_msg, f"Night summary invalid: {night_msg}")
-    fail_msg = format_failure_whatsapp_message("Test error detail", run_url="https://example.com")
+    _assert("संपूर्ण दैनिक प्रगति रिपोर्ट" in night_msg and "5 जनवरी 2027" in night_msg and "4100" in night_msg, f"Night summary invalid: {night_msg}")
+    fail_msg = format_failure_message("Test error detail", run_url="https://example.com")
     _assert("निर्माण कार्य में व्यवधान" in fail_msg, "Failure message invalid")
     _assert(_should_run_night_summary(False, "schedule", datetime(2027, 1, 4, 21, 13, tzinfo=IST)), "Night cron >= 20:00 should trigger night summary")
     _assert(not _should_run_night_summary(False, "schedule", datetime(2027, 1, 4, 5, 11, tzinfo=IST)), "Morning cron should NOT trigger night summary")
     _assert(not _should_run_night_summary(False, "workflow_dispatch", datetime(2027, 1, 4, 21, 15, tzinfo=IST)), "Manual evening dispatch without night_summary=true must NOT skip video production")
     _assert(_should_run_night_summary(True, "workflow_dispatch", datetime(2027, 1, 4, 11, 0, tzinfo=IST)), "Explicit night_summary flag must trigger night summary")
-    m_skip = format_morning_schedule_whatsapp_message(monday, [{"format": "short", "time_ist": "2027-01-04 17:00 IST", "title": "S"}], [])
-    m_both = format_morning_schedule_whatsapp_message(sunday, [], ["short", "long"])
-    m_long = format_morning_schedule_whatsapp_message(sunday, [{"format": "short", "time_ist": "2027-01-03 18:15 IST", "title": "S"}], ["long"])
-    m_short = format_morning_schedule_whatsapp_message(sunday, [{"format": "long", "time_ist": "2027-01-03 11:00 IST", "title": "L"}], ["short"])
+    m_skip = format_morning_schedule_message(monday, [{"format": "short", "time_ist": "2027-01-04 17:00 IST", "title": "S"}], [])
+    m_both = format_morning_schedule_message(sunday, [], ["short", "long"])
+    m_long = format_morning_schedule_message(sunday, [{"format": "short", "time_ist": "2027-01-03 18:15 IST", "title": "S"}], ["long"])
+    m_short = format_morning_schedule_message(sunday, [{"format": "long", "time_ist": "2027-01-03 11:00 IST", "title": "L"}], ["short"])
     _assert("नहीं बनाया जाएगा" in m_skip and "एक नया शॉर्ट वीडियो और एक नया लॉन्ग वीडियो" in m_both, f"Morning Hindi skip/both failed: {m_skip} / {m_both}")
     _assert("केवल एक नया लॉन्ग वीडियो" in m_long and "केवल एक नया शॉर्ट वीडियो" in m_short, f"Morning Hindi single-gap failed: {m_long} / {m_short}")
     for sample_name, sample_txt in [
-        ("wa_preview", wa_preview),
+        ("prod_preview", prod_preview),
         ("started_msg", started_msg),
         ("night_msg", night_msg),
         ("fail_msg", fail_msg),
@@ -174,26 +195,35 @@ def run_self_audit(check_youtube: bool = False) -> dict[str, Any]:
     ]:
         _assert(not _has_emoji(sample_txt), f"Unexpected emoji in {sample_name}: {sample_txt}")
 
-    tpl_param = _format_whatsapp_template_param("*सूचना*\n\n    अतिरिक्त   स्पेस\tहटाएँ\n" + ("कदम " * 300), max_len=950)
-    _assert(
-        0 < len(tpl_param) <= 950
-        and "\n" not in tpl_param
-        and "\r" not in tpl_param
-        and "\t" not in tpl_param
-        and "  " not in tpl_param
-        and not _has_emoji(tpl_param),
-        f"Meta template param invalid: {tpl_param[:120]}",
+    parsed_rows = _parse_analytics_rows({"columnHeaders": [{"name": "day"}, {"name": "views"}], "rows": [["2026-12-24", 350]]})
+    _assert(parsed_rows == [{"day": "2026-12-24", "views": 350}], f"Analytics row parser invalid: {parsed_rows}")
+    analytics_ctx = format_analytics_prompt_context(sample_analytics, {"abc123": "Sample Top Video"})
+    _assert("Sample Top Video" in analytics_ctx and "61.5%" in analytics_ctx, f"Analytics context invalid: {analytics_ctx}")
+    _assert(callable(query_analytics_report) and callable(_compute_today_decision_fields), "Analytics/assistant callables missing")
+    wf_doc = execute_assistant_tool("inspect_workflow_file", {"path": "automation/config.py", "start_line": 1, "end_line": 30})
+    _assert(wf_doc.get("ok") and "TEXT_MODELS" in str(wf_doc.get("content")), f"Workflow inspector failed: {wf_doc}")
+    pub_now_preview = format_production_message(
+        {
+            "status": "public",
+            "video_type": "short",
+            "title": "Instant Test",
+            "duration_sec": 140.0,
+        }
     )
-    _assert(_format_whatsapp_template_param("   \n\t ") == "Steps of Tomorrow सूचना", "Empty template fallback invalid")
-    meta_attempts = _build_meta_whatsapp_attempts("919887791459", wa_preview)
     _assert(
-        [m for m, _ in meta_attempts] == ["template:steps_tomorrow_update_hi", "text", "template:hello_world"],
-        f"Meta attempts order invalid: {[m for m, _ in meta_attempts]}",
+        "तुरंत सार्वजनिक" in pub_now_preview and not _has_emoji(pub_now_preview) and callable(send_telegram_video),
+        f"Immediate public formatter invalid: {pub_now_preview}",
     )
-    meta_no_tpl = _build_meta_whatsapp_attempts("919887791459", wa_preview, template_name="")
-    _assert([m for m, _ in meta_no_tpl] == ["text", "template:hello_world"], "Meta empty-template fallback invalid")
-    meta_hw = _build_meta_whatsapp_attempts("919887791459", wa_preview, template_name="hello_world")
-    _assert([m for m, _ in meta_hw] == ["template:hello_world"], "Meta hello_world direct mode invalid")
+    _assert(hasattr(YouTubeClient, "update_video_schedule_or_privacy"), "Missing YouTube schedule/privacy updater")
+    wf_inputs = _build_workflow_dispatch_inputs({"video_type": "short", "dry_run": True, "topic": "Black Holes"})
+    _assert(
+        wf_inputs["dry_run"] == "true" and wf_inputs["force_run"] == "true" and wf_inputs["send_to_telegram"] == "true" and wf_inputs["video_type"] == "short",
+        f"Workflow dispatch dry-run defaults invalid: {wf_inputs}",
+    )
+    wf_force_pub = _build_workflow_dispatch_inputs({"video_type": "short", "force_run": True, "publish_now": True})
+    _assert(wf_force_pub["publish_now"] == "true" and wf_force_pub["send_to_telegram"] == "false", f"Immediate publish flags invalid: {wf_force_pub}")
+    _assert((ROOT_DIR / "cloud" / "telegram_apps_script" / "Code.gs").exists(), "Missing Apps Script webhook Code.gs")
+    _assert("Steps of Tomorrow" in build_assistant_system_instruction() and callable(_compute_today_decision_fields), "Assistant prompt invalid")
 
     # Verify non-monotonic / out-of-order ASR fallback stays strictly monotonic and rejects invalid audio files
     aligned_spans = _align_script_words(

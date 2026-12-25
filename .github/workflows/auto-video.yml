@@ -58,6 +58,16 @@ on:
         type: boolean
         default: false
         required: false
+      publish_now:
+        description: 'Publish immediately as public instead of scheduling'
+        type: boolean
+        default: false
+        required: false
+      send_to_telegram:
+        description: 'Send rendered MP4 video file directly to Telegram chat'
+        type: boolean
+        default: false
+        required: false
       audit_only:
         description: 'Run full workflow & broadcast QA audit checks only (no Gemini generation or upload)'
         type: boolean
@@ -65,11 +75,6 @@ on:
         required: false
       night_summary:
         description: 'Send Night Daily Summary report only (no video production)'
-        type: boolean
-        default: false
-        required: false
-      whatsapp_test:
-        description: 'Send WhatsApp hello_world test ping only (opens 24h reply window)'
         type: boolean
         default: false
         required: false
@@ -122,12 +127,6 @@ jobs:
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          WHATSAPP_PHONE: ${{ secrets.WHATSAPP_PHONE }}
-          WHATSAPP_CALLMEBOT_KEY: ${{ secrets.WHATSAPP_CALLMEBOT_KEY }}
-          WHATSAPP_CLOUD_TOKEN: ${{ secrets.WHATSAPP_CLOUD_TOKEN }}
-          WHATSAPP_PHONE_NUMBER_ID: ${{ secrets.WHATSAPP_PHONE_NUMBER_ID }}
-          WHATSAPP_TO: ${{ secrets.WHATSAPP_TO }}
-          WHATSAPP_WEBHOOK_URL: ${{ secrets.WHATSAPP_WEBHOOK_URL }}
           VIDEO_TYPE: ${{ github.event.inputs.video_type || 'auto' }}
           CUSTOM_TOPIC: ${{ github.event.inputs.topic || '' }}
           VIRAL_TIME_IST: ${{ github.event.inputs.viral_time_ist || vars.VIRAL_TIME_IST || 'auto' }}
@@ -136,15 +135,16 @@ jobs:
           FORCE_RUN: ${{ github.event.inputs.force_run || 'false' }}
           AUTO_DOWNLOAD_BGM: ${{ github.event.inputs.auto_bgm || 'false' }}
           DRY_RUN: ${{ github.event.inputs.dry_run || 'false' }}
+          PUBLISH_NOW: ${{ github.event.inputs.publish_now || 'false' }}
+          SEND_TO_TELEGRAM: ${{ github.event.inputs.send_to_telegram || 'false' }}
           AUDIT_ONLY: ${{ github.event.inputs.audit_only || 'false' }}
           NIGHT_SUMMARY: ${{ github.event.inputs.night_summary || 'false' }}
-          WHATSAPP_TEST: ${{ github.event.inputs.whatsapp_test || 'false' }}
           GITHUB_EVENT_NAME: ${{ github.event_name }}
           PYTHONUNBUFFERED: '1'
         run: |
           set -o pipefail
           python -m py_compile automation/*.py
-          python -c "import automation.self_heal, automation.youtube_client, automation.gemini_pipeline, automation.media_builder, automation.notifier, automation.run_pipeline, automation.self_audit"
+          python -c "import automation.self_heal, automation.youtube_client, automation.youtube_analytics, automation.gemini_pipeline, automation.media_builder, automation.notifier, automation.telegram_assistant, automation.run_pipeline, automation.self_audit"
           python -u -m automation.self_audit 2>&1 | tee /tmp/pipeline.log
           if [ "${AUDIT_ONLY}" != "true" ]; then
             python -u -m automation.run_pipeline 2>&1 | tee -a /tmp/pipeline.log
@@ -172,12 +172,6 @@ jobs:
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          WHATSAPP_PHONE: ${{ secrets.WHATSAPP_PHONE }}
-          WHATSAPP_CALLMEBOT_KEY: ${{ secrets.WHATSAPP_CALLMEBOT_KEY }}
-          WHATSAPP_CLOUD_TOKEN: ${{ secrets.WHATSAPP_CLOUD_TOKEN }}
-          WHATSAPP_PHONE_NUMBER_ID: ${{ secrets.WHATSAPP_PHONE_NUMBER_ID }}
-          WHATSAPP_TO: ${{ secrets.WHATSAPP_TO }}
-          WHATSAPP_WEBHOOK_URL: ${{ secrets.WHATSAPP_WEBHOOK_URL }}
           VIDEO_TYPE: ${{ github.event.inputs.video_type || 'auto' }}
           CUSTOM_TOPIC: ${{ github.event.inputs.topic || '' }}
           VIRAL_TIME_IST: ${{ github.event.inputs.viral_time_ist || vars.VIRAL_TIME_IST || 'auto' }}
@@ -186,8 +180,9 @@ jobs:
           FORCE_RUN: ${{ github.event.inputs.force_run || 'false' }}
           AUTO_DOWNLOAD_BGM: ${{ github.event.inputs.auto_bgm || 'false' }}
           DRY_RUN: ${{ github.event.inputs.dry_run || 'false' }}
+          PUBLISH_NOW: ${{ github.event.inputs.publish_now || 'false' }}
+          SEND_TO_TELEGRAM: ${{ github.event.inputs.send_to_telegram || 'false' }}
           NIGHT_SUMMARY: ${{ github.event.inputs.night_summary || 'false' }}
-          WHATSAPP_TEST: ${{ github.event.inputs.whatsapp_test || 'false' }}
           GITHUB_EVENT_NAME: ${{ github.event_name }}
           PYTHONUNBUFFERED: '1'
         run: |
@@ -201,12 +196,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          WHATSAPP_PHONE: ${{ secrets.WHATSAPP_PHONE }}
-          WHATSAPP_CALLMEBOT_KEY: ${{ secrets.WHATSAPP_CALLMEBOT_KEY }}
-          WHATSAPP_CLOUD_TOKEN: ${{ secrets.WHATSAPP_CLOUD_TOKEN }}
-          WHATSAPP_PHONE_NUMBER_ID: ${{ secrets.WHATSAPP_PHONE_NUMBER_ID }}
-          WHATSAPP_TO: ${{ secrets.WHATSAPP_TO }}
-          WHATSAPP_WEBHOOK_URL: ${{ secrets.WHATSAPP_WEBHOOK_URL }}
           PYTHONUNBUFFERED: '1'
         run: |
           python -u -m automation.self_heal --mode alert --log-file /tmp/pipeline.log

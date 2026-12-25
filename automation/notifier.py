@@ -1,11 +1,13 @@
-"""Cloud notification dispatcher supporting Telegram Bot alerts and optional WhatsApp webhooks."""
+"""Cloud notification dispatcher for Telegram Bot alerts."""
 
 from __future__ import annotations
 
 import html as html_lib
 import os
 import re
+import subprocess
 from datetime import date, datetime, timedelta
+from pathlib import Path
 from typing import Any
 
 import requests
@@ -28,10 +30,6 @@ def _coerce_ist_date(val: Any) -> date:
     if isinstance(val, date):
         return val
     return date.fromisoformat(str(val))
-
-
-def _clean_phone(raw: str) -> str:
-    return re.sub(r"[^\d]", "", raw or "")
 
 
 _WEEKDAYS_HI = ("सोमवार", "मंगलवार", "बुधवार", "गुरुवार", "शुक्रवार", "शनिवार", "रविवार")
@@ -121,7 +119,7 @@ def _fmt_dur_hi(dur_sec: Any) -> str:
     return f"{secs} सेकंड"
 
 
-def format_morning_schedule_whatsapp_message(
+def format_morning_schedule_message(
     today_ist: Any,
     today_videos: list[dict[str, Any]],
     run_kinds: list[str],
@@ -268,6 +266,7 @@ def format_night_summary_message(
     notify_state: dict[str, Any] | None = None,
     max_scheduled_date: Any = None,
     posted_comments_now: list[str] | None = None,
+    analytics: dict[str, Any] | None = None,
 ) -> str:
     """Format the 9-10 PM IST full-day progress summary in deep, emoji-free pure Hindi."""
     day_date = _coerce_ist_date(today_ist)
@@ -431,10 +430,20 @@ def format_night_summary_message(
         )
     else:
         lines.append("- वर्तमान में आगामी दिनों के लिए कोई पूर्व-निर्धारित वीडियो पंक्ति में नहीं है।")
+    if analytics and analytics.get("available"):
+        s28 = analytics.get("summary_28d") or {}
+        views_28 = int(s28.get("views") or 0)
+        mins_28 = int(round(float(s28.get("estimatedMinutesWatched") or 0)))
+        hrs_28 = round(mins_28 / 60.0, 1)
+        avg_pct = round(float(s28.get("averageViewPercentage") or 0), 1)
+        subs_net = int(s28.get("subscribersGained") or 0) - int(s28.get("subscribersLost") or 0)
+        lines.append(
+            f"- YouTube एनालिटिक्स (पिछले 28 दिन): कुल *{views_28}* दृश्य, *{mins_28}* मिनट ({hrs_28} घंटे) वॉच टाइम, औसत रिटेंशन *{avg_pct}%* तथा *{subs_net:+}* नेट सब्सक्राइबर्स।"
+        )
     return "\n".join(lines)
 
 
-def format_production_whatsapp_message(info: dict[str, Any]) -> str:
+def format_production_message(info: dict[str, Any]) -> str:
     """Format a deep, emoji-free pure Hindi notification when episode creation finishes."""
     status = str(info.get("status") or "scheduled")
     kind_hi = _fmt_kind_hi(info.get("video_type"))
@@ -445,7 +454,10 @@ def format_production_whatsapp_message(info: dict[str, Any]) -> str:
 
     header = "*Steps of Tomorrow — नया वीडियो पूर्णतः तैयार एवं निर्धारित हो गया*"
     intro = "आपका नया वीडियो सफलतापूर्वक निर्मित हो चुका है और प्रसारण के लिए सभी तकनीकी एवं गुणवत्ता मानकों पर खरा उतरा है।"
-    if status == "upload_limit_exceeded":
+    if status == "public":
+        header = "*Steps of Tomorrow — नया वीडियो पूर्णतः तैयार एवं तुरंत सार्वजनिक हो गया*"
+        intro = "आपका नया वीडियो सफलतापूर्वक निर्मित होकर तुरंत सार्वजनिक रूप से YouTube पर प्रकाशित कर दिया गया है।"
+    elif status == "upload_limit_exceeded":
         header = "*Steps of Tomorrow — वीडियो निर्मित हुआ, किंतु YouTube अपलोड सीमा पूर्ण है*"
         intro = "वीडियो का निर्माण और संपूर्ण गुणवत्ता परीक्षण सफलतापूर्वक पूर्ण हो चुका है, लेकिन YouTube चैनल की आज की अपलोड सीमा पूरी हो जाने के कारण इसे अभी अपलोड नहीं किया जा सका।"
     elif status == "dry_run":
@@ -462,7 +474,9 @@ def format_production_whatsapp_message(info: dict[str, Any]) -> str:
         f"- शीर्षक: {title}",
         f"- कुल अवधि: {dur_hi}",
     ]
-    if pub_hi and status != "dry_run":
+    if status == "public":
+        lines.append("- प्रसारण स्थिति: अभी तुरंत सार्वजनिक (Public)")
+    elif pub_hi and status != "dry_run":
         lines.append(f"- निर्धारित प्रसारण समय: {pub_hi}")
     lines.append(
         "- गुणवत्ता जांच परिणाम: कथावाचन की स्पष्टता, पर्दे पर प्रदर्शित हिंदी शब्दों का सटीक तालमेल, चलचित्र दृश्यों की चमक तथा ध्वनि का संतुलन पूरी तरह मानकों के अनुरूप पाया गया है।"
@@ -477,7 +491,7 @@ def format_production_whatsapp_message(info: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
-def format_failure_whatsapp_message(diagnosis: str, run_url: str = "") -> str:
+def format_failure_message(diagnosis: str, run_url: str = "") -> str:
     """Format a deep, emoji-free pure Hindi failure alert when retry could not recover."""
     lines = [
         "*Steps of Tomorrow — महत्वपूर्ण सूचना (निर्माण कार्य में व्यवधान)*",
@@ -492,193 +506,9 @@ def format_failure_whatsapp_message(diagnosis: str, run_url: str = "") -> str:
     return "\n".join(lines)
 
 
-def _format_whatsapp_template_param(message: str, max_len: int = 950) -> str:
-    """Compact multiline Hindi alerts into a single Meta-compliant template parameter."""
-    safe_max = max(20, max_len)
-    lines = [
-        re.sub(r"[ \t]+", " ", ln).strip()
-        for ln in str(message).replace("\r\n", "\n").replace("\r", "\n").split("\n")
-    ]
-    joined = " | ".join(ln for ln in lines if ln)
-    joined = re.sub(r" {2,}", " ", joined).strip()
-    if not joined:
-        return "Steps of Tomorrow सूचना"
-    if len(joined) <= safe_max:
-        return joined
-    cut = joined[: safe_max - 3].rsplit(" ", 1)[0].rstrip(" |*")
-    if not cut:
-        cut = joined[: safe_max - 3]
-    compact = f"{cut}..."
-    if compact.count("*") % 2 == 1:
-        last_star = compact.rfind("*")
-        compact = compact[:last_star] + compact[last_star + 1 :]
-    return compact
-
-
-def _build_meta_whatsapp_attempts(
-    to_phone: str,
-    message: str,
-    *,
-    template_name: str = "steps_tomorrow_update_hi",
-    template_lang: str = "hi",
-) -> list[tuple[str, dict[str, Any]]]:
-    """Build ordered Meta Cloud API payloads (custom Hindi template -> full text -> hello_world)."""
-    attempts: list[tuple[str, dict[str, Any]]] = []
-    clean_tpl = template_name.strip()
-    clean_lang = template_lang.strip() or "hi"
-    hello_world_attempt: tuple[str, dict[str, Any]] = (
-        "template:hello_world",
-        {
-            "messaging_product": "whatsapp",
-            "to": to_phone,
-            "type": "template",
-            "template": {"name": "hello_world", "language": {"code": "en_US"}},
-        },
-    )
-    if clean_tpl == "hello_world":
-        return [hello_world_attempt]
-    if clean_tpl:
-        attempts.append(
-            (
-                f"template:{clean_tpl}",
-                {
-                    "messaging_product": "whatsapp",
-                    "to": to_phone,
-                    "type": "template",
-                    "template": {
-                        "name": clean_tpl,
-                        "language": {"code": clean_lang},
-                        "components": [
-                            {
-                                "type": "body",
-                                "parameters": [
-                                    {"type": "text", "text": _format_whatsapp_template_param(message)}
-                                ],
-                            }
-                        ],
-                    },
-                },
-            )
-        )
-    attempts.append(
-        (
-            "text",
-            {
-                "messaging_product": "whatsapp",
-                "to": to_phone,
-                "type": "text",
-                "text": {"preview_url": False, "body": message[:4000]},
-            },
-        )
-    )
-    attempts.append(hello_world_attempt)
-    return attempts
-
-
-def _send_meta_cloud_whatsapp(
-    token: str,
-    phone_id: str,
-    to_phone: str,
-    message: str,
-) -> dict[str, Any]:
-    """Send WhatsApp alert via Meta Cloud API with automatic template/text fallback."""
-    tpl_name = os.environ.get("WHATSAPP_CLOUD_TEMPLATE", "steps_tomorrow_update_hi")
-    tpl_lang = os.environ.get("WHATSAPP_CLOUD_TEMPLATE_LANG", "hi")
-    url = f"https://graph.facebook.com/v21.0/{phone_id}/messages"
-    headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
-    attempts = _build_meta_whatsapp_attempts(
-        to_phone,
-        message,
-        template_name=tpl_name,
-        template_lang=tpl_lang,
-    )
-    last_status = 0
-    last_error = ""
-    for mode, payload in attempts:
-        try:
-            resp = requests.post(url, headers=headers, json=payload, timeout=20)
-            last_status = resp.status_code
-            if resp.ok:
-                msg_id = ""
-                try:
-                    msg_id = str(resp.json().get("messages", [{}])[0].get("id", ""))
-                except (ValueError, IndexError, AttributeError):
-                    msg_id = ""
-                print(f"WHATSAPP_NOTIFY_OK [meta_cloud]: status={resp.status_code} mode={mode} id={msg_id}")
-                return {"provider": "meta_cloud", "ok": True, "status": resp.status_code, "mode": mode, "id": msg_id}
-            try:
-                err_obj = resp.json().get("error", {})
-                err_code = err_obj.get("code", "")
-                err_msg = str(err_obj.get("message", ""))[:140]
-                last_error = f"code={err_code} {err_msg}".strip()
-            except ValueError:
-                last_error = resp.text[:140]
-            print(f"WHATSAPP_NOTIFY_FALLBACK [meta_cloud]: mode={mode} status={resp.status_code} ({last_error})")
-        except Exception as exc:
-            print(f"WHATSAPP_NOTIFY_WARN [meta_cloud]: mode={mode} error={exc}")
-            return {"provider": "meta_cloud", "ok": False, "error": str(exc), "mode": mode}
-
-    print(f"WHATSAPP_NOTIFY_WARN [meta_cloud]: status={last_status} error={last_error}")
-    return {"provider": "meta_cloud", "ok": False, "status": last_status, "error": last_error}
-
-
-def send_whatsapp_notification(
-    message: str,
-    *,
-    event: str = "pipeline",
-    metadata: dict[str, Any] | None = None,
-) -> dict[str, Any]:
-    """Send WhatsApp alert via configured free CallMeBot, Meta Cloud API, or webhook."""
-    results: list[dict[str, Any]] = []
-
-    # 1. Free CallMeBot WhatsApp API
-    cb_phone = _clean_phone(os.environ.get("WHATSAPP_PHONE", ""))
-    cb_key = os.environ.get("WHATSAPP_CALLMEBOT_KEY", "").strip()
-    if cb_phone and cb_key:
-        try:
-            resp = requests.get(
-                "https://api.callmebot.com/whatsapp.php",
-                params={"phone": cb_phone, "text": message, "apikey": cb_key},
-                timeout=20,
-            )
-            ok = resp.ok and "error" not in resp.text.lower()
-            results.append({"provider": "callmebot", "ok": ok, "status": resp.status_code})
-            print(f"WHATSAPP_NOTIFY_{'OK' if ok else 'WARN'} [callmebot]: status={resp.status_code}")
-        except Exception as exc:
-            results.append({"provider": "callmebot", "ok": False, "error": str(exc)})
-            print(f"WHATSAPP_NOTIFY_WARN [callmebot]: {exc}")
-
-    # 2. Official Meta WhatsApp Cloud API
-    meta_token = os.environ.get("WHATSAPP_CLOUD_TOKEN", "").strip()
-    meta_phone_id = os.environ.get("WHATSAPP_PHONE_NUMBER_ID", "").strip()
-    meta_to = _clean_phone(os.environ.get("WHATSAPP_TO", "")) or cb_phone
-    if meta_token and meta_phone_id and meta_to:
-        results.append(_send_meta_cloud_whatsapp(meta_token, meta_phone_id, meta_to, message))
-
-    # 3. Generic Webhook (Make / n8n / Twilio bridge)
-    webhook_url = os.environ.get("WHATSAPP_WEBHOOK_URL", "").strip()
-    if webhook_url:
-        try:
-            resp = requests.post(
-                webhook_url,
-                json={"event": event, "message": message, "metadata": metadata or {}},
-                timeout=20,
-            )
-            results.append({"provider": "webhook", "ok": resp.ok, "status": resp.status_code})
-            print(f"WHATSAPP_NOTIFY_{'OK' if resp.ok else 'WARN'} [webhook]: status={resp.status_code}")
-        except Exception as exc:
-            results.append({"provider": "webhook", "ok": False, "error": str(exc)})
-            print(f"WHATSAPP_NOTIFY_WARN [webhook]: {exc}")
-
-    if not results:
-        print("WHATSAPP_NOTIFY_SKIPPED: no WHATSAPP_* secrets configured yet.")
-        return {"sent": False, "skipped": True, "providers": []}
-
-    return {"sent": any(r.get("ok") for r in results), "skipped": False, "providers": results}
-
-
 def _markdown_to_telegram_html(text: str) -> str:
     escaped = html_lib.escape(text)
+    escaped = re.sub(r"\*\*([^*]+)\*\*", r"<b>\1</b>", escaped)
     escaped = re.sub(r"\*([^*]+)\*", r"<b>\1</b>", escaped)
     escaped = re.sub(r"`([^`]+)`", r"<code>\1</code>", escaped)
     return escaped
@@ -738,6 +568,109 @@ def send_telegram_notification(
     return {"sent": any(r.get("ok") for r in results), "skipped": False, "providers": results}
 
 
+def send_telegram_video(
+    video_path: Path,
+    *,
+    caption: str = "",
+    thumb_path: Path | None = None,
+) -> dict[str, Any]:
+    """Send a rendered MP4 video directly to configured Telegram chat(s), compressing if >48 MB."""
+    token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+    raw_chats = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
+    if not token or not raw_chats or not video_path.exists():
+        print("TELEGRAM_VIDEO_SKIPPED: missing token/chat_id or video file.")
+        return {"sent": False, "skipped": True, "providers": []}
+
+    upload_path = video_path
+    temp_preview: Path | None = None
+    max_bytes = int(48.0 * 1024 * 1024)
+    if video_path.stat().st_size > max_bytes:
+        temp_preview = video_path.with_name(f"{video_path.stem}_tg_preview.mp4")
+        try:
+            subprocess.run(
+                [
+                    "ffmpeg",
+                    "-y",
+                    "-i",
+                    str(video_path),
+                    "-vf",
+                    "scale='min(720,iw)':-2",
+                    "-c:v",
+                    "libx264",
+                    "-preset",
+                    "veryfast",
+                    "-crf",
+                    "29",
+                    "-c:a",
+                    "aac",
+                    "-b:a",
+                    "96k",
+                    "-movflags",
+                    "+faststart",
+                    str(temp_preview),
+                ],
+                check=True,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.PIPE,
+                timeout=180,
+            )
+            if temp_preview.exists() and 0 < temp_preview.stat().st_size <= max_bytes:
+                upload_path = temp_preview
+        except Exception as exc:
+            print(f"TELEGRAM_VIDEO_COMPRESS_WARN: {exc}")
+
+    chat_ids = [c.strip() for c in raw_chats.split(",") if c.strip()]
+    results: list[dict[str, Any]] = []
+    cap_html = _markdown_to_telegram_html(caption)[:1000] if caption else ""
+    try:
+        for chat_id in chat_ids:
+            try:
+                sent_ok = False
+                last_status = 0
+                with upload_path.open("rb") as vf:
+                    files: dict[str, Any] = {"video": (video_path.name, vf, "video/mp4")}
+                    thumb_fh = thumb_path.open("rb") if (thumb_path and thumb_path.exists()) else None
+                    try:
+                        if thumb_fh is not None:
+                            files["thumbnail"] = (thumb_path.name, thumb_fh, "image/jpeg")
+                        resp = requests.post(
+                            f"https://api.telegram.org/bot{token}/sendVideo",
+                            data={
+                                "chat_id": chat_id,
+                                "caption": cap_html,
+                                "parse_mode": "HTML",
+                                "supports_streaming": "true",
+                            },
+                            files=files,
+                            timeout=180,
+                        )
+                        last_status = resp.status_code
+                        sent_ok = resp.ok
+                    finally:
+                        if thumb_fh is not None:
+                            thumb_fh.close()
+                if not sent_ok:
+                    with upload_path.open("rb") as df:
+                        resp_doc = requests.post(
+                            f"https://api.telegram.org/bot{token}/sendDocument",
+                            data={"chat_id": chat_id, "caption": (caption or "")[:1000]},
+                            files={"document": (video_path.name, df, "video/mp4")},
+                            timeout=180,
+                        )
+                        last_status = resp_doc.status_code
+                        sent_ok = resp_doc.ok
+                results.append({"provider": "telegram_video", "ok": sent_ok, "status": last_status, "chat_id": chat_id})
+                print(f"TELEGRAM_VIDEO_{'OK' if sent_ok else 'WARN'}: status={last_status}")
+            except Exception as exc:
+                results.append({"provider": "telegram_video", "ok": False, "error": str(exc), "chat_id": chat_id})
+                print(f"TELEGRAM_VIDEO_WARN: {exc}")
+    finally:
+        if temp_preview and temp_preview.exists():
+            temp_preview.unlink(missing_ok=True)
+
+    return {"sent": any(r.get("ok") for r in results), "skipped": False, "providers": results}
+
+
 def send_notifications(
     message: str,
     *,
@@ -745,12 +678,10 @@ def send_notifications(
     event: str = "pipeline",
     metadata: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Dispatch notifications via Telegram (and optional WhatsApp webhooks if configured)."""
-    del subject  # Email notifications intentionally removed per user preference
+    """Dispatch notifications via Telegram Bot."""
+    del subject  # Email & WhatsApp intentionally unused; Telegram is the sole channel
     tg_res = send_telegram_notification(message, event=event, metadata=metadata)
-    wa_res = send_whatsapp_notification(message, event=event, metadata=metadata)
     return {
-        "sent": bool(tg_res.get("sent") or wa_res.get("sent")),
+        "sent": bool(tg_res.get("sent")),
         "telegram": tg_res,
-        "whatsapp": wa_res,
     }

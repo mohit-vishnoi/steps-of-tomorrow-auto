@@ -1,13 +1,13 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet("help", "status", "setup", "auth", "channel", "videos", "verify", "upload", "update", "delete", "caption", "thumbnail")]
+    [ValidateSet("help", "status", "setup", "auth", "channel", "videos", "analytics", "verify", "upload", "update", "delete", "caption", "thumbnail")]
     [string]$Action,
 
     [string]$ClientSecretPath,
     [string]$ClientId,
     [string]$ClientSecret,
-    [switch]$IncludeAnalytics,
+    [switch]$IncludeAnalytics = $true,
     [switch]$NoBrowser,
 
     [int]$MaxResults = 10,
@@ -263,11 +263,9 @@ function Invoke-Auth {
     $scopes = @(
         "https://www.googleapis.com/auth/youtube.upload",
         "https://www.googleapis.com/auth/youtube.force-ssl",
-        "https://www.googleapis.com/auth/youtube.readonly"
+        "https://www.googleapis.com/auth/youtube.readonly",
+        "https://www.googleapis.com/auth/yt-analytics.readonly"
     )
-    if ($IncludeAnalytics) {
-        $scopes += "https://www.googleapis.com/auth/yt-analytics.readonly"
-    }
 
     $authUrl = "{0}?client_id={1}&redirect_uri={2}&response_type=code&scope={3}&code_challenge={4}&code_challenge_method=S256&access_type=offline&prompt=consent&state={5}" -f `
         $cfg.AuthUri,
@@ -550,7 +548,7 @@ function Invoke-ThumbnailUpload {
 
 switch ($Action) {
     "help" {
-        Write-Output "yt_api.ps1 Actions: status | setup | auth | channel | videos | upload | caption | thumbnail"
+        Write-Output "yt_api.ps1 Actions: status | setup | auth | channel | videos | analytics | verify | upload | update | caption | thumbnail | delete"
     }
     "status" {
         $hasSecret = Test-Path $SecretStorePath
@@ -613,6 +611,14 @@ switch ($Action) {
             }
         }
         ($rows | Format-Table -AutoSize | Out-String -Width 400).TrimEnd()
+    }
+    "analytics" {
+        $tok = Get-AccessToken
+        $endDt = (Get-Date).Date
+        $startDt = $endDt.AddDays(-28)
+        $uri = "https://youtubeanalytics.googleapis.com/v2/reports?ids=channel%3D%3DMINE&startDate=$($startDt.ToString('yyyy-MM-dd'))&endDate=$($endDt.ToString('yyyy-MM-dd'))&metrics=views,estimatedMinutesWatched,averageViewDuration,averageViewPercentage,subscribersGained,subscribersLost"
+        $res = Invoke-YtJsonGet $uri $tok
+        $res | ConvertTo-Json -Depth 6
     }
     "verify" {
         if (-not $VideoId) { throw "VideoId is required for -Action verify." }
