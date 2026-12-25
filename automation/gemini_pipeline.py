@@ -294,6 +294,16 @@ def fetch_trending_topics_context() -> dict[str, list[str]]:
     return signals
 
 
+def _is_fatal_auth_error(exc: Exception) -> bool:
+    low = str(exc).lower()
+    return any(tok in low for tok in ("api_key_invalid", "api key not valid", "permission_denied", "401", "403"))
+
+
+def _is_daily_quota_error(exc: Exception) -> bool:
+    low = str(exc).lower()
+    return any(tok in low for tok in ("per day", "daily", "requestsperday", "limit: 0"))
+
+
 def generate_episode_plan(
     api_key: str,
     profile: RenderProfile,
@@ -420,8 +430,11 @@ STRICT PRODUCTION & RETENTION RULES:
                 if raw_txt.startswith("```"):
                     raw_txt = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw_txt, flags=re.IGNORECASE | re.DOTALL).strip()
                 plan = json.loads(raw_txt)
-                if not plan.get("beats"):
-                    raise RuntimeError(f"Model {model} returned empty beats.")
+                beats = plan.get("beats") or []
+                if len(beats) != profile.target_beats or len({b.get("id") for b in beats if b.get("id")}) != profile.target_beats:
+                    raise RuntimeError(
+                        f"Model {model} returned {len(beats)} beat(s) instead of required {profile.target_beats}."
+                    )
 
                 if is_short:
                     for reb_try in range(2):
@@ -469,11 +482,18 @@ STRICT PRODUCTION & RETENTION RULES:
                         except Exception as rex:
                             print(f"SHORT_REBALANCE_WARN: {rex}")
                             break
+                    final_words = sum(len(str(b.get("hindi_narration", "")).split()) for b in plan["beats"])
+                    if final_words < SHORT_MIN_WORDS - 25 or final_words > SHORT_MAX_WORDS + 25:
+                        raise RuntimeError(
+                            f"Short word count remained wildly out of bounds ({final_words} words) on {model}."
+                        )
 
                 print(f"TEXT_MODEL_OK: {model}")
                 return plan
             except Exception as exc:
                 last_err = exc
+                if _is_fatal_auth_error(exc):
+                    raise RuntimeError(f"Gemini API authentication/key error: {exc}") from exc
                 print(f"TEXT_MODEL_RETRY ({model}): {exc}")
                 time.sleep(2)
         if round_idx == 0:
@@ -517,7 +537,10 @@ def _unary_tts(client: genai.Client, model: str, text: str, raw_wav: Path) -> No
     else:
         raw_pcm = raw_wav.with_suffix(".pcm")
         raw_pcm.write_bytes(audio_bytes)
-        run_ffmpeg(["-f", "s16le", "-ar", "24000", "-ac", "1", "-i", str(raw_pcm), str(raw_wav)])
+        try:
+            run_ffmpeg(["-f", "s16le", "-ar", "24000", "-ac", "1", "-i", str(raw_pcm), str(raw_wav)])
+        finally:
+            raw_pcm.unlink(missing_ok=True)
 
 
 async def _live_tts_batch(
@@ -595,7 +618,10 @@ async def _live_tts_batch(
                 raise RuntimeError(f"Live TTS produced empty audio for {beat_id}.")
             raw_pcm = raw_wav.with_suffix(".pcm")
             raw_pcm.write_bytes(bytes(pcm_buf))
-            run_ffmpeg(["-f", "s16le", "-ar", "24000", "-ac", "1", "-i", str(raw_pcm), str(raw_wav)])
+            try:
+                run_ffmpeg(["-f", "s16le", "-ar", "24000", "-ac", "1", "-i", str(raw_pcm), str(raw_wav)])
+            finally:
+                raw_pcm.unlink(missing_ok=True)
 
 
 async def _edge_tts_synthesize(text: str, raw_wav: Path, voice: str = "hi-IN-MadhurNeural") -> None:
@@ -604,26 +630,27 @@ async def _edge_tts_synthesize(text: str, raw_wav: Path, voice: str = "hi-IN-Mad
 
     raw_mp3 = raw_wav.with_suffix(".edge.mp3")
     comm = edge_tts.Communicate(text, voice)
-    await comm.save(str(raw_mp3))
-    run_ffmpeg(["-i", str(raw_mp3), "-ar", "24000", "-ac", "1", str(raw_wav)])
-    raw_mp3.unlink(missing_ok=True)
+    try:
+        await comm.save(str(raw_mp3))
+        run_ffmpeg(["-i", str(raw_mp3), "-ar", "24000", "-ac", "1", str(raw_wav)])
+    finally:
+        raw_mp3.unlink(missing_ok=True)
 
 
-def _edge_tts_batch(batch: list[tuple[str, str, Path]]) -> None:
-    for bid, text, raw_wav in batch:
-        ok = False
-        last_exc: Exception | None = None
-        for voice in ("hi-IN-MadhurNeural", "hi-IN-SwaraNeural"):
-            try:
+def _edge_tts_batch(batch: list[tuple[str, str, Path]], preferred_voice: str = TTS_LOCK_FALLBACK_VOICE) -> str:
+    """Synthesize a batch uniformly with a single locked voice (never mixing speakers mid-video)."""
+    voices = [preferred_voice] if preferred_voice == "hi-IN-SwaraNeural" else [TTS_LOCK_FALLBACK_VOICE, "hi-IN-SwaraNeural"]
+    last_exc: Exception | None = None
+    for voice in voices:
+        try:
+            for bid, text, raw_wav in batch:
                 asyncio.run(_edge_tts_synthesize(text, raw_wav, voice=voice))
                 print(f"TTS_EDGE_OK: {bid} via {voice}")
-                ok = True
-                break
-            except Exception as exc:
-                last_exc = exc
-                print(f"TTS_EDGE_WARN ({bid}, {voice}): {exc}")
-        if not ok:
-            raise RuntimeError(f"Tier-3 edge-tts failed for {bid}: {last_exc}")
+            return voice
+        except Exception as exc:
+            last_exc = exc
+            print(f"TTS_EDGE_WARN ({voice}): {exc}")
+    raise RuntimeError(f"Tier-3 edge-tts failed across all voices: {last_exc}")
 
 
 def _measure_wav_rms_db(wav_path: Path) -> float:
@@ -723,7 +750,9 @@ def synthesize_beats(
                 msg = str(exc)
                 low_msg = msg.lower()
                 print(f"TTS_UNARY_WARN ({bid}, {model}): {msg[:240]}")
-                if "per day" in low_msg or "daily" in low_msg:
+                if _is_fatal_auth_error(exc):
+                    raise RuntimeError(f"Gemini API authentication/key error in TTS: {exc}") from exc
+                if _is_daily_quota_error(exc):
                     exhausted_unary_models.add(model)
                     continue
                 if "429" in msg or "too_many_requests" in low_msg or "rate limit" in low_msg:
@@ -766,21 +795,8 @@ def synthesize_beats(
                     beat_voice_family[bid_ok] = "edge_madhur"
             time.sleep(1.2)
 
-    # Lock consistent narrator voice across the whole video if mixed providers occurred due to mid-run quota
-    families_used = set(beat_voice_family.values())
-    if len(families_used) > 1 and "edge_madhur" in families_used:
-        to_unify = [
-            (b["id"], b["hindi_narration"], beat_files[b["id"]][0])
-            for b in beats
-            if beat_voice_family.get(b["id"]) != "edge_madhur"
-        ]
-        if to_unify:
-            print(f"TTS_VOICE_UNIFY: unifying {len(to_unify)} beat(s) to {TTS_LOCK_FALLBACK_VOICE} for consistent voice")
-            _edge_tts_batch(to_unify)
-            for bid_u, _, _ in to_unify:
-                beat_voice_family[bid_u] = "edge_madhur"
-
-    results: list[dict[str, Any]] = []
+    # Run per-beat duration/amplitude integrity check BEFORE final narrator-voice unification
+    raw_durs: dict[str, float] = {}
     for b in beats:
         bid = b["id"]
         raw_wav, trim_wav, cond_wav = beat_files[bid]
@@ -793,10 +809,46 @@ def synthesize_beats(
                 f"TTS_INTEGRITY_RETRY: {bid} too short/quiet "
                 f"(dur={dur:.2f}s < {min_expected:.2f}s, rms={rms_db:.1f}dB); re-synthesizing cleanly"
             )
-            _edge_tts_batch([(bid, b["hindi_narration"], raw_wav)])
-            beat_voice_family[bid] = "edge_madhur"
-            dur = _condition_beat_wav(raw_wav, trim_wav, cond_wav)
-            rms_db = _measure_wav_rms_db(cond_wav)
+            retried_live = False
+            if beat_voice_family.get(bid) == "gemini_charon":
+                for live_model in TTS_LIVE_MODELS:
+                    try:
+                        asyncio.run(_live_tts_batch(api_key, live_model, [(bid, b["hindi_narration"], raw_wav)], voice_name=TTS_VOICE))
+                        dur = _condition_beat_wav(raw_wav, trim_wav, cond_wav)
+                        rms_db = _measure_wav_rms_db(cond_wav)
+                        if dur >= min_expected and rms_db >= -38.0:
+                            retried_live = True
+                            break
+                    except Exception:
+                        pass
+            if not retried_live:
+                _edge_tts_batch([(bid, b["hindi_narration"], raw_wav)])
+                beat_voice_family[bid] = "edge_madhur"
+                dur = _condition_beat_wav(raw_wav, trim_wav, cond_wav)
+        raw_durs[bid] = dur
+
+    # Lock consistent narrator voice across the whole video if mixed providers occurred due to mid-run quota/repairs
+    families_used = set(beat_voice_family.values())
+    if len(families_used) > 1 and "edge_madhur" in families_used:
+        to_unify = [
+            (b["id"], b["hindi_narration"], beat_files[b["id"]][0])
+            for b in beats
+            if beat_voice_family.get(b["id"]) != "edge_madhur"
+        ]
+        if to_unify:
+            print(f"TTS_VOICE_UNIFY: unifying {len(to_unify)} beat(s) to {TTS_LOCK_FALLBACK_VOICE} for consistent voice")
+            _edge_tts_batch(to_unify)
+            for bid_u, _, _ in to_unify:
+                beat_voice_family[bid_u] = "edge_madhur"
+                rw_u, tw_u, cw_u = beat_files[bid_u]
+                raw_durs[bid_u] = _condition_beat_wav(rw_u, tw_u, cw_u)
+
+    results: list[dict[str, Any]] = []
+    for b in beats:
+        bid = b["id"]
+        raw_wav, trim_wav, cond_wav = beat_files[bid]
+        dur = raw_durs.get(bid) or _condition_beat_wav(raw_wav, trim_wav, cond_wav)
+        rms_db = _measure_wav_rms_db(cond_wav)
         results.append(
             {
                 **b,
@@ -816,7 +868,7 @@ def re_synthesize_beats_fallback(
     beat_records: list[dict[str, Any]],
     target_beat_ids: list[str],
 ) -> list[str]:
-    """Re-synthesize any cut/silent beat via reliable neural Hindi fallback and clear cached words."""
+    """Re-synthesize any cut/silent beat via reliable neural Hindi fallback and preserve consistent metadata."""
     target_set = set(target_beat_ids)
     repaired: list[str] = []
     for rec in beat_records:
@@ -826,13 +878,14 @@ def re_synthesize_beats_fallback(
         raw_wav = Path(rec["raw_wav"])
         trim_wav = Path(rec["trim_wav"])
         cond_wav = Path(rec["cond_wav"])
-        _edge_tts_batch([(bid, rec["hindi_narration"], raw_wav)])
+        used_voice = _edge_tts_batch([(bid, rec["hindi_narration"], raw_wav)])
         dur = _condition_beat_wav(raw_wav, trim_wav, cond_wav)
         rec["duration"] = dur
         rec["rms_db"] = _measure_wav_rms_db(cond_wav)
+        rec["voice_family"] = "edge_swara" if used_voice == "hi-IN-SwaraNeural" else "edge_madhur"
         rec.pop("cached_words", None)
         repaired.append(bid)
-        print(f"AUDIO_BEAT_REPAIRED: {bid} -> {dur:.2f}s (rms={rec['rms_db']:.1f}dB)")
+        print(f"AUDIO_BEAT_REPAIRED: {bid} -> {dur:.2f}s (rms={rec['rms_db']:.1f}dB, voice={rec['voice_family']})")
     return repaired
 
 
@@ -945,7 +998,7 @@ def _build_karaoke_ass_line(
             word_cs = max(6, int(round(max(0.06, we - ws) * 100)))
             cursor_t = max(cursor_t, we)
             tok_idx += 1
-            prefix = f"{{\\k{lead_cs}}}" if lead_cs > 0 and p_idx == 0 and not out_lines else ""
+            prefix = f"{{\\k{lead_cs}}}" if lead_cs > 0 else ""
             safe_tok = tok.replace("{", "").replace("}", "")
             tagged_parts.append(f"{prefix}{{\\k{word_cs}}}{safe_tok}")
         out_lines.append(" ".join(tagged_parts))
@@ -988,7 +1041,14 @@ def _align_script_words(script_words: list[str], words: list[dict[str, Any]], be
 
     n_w = len(words)
     if n_s == n_w:
-        return [(w["start"], max(w["start"] + 0.08, w["end"])) for w in words]
+        out_eq: list[tuple[float, float]] = []
+        cur_eq = 0.0
+        for w in words:
+            ws = max(cur_eq, float(w.get("start", 0.0)))
+            we = max(ws + 0.08, float(w.get("end", ws + 0.08)))
+            out_eq.append((ws, we))
+            cur_eq = we
+        return out_eq
 
     norm_s = [_normalize_hindi_token(w) for w in script_words]
     norm_w = [_normalize_hindi_token(w["text"]) for w in words]
@@ -1006,19 +1066,25 @@ def _align_script_words(script_words: list[str], words: list[dict[str, Any]], be
 
     w_times: list[tuple[float, float]] = [(0.0, 0.0)] * n_s
     prev_si = -1
-    prev_time_end = words[0]["start"]
+    prev_time_end = max(0.0, float(words[0].get("start", 0.0)))
 
     for si in range(n_s + 1):
         is_end = si == n_s
         if is_end or si in anchors:
-            next_time_start = words[-1]["end"] if is_end else words[anchors[si]]["start"]
-            if not is_end:
-                wi_idx = anchors[si]
-                w_times[si] = (words[wi_idx]["start"], max(words[wi_idx]["start"] + 0.06, words[wi_idx]["end"]))
             gap_start = prev_si + 1
             gap_end = si - 1
+            n_gap = max(0, gap_end - gap_start + 1)
+            min_gap_dur = 0.05 * n_gap
+            if is_end:
+                tail_end = float(words[-1].get("end", 0.0))
+                fallback_end = max(prev_time_end + min_gap_dur, beat_dur - 0.16)
+                anchor_start = tail_end if tail_end > prev_time_end + min_gap_dur else fallback_end
+            else:
+                wi_idx = anchors[si]
+                anchor_start = max(prev_time_end + min_gap_dur, float(words[wi_idx].get("start", prev_time_end)))
+
             if gap_end >= gap_start:
-                span_dur = max(0.05, next_time_start - prev_time_end)
+                span_dur = max(min_gap_dur, anchor_start - prev_time_end)
                 weights = [max(2.0, float(len(script_words[g]))) for g in range(gap_start, gap_end + 1)]
                 sum_w = sum(weights)
                 t_cur = prev_time_end
@@ -1026,9 +1092,13 @@ def _align_script_words(script_words: list[str], words: list[dict[str, Any]], be
                     sl = span_dur * (wt / sum_w)
                     w_times[gap_start + idx] = (t_cur, t_cur + sl)
                     t_cur += sl
+
             if not is_end:
+                wi_idx = anchors[si]
+                we = max(anchor_start + 0.06, float(words[wi_idx].get("end", anchor_start + 0.06)))
+                w_times[si] = (anchor_start, we)
                 prev_si = si
-                prev_time_end = w_times[si][1]
+                prev_time_end = we
     return w_times
 
 
@@ -1090,20 +1160,46 @@ def build_dialogue_and_subtitles(
             words = _transcribe_beat(client, Path(b["trim_wav"]))
             print(f"TRANSCRIBE_DONE: {b['id']} words={len(words)}")
 
-            # Verify full dialogue coverage — detect truncated TTS sentences before merging audio
+            # Verify full dialogue coverage — detect truncated TTS sentences (accounting for 160ms apad tail)
             dur_check = float(b["duration"])
+            spoken_dur = max(0.2, dur_check - 0.16)
             if words and len(script_words) >= 6:
                 ratio = len(words) / float(len(script_words))
                 tail_end = max(float(w.get("end", 0.0)) for w in words)
-                hard_tail_cut = tail_end >= dur_check - 0.03 and ratio < 0.85
+                hard_tail_cut = tail_end >= spoken_dur - 0.04 and ratio < 0.85
                 if ratio < 0.62 or hard_tail_cut:
                     print(
                         f"DIALOGUE_CUTOFF_DETECTED ({b['id']}): spoken={len(words)}/{len(script_words)} "
-                        f"ratio={ratio:.2f} tail={tail_end:.2f}/{dur_check:.2f}s -> re-synthesizing!"
+                        f"ratio={ratio:.2f} tail={tail_end:.2f}/{spoken_dur:.2f}s -> re-synthesizing!"
                     )
-                    re_synthesize_beats_fallback([b], [b["id"]])
+                    repaired_live = False
+                    if b.get("voice_family") == "gemini_charon":
+                        for live_model in TTS_LIVE_MODELS:
+                            try:
+                                asyncio.run(
+                                    _live_tts_batch(
+                                        api_key,
+                                        live_model,
+                                        [(b["id"], b["hindi_narration"], Path(b["raw_wav"]))],
+                                        voice_name=TTS_VOICE,
+                                    )
+                                )
+                                new_dur = _condition_beat_wav(
+                                    Path(b["raw_wav"]), Path(b["trim_wav"]), Path(b["cond_wav"])
+                                )
+                                new_words = _transcribe_beat(client, Path(b["trim_wav"]))
+                                if len(new_words) >= max(len(words) + 1, int(len(script_words) * 0.72)):
+                                    b["duration"] = new_dur
+                                    b["rms_db"] = _measure_wav_rms_db(Path(b["cond_wav"]))
+                                    words = new_words
+                                    repaired_live = True
+                                    break
+                            except Exception:
+                                pass
+                    if not repaired_live:
+                        re_synthesize_beats_fallback([b], [b["id"]])
+                        words = _transcribe_beat(client, Path(b["trim_wav"]))
                     repaired_dialogue_beats.append(b["id"])
-                    words = _transcribe_beat(client, Path(b["trim_wav"]))
                     print(f"DIALOGUE_REPAIRED ({b['id']}): words={len(words)}, dur={b['duration']:.2f}s")
             b["cached_words"] = words
 

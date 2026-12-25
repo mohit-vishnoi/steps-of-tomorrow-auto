@@ -13,8 +13,9 @@ on:
     - cron: '43 3 * * *'  # 09:13 AM IST
     - cron: '23 5 * * *'  # 10:53 AM IST
     - cron: '41 7 * * *'  # 01:11 PM IST
-    # 2 staggered off-peak night summary windows (09:13 PM & 09:47 PM IST) for daily recap email/alert
+    # 3 staggered off-peak night summary windows (09:13 PM, 09:37 PM & 09:47 PM IST) for daily recap alert
     - cron: '43 15 * * *' # 09:13 PM IST
+    - cron: '07 16 * * *' # 09:37 PM IST
     - cron: '17 16 * * *' # 09:47 PM IST
   workflow_dispatch:
     inputs:

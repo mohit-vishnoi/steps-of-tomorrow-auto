@@ -21,6 +21,7 @@ from .config import (
     SHORT_PROFILE,
 )
 from .gemini_pipeline import (
+    _align_script_words,
     _build_karaoke_ass_line,
     _condition_beat_wav,
     _detect_subtitle_font,
@@ -28,7 +29,13 @@ from .gemini_pipeline import (
     _parse_rss_titles,
     run_ffmpeg,
 )
-from .media_builder import _build_mood_sfx_bank, mix_master_audio, render_final_video, verify_rendered_video
+from .media_builder import (
+    _build_mood_sfx_bank,
+    _validate_audio_file,
+    mix_master_audio,
+    render_final_video,
+    verify_rendered_video,
+)
 from .notifier import (
     _markdown_to_telegram_html,
     format_episode_started_message,
@@ -40,6 +47,7 @@ from .notifier import (
     send_telegram_notification,
 )
 from .run_pipeline import _decide_run_kinds, _pick_sunday_long_publish_at, _should_run_night_summary
+from .self_heal import _humanize_failure_hindi
 from .youtube_client import YouTubeClient, YouTubeCredentials
 
 
@@ -164,12 +172,34 @@ def run_self_audit(check_youtube: bool = False) -> dict[str, Any]:
     ]:
         _assert(not _has_emoji(sample_txt), f"Unexpected emoji in {sample_name}: {sample_txt}")
 
+    # Verify non-monotonic / out-of-order ASR fallback stays strictly monotonic and rejects invalid audio files
+    aligned_spans = _align_script_words(
+        ["कदम", "आगे", "बढ़ाओ", "सपने", "सच", "होंगे"],
+        [
+            {"text": "कदम", "start": 0.5, "end": 1.2},
+            {"text": "बढ़ाओ", "start": 0.9, "end": 1.1},
+            {"text": "होंगे", "start": 0.0, "end": 0.0},
+        ],
+        beat_dur=3.2,
+    )
+    _assert(len(aligned_spans) == 6, f"Aligned count mismatch: {aligned_spans}")
+    for i in range(len(aligned_spans)):
+        _assert(aligned_spans[i][1] > aligned_spans[i][0], f"Zero/negative span: {aligned_spans}")
+        if i > 0:
+            _assert(aligned_spans[i][0] >= aligned_spans[i - 1][1] - 1e-6, f"Non-monotonic alignment: {aligned_spans}")
+    _assert("YouTube" in _humanize_failure_hindi("invalid_grant error"), "Failure humanizer invalid")
+    _assert(not _has_emoji(_humanize_failure_hindi("Traceback: timeout occurred")), "Failure humanizer contained emoji")
+
     # 3. Audio conditioning no-cut preservation + broadcast mix + QA positive/negative verification
     audit_dir = ROOT_DIR / "build_tmp" / "_self_audit"
     if audit_dir.exists():
         shutil.rmtree(audit_dir, ignore_errors=True)
     audit_dir.mkdir(parents=True, exist_ok=True)
     try:
+        bad_audio_file = audit_dir / "bad_audio.mp3"
+        bad_audio_file.write_bytes(b"NOT_AN_AUDIO_FILE" * 100)
+        _assert(not _validate_audio_file(bad_audio_file, 1.0, 60.0), "Corrupt audio file was not rejected")
+
         raw_tone = audit_dir / "tone_raw.wav"
         trim_tone = audit_dir / "tone_trim.wav"
         cond_tone = audit_dir / "tone_cond.wav"

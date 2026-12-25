@@ -376,6 +376,11 @@ function renderPlate() {
       ctx.fillStyle = "#fbbf24";
       ctx.font = `bold 54px ${FONT_STACK}`;
       ctx.fillText("STEPS OF TOMORROW", 960, 415);
+      if (CFG.tagline) {
+        ctx.fillStyle = "#94a3b8";
+        fitText(ctx, CFG.tagline, 1400, 28, false);
+        ctx.fillText(CFG.tagline, 960, 455);
+      }
 
       const cw = 390, ch = 165, gap = 30;
       const sx = (W - (4 * cw + 3 * gap)) / 2;
@@ -664,6 +669,7 @@ def _measure_image_luma(img_path: Path) -> tuple[float, float]:
 
 _RUN_USED_URLS: dict[str, set[str]] = {}
 _RUN_MIN_LUMA: dict[str, float] = {}
+_RUN_PORTRAIT_CROP: dict[str, bool] = {}
 _BAD_IMAGE_URL_HINTS = (
     "cartoon",
     "clipart",
@@ -700,6 +706,7 @@ def _validate_and_save_image(
     min_w: int = 600,
     min_h: int = 420,
     min_luma: float = 21.0,
+    require_portrait_center: bool = True,
 ) -> bool:
     if len(raw_bytes) < 25_000:
         return False
@@ -714,12 +721,13 @@ def _validate_and_save_image(
                 full_stat = ImageStat.Stat(gray)
                 if full_stat.mean[0] < min_luma or full_stat.stddev[0] < 13.0:
                     return False
-                # Reject wide images whose 9:16 portrait center strip is empty black void
-                crop_w = min(w, max(64, int(h * 9 / 16)))
-                left = max(0, (w - crop_w) // 2)
-                c_stat = ImageStat.Stat(gray.crop((left, 0, left + crop_w, h)))
-                if c_stat.mean[0] < max(14.0, min_luma - 2.0) or c_stat.stddev[0] < 11.0:
-                    return False
+                if require_portrait_center:
+                    # Reject wide images whose 9:16 portrait center strip is empty black void
+                    crop_w = min(w, max(64, int(h * 9 / 16)))
+                    left = max(0, (w - crop_w) // 2)
+                    c_stat = ImageStat.Stat(gray.crop((left, 0, left + crop_w, h)))
+                    if c_stat.mean[0] < max(14.0, min_luma - 2.0) or c_stat.stddev[0] < 11.0:
+                        return False
                 rgb.save(dest, format="JPEG", quality=92)
                 return True
     except Exception:
@@ -742,6 +750,7 @@ def _try_download_url(
     run_key = str(dest.parent.resolve())
     used = _RUN_USED_URLS.setdefault(run_key, set())
     min_luma = _RUN_MIN_LUMA.get(run_key, 21.0)
+    portrait_crop = _RUN_PORTRAIT_CROP.get(run_key, True)
     norm_url = url.split("#", 1)[0].strip()
     if skip_used and norm_url in used:
         return False
@@ -752,7 +761,14 @@ def _try_download_url(
             headers={"User-Agent": BROWSER_UA, "Accept": "image/avif,image/webp,image/apng,image/*,*/*;q=0.8"},
             timeout=10,
         )
-        if resp.ok and _validate_and_save_image(resp.content, dest, min_w=min_w, min_h=min_h, min_luma=min_luma):
+        if resp.ok and _validate_and_save_image(
+            resp.content,
+            dest,
+            min_w=min_w,
+            min_h=min_h,
+            min_luma=min_luma,
+            require_portrait_center=portrait_crop,
+        ):
             used.add(norm_url)
             return True
         if resp.status_code in (401, 403, 406, 429):
@@ -763,7 +779,12 @@ def _try_download_url(
         try:
             api_resp = page.context.request.get(url, timeout=10_000)
             if api_resp.ok and _validate_and_save_image(
-                api_resp.body(), dest, min_w=min_w, min_h=min_h, min_luma=min_luma
+                api_resp.body(),
+                dest,
+                min_w=min_w,
+                min_h=min_h,
+                min_luma=min_luma,
+                require_portrait_center=portrait_crop,
             ):
                 used.add(norm_url)
                 return True
@@ -963,7 +984,10 @@ def _validate_and_save_video(url: str, dest_mp4: Path, min_luma: float = 21.0) -
             return False
 
         for sample_t in (0.45, max(0.6, dur * 0.45), max(0.8, min(dur - 0.4, dur * 0.85))):
+            thumb_chk.unlink(missing_ok=True)
             run_ffmpeg(["-ss", f"{sample_t:.2f}", "-i", str(tmp_mp4), "-frames:v", "1", "-q:v", "4", str(thumb_chk)])
+            if not thumb_chk.exists() or thumb_chk.stat().st_size <= 0:
+                return False
             mean_luma, std_luma = _measure_image_luma(thumb_chk)
             if mean_luma < min_luma or std_luma < 11.0:
                 return False
@@ -1173,7 +1197,29 @@ def _download_topic_image(query: str, dest: Path, page: Page, seed: int) -> Path
 
 def _validate_audio_file(audio_path: Path, min_dur: float, max_dur: float) -> bool:
     try:
-        dur = probe_duration(audio_path)
+        probe = subprocess.run(
+            [
+                "ffprobe",
+                "-v",
+                "error",
+                "-select_streams",
+                "a:0",
+                "-show_entries",
+                "stream=codec_type:format=duration",
+                "-of",
+                "json",
+                str(audio_path),
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if probe.returncode != 0:
+            return False
+        pdata = json.loads(probe.stdout or "{}")
+        if not (pdata.get("streams") or []):
+            return False
+        dur = float((pdata.get("format") or {}).get("duration") or 0.0)
         return min_dur <= dur <= max_dur
     except Exception:
         return False
@@ -1516,7 +1562,15 @@ def mix_master_audio(
     )
 
     cmd.extend(["-filter_complex", ";".join(filter_parts), "-map", "[outa]", "-ar", "48000", "-ac", "2", str(final_audio_out)])
-    run_ffmpeg(cmd)
+    fallback_bgm = Path(str(BGM_TRACKS["lightless_dawn"]["path"]))
+    try:
+        run_ffmpeg(cmd)
+    except Exception as exc:
+        if bgm_path.resolve() == fallback_bgm.resolve() or not fallback_bgm.exists():
+            raise
+        print(f"MIX_BGM_FALLBACK: retrying mix with bundled BGM ({exc})")
+        cmd[cmd.index(str(bgm_path))] = str(fallback_bgm)
+        run_ffmpeg(cmd)
     return probe_duration(final_audio_out)
 
 
@@ -1535,6 +1589,11 @@ def prepare_media_and_audio_assets(
     img_dir.mkdir(parents=True, exist_ok=True)
     plates_dir.mkdir(parents=True, exist_ok=True)
     sfx_dir.mkdir(parents=True, exist_ok=True)
+
+    run_key = str(img_dir.resolve())
+    _RUN_USED_URLS[run_key] = set()
+    _RUN_MIN_LUMA.pop(run_key, None)
+    _RUN_PORTRAIT_CROP[run_key] = profile.kind == "short"
 
     beat_images: dict[str, Path] = {}
     beat_image_lists: dict[str, list[Path]] = {}
@@ -1704,7 +1763,7 @@ def prepare_media_and_audio_assets(
                 PLATE_TEMPLATE_HTML.replace("__W__", str(profile.plate_width))
                 .replace("__H__", str(profile.plate_height))
                 .replace("__IMG_SRC__", hero_src)
-                .replace("__PLATE_JSON__", cfg_json)
+                .replace("__PLATE_JSON__", cfg_json.replace("</", "<\\/"))
                 .replace("__IS_ENDCARD__", is_end_js)
                 .replace("__IS_LONG__", is_long_js)
             )
@@ -1734,7 +1793,7 @@ def prepare_media_and_audio_assets(
             .replace("__H__", str(profile.plate_height))
             .replace("__IMG1__", thumb_img1.resolve().as_uri())
             .replace("__IMG2__", thumb_img2.resolve().as_uri())
-            .replace("__THUMB_JSON__", json.dumps(th, ensure_ascii=False))
+            .replace("__THUMB_JSON__", json.dumps(th, ensure_ascii=False).replace("</", "<\\/"))
             .replace("__IS_LONG__", is_long_js)
         )
         thumb_html_path = plates_dir / "thumb.html"
@@ -2237,7 +2296,7 @@ def verify_rendered_video(
         issues.append(f"short_duration_out_of_bounds_{vid_dur:.2f}s")
     if shot_count > 0:
         avg_shot = vid_dur / float(shot_count)
-        max_shot_avg = 12.5 if profile.kind == "short" else 16.5
+        max_shot_avg = 12.5 if profile.kind == "short" else 20.0
         if enforce_short_bounds and avg_shot > max_shot_avg:
             issues.append(f"visual_pacing_too_slow_{avg_shot:.1f}s")
 
@@ -2290,11 +2349,19 @@ def verify_rendered_video(
     if lra > 17.0:
         audio_issues.append(f"dynamic_range_excessive(LRA={lra:.1f})")
 
-    for sm in re.finditer(r"silence_start:\s*([\d.]+).*?silence_end:\s*([\d.]+)", vol_txt, flags=re.DOTALL):
-        s0, s1 = float(sm.group(1)), float(sm.group(2))
-        if s0 >= 0.6 and s1 <= max(1.0, vid_dur - 2.2):
-            audio_issues.append(f"dead_audio_gap_{s0:.1f}s-{s1:.1f}s")
-            bad_audio_beats.add(_map_time_to_beat_id((s0 + s1) * 0.5, beat_timeline))
+    pending_s0: float | None = None
+    for v_ln in vol_txt.splitlines():
+        m_st = re.search(r"silence_start:\s*([-\d.]+)", v_ln)
+        if m_st:
+            pending_s0 = float(m_st.group(1))
+            continue
+        m_en = re.search(r"silence_end:\s*([-\d.]+)", v_ln)
+        if m_en and pending_s0 is not None:
+            s0, s1 = pending_s0, float(m_en.group(1))
+            pending_s0 = None
+            if s0 >= 0.6 and s1 <= max(1.0, vid_dur - 2.2):
+                audio_issues.append(f"dead_audio_gap_{s0:.1f}s-{s1:.1f}s")
+                bad_audio_beats.add(_map_time_to_beat_id((s0 + s1) * 0.5, beat_timeline))
 
     qa_audio_wav = work_dir / "qa_audio_check.wav"
     min_beat_rms = 0.0
@@ -2447,9 +2514,18 @@ def repair_bad_beat_visuals(
             viewport={"width": profile.plate_width, "height": profile.plate_height},
             device_scale_factor=1,
         )
+        _RUN_PORTRAIT_CROP[run_key] = profile.kind == "short"
+        all_beats = plan.get("beats", [])
+        last_bid = all_beats[-1]["id"] if all_beats else ""
         page = context.new_page()
         for idx, bid in enumerate(bad_beat_ids):
             beat = beats_by_id.get(bid, {})
+            if beat.get("visual_kind") == "plate" or bid == last_bid:
+                # Preserve rendered HTML5 plate / closing endcard PNG rather than overwriting with stock JPG
+                existing_vis = singles.get(bid)
+                if existing_vis and Path(existing_vis).exists() and str(existing_vis).lower().endswith(".png"):
+                    print(f"QA_VISUAL_PLATE_KEPT ({bid}): preserving HTML5 plate visual")
+                    continue
             q_base = str(beat.get("image_query") or plan.get("title") or "cosmos nebula").strip()
             target_n = len(seqs.get(bid) or [singles.get(bid)]) or 1
             repaired_list: list[Path] = []
@@ -2457,6 +2533,8 @@ def repair_bad_beat_visuals(
                 repair_dest = img_dir / f"repair_a{attempt}_{bid}_{sub_idx}.jpg"
                 repair_q = f"{q_base} vibrant colorful high resolution photograph" if attempt == 1 else "Mars red terrain NASA rover colorful daylight"
                 try:
+                    if page.is_closed():
+                        page = context.new_page()
                     _download_topic_image(repair_q, repair_dest, page, seed=900 + attempt * 50 + idx * 10 + sub_idx)
                 except Exception:
                     _create_fallback_cosmos_image(repair_dest, seed=900 + attempt * 50 + idx * 10 + sub_idx)

@@ -107,8 +107,8 @@ def _validate_python_repo() -> bool:
             sys.executable,
             "-c",
             (
-                "import automation.config, automation.youtube_client, "
-                "automation.gemini_pipeline, automation.media_builder, automation.run_pipeline"
+                "import automation.config, automation.youtube_client, automation.notifier, "
+                "automation.gemini_pipeline, automation.media_builder, automation.run_pipeline, automation.self_audit"
             ),
         ],
         cwd=str(ROOT_DIR),
@@ -191,6 +191,24 @@ def _create_alert_issue(title: str, body: str) -> None:
         pass
 
 
+def _humanize_failure_hindi(log_tail: str) -> str:
+    """Convert raw failure tracebacks into clear, emoji-free pure Hindi diagnostics."""
+    low = (log_tail or "").lower()
+    if "invalid_grant" in low or "oauth" in low:
+        return "YouTube खाते का लॉगिन टोकन समाप्त हो गया है या मान्य नहीं रहा। कृपया Google Cloud OAuth से नया टोकन बनाकर GitHub Secrets में अपडेट करें।"
+    if "uploadlimitexceeded" in low:
+        return "आपके YouTube चैनल की दैनिक वीडियो अपलोड सीमा आज पूरी हो चुकी है। तैयार किया गया वीडियो सुरक्षित है और अगली सीमा खुलने पर स्वतः अपलोड किया जा सकेगा।"
+    if "api_key_invalid" in low or "api key not valid" in low or "gemini_api_key" in low:
+        return "Gemini API कुंजी अमान्य है या सेट नहीं की गई है। कृपया GitHub Secrets में GEMINI_API_KEY जांचें।"
+    if "429" in low or "resource_exhausted" in low or "quota" in low:
+        return "AI सेवा की तात्कालिक उपयोग सीमा अस्थायी रूप से पूरी हो गई थी। अगला निर्धारित समय स्वतः पुनः प्रयास करेगा।"
+    if "failed broadcast audio/frame qa" in low or "video_qa_fail" in low:
+        return "वीडियो निर्माण के दौरान दृश्य या ध्वनि गुणवत्ता जांच में एक त्रुटि मिली जिसे स्वतः सुधार प्रयास भी ठीक नहीं कर पाए।"
+    if "timeout" in low or "timed out" in low or "connection" in low:
+        return "बाहरी नेटवर्क या मीडिया सर्वर से संपर्क करने में अत्यधिक समय लगने के कारण कार्य बाधित हुआ।"
+    return "स्वचालित वीडियो निर्माण प्रक्रिया में एक अप्रत्याशित तकनीकी व्यवधान आ गया है। पूरा विवरण देखने के लिए नीचे दिए गए लॉग लिंक की जांच करें।"
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Diagnose and self-heal automation failures.")
     parser.add_argument("--log-file", default="/tmp/pipeline.log")
@@ -217,7 +235,7 @@ def main() -> int:
         if srv and repo and rid:
             run_url = f"{srv}/{repo}/actions/runs/{rid}"
         send_notifications(
-            format_failure_whatsapp_message(tail[-350:], run_url=run_url),
+            format_failure_whatsapp_message(_humanize_failure_hindi(tail), run_url=run_url),
             event="failure",
         )
         return 1
