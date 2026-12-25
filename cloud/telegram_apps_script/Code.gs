@@ -1746,6 +1746,11 @@ function toolWorkflowRunsAndState_(args) {
   var limit = Math.min(Math.max(Number(args.limit || 10), 1), 25);
   var headers = getGithubHeaders_(false);
 
+  var dispatchHistory = [];
+  try {
+    dispatchHistory = JSON.parse(PropertiesService.getScriptProperties().getProperty("LAST_DISPATCH_HISTORY") || "[]") || [];
+  } catch (e) {}
+
   var runs = [];
   try {
     var rResp = UrlFetchApp.fetch("https://api.github.com/repos/" + repo + "/actions/runs?per_page=" + limit, {
@@ -1755,16 +1760,42 @@ function toolWorkflowRunsAndState_(args) {
     if (rResp.getResponseCode() === 200) {
       var list = JSON.parse(rResp.getContentText()).workflow_runs || [];
       runs = list.map(function (r) {
+        var rCreatedMs = r.created_at ? new Date(r.created_at).getTime() : 0;
+        var matchedInputs = null;
+        for (var di = 0; di < dispatchHistory.length; di++) {
+          var dh = dispatchHistory[di];
+          if (dh && dh.run_id && Number(dh.run_id) === Number(r.id)) {
+            matchedInputs = dh.inputs || null;
+            break;
+          }
+        }
+        if (!matchedInputs && rCreatedMs && r.event === "workflow_dispatch") {
+          for (var dj = 0; dj < dispatchHistory.length; dj++) {
+            var dh2 = dispatchHistory[dj];
+            if (dh2 && dh2.dispatched_ms && Math.abs(rCreatedMs - Number(dh2.dispatched_ms)) < 240000) {
+              matchedInputs = dh2.inputs || null;
+              break;
+            }
+          }
+        }
         var row = {
           id: r.id,
-          name: r.name,
-          event: r.event,
-          status: r.status,
-          conclusion: r.conclusion,
+          run_number: r.run_number || "",
+          name: r.name || "Steps of Tomorrow Auto Producer",
+          display_title: r.display_title || r.name || "Steps of Tomorrow Auto Producer",
+          event: r.event || "",
+          actor: (r.triggering_actor && r.triggering_actor.login) || (r.actor && r.actor.login) || "",
+          head_branch: r.head_branch || "main",
+          status: r.status || "",
+          conclusion: r.conclusion || "",
           created_ist: fmtIst_(r.created_at),
-          url: r.html_url
+          created_at_ist: fmtIst_(r.created_at),
+          updated_at_ist: fmtIst_(r.updated_at),
+          url: r.html_url,
+          html_url: r.html_url,
+          inputs: matchedInputs
         };
-        if (r.status === "queued" || r.status === "in_progress") {
+        if (["queued", "in_progress", "pending", "waiting", "requested"].indexOf(r.status) !== -1) {
           try {
             var jResp = UrlFetchApp.fetch("https://api.github.com/repos/" + repo + "/actions/runs/" + r.id + "/jobs", {
               headers: headers,
@@ -1773,8 +1804,16 @@ function toolWorkflowRunsAndState_(args) {
             if (jResp.getResponseCode() === 200) {
               var jobs = JSON.parse(jResp.getContentText()).jobs || [];
               if (jobs.length > 0 && Array.isArray(jobs[0].steps)) {
-                var active = jobs[0].steps.filter(function (s) { return s.status === "in_progress"; });
+                var allSteps = jobs[0].steps;
+                var active = allSteps.filter(function (s) { return s.status === "in_progress"; });
+                var doneSteps = allSteps.filter(function (s) { return s.status === "completed"; });
                 row.active_step = active.length ? active[0].name : "";
+                row.active_step_number = active.length ? active[0].number : 0;
+                row.completed_steps = doneSteps.length;
+                row.total_steps = allSteps.length;
+                row.progress_pct = allSteps.length ? Math.min(95, Math.max(12, Math.round(((doneSteps.length + (active.length ? 0.5 : 0)) / allSteps.length) * 100))) : 15;
+              } else {
+                row.progress_pct = r.status === "pending" || r.status === "queued" ? 10 : 25;
               }
             }
           } catch (je) {}
@@ -1798,7 +1837,7 @@ function toolWorkflowRunsAndState_(args) {
     }
   } catch (e) {}
 
-  return { ok: true, repo: repo, daily_notify_state: notifyState, recent_topic_history: history, workflow_runs: runs };
+  return { ok: true, repo: repo, daily_notify_state: notifyState, recent_topic_history: history, workflow_runs: runs, recent_runs: runs };
 }
 
 function toolInspectWorkflowFile_(args) {
@@ -1917,6 +1956,14 @@ function toolTriggerVideoWorkflow_(args) {
         runUrl = list[0].html_url || runUrl;
       }
     }
+  } catch (e) {}
+
+  try {
+    var dhProps = PropertiesService.getScriptProperties();
+    var dhList = [];
+    try { dhList = JSON.parse(dhProps.getProperty("LAST_DISPATCH_HISTORY") || "[]") || []; } catch (e) {}
+    dhList.unshift({ run_id: runId || 0, dispatched_ms: Date.now(), inputs: inputs });
+    dhProps.setProperty("LAST_DISPATCH_HISTORY", JSON.stringify(dhList.slice(0, 12)));
   } catch (e) {}
 
   return { ok: true, dispatched: true, run_id: runId, run_url: runUrl, inputs: inputs };

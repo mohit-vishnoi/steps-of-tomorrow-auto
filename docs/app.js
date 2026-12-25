@@ -466,20 +466,78 @@
     renderLiveBanner(snap);
   }
 
+  function getWorkflowRuns(snap) {
+    return (snap && snap.workflow && (snap.workflow.workflow_runs || snap.workflow.recent_runs)) || [];
+  }
+
+  function isRunActive(r) {
+    return r && ["in_progress", "queued", "pending", "waiting", "requested"].indexOf(r.status) !== -1;
+  }
+
+  function formatWorkflowInputsChips(r) {
+    const chips = [];
+    chips.push({ lbl: "Run ID", val: "#" + (r.id || "--") });
+    if (r.event) chips.push({ lbl: "Trigger", val: r.event });
+    if (r.actor) chips.push({ lbl: "Actor", val: r.actor });
+    const inp = r.inputs;
+    if (inp && typeof inp === "object") {
+      if (inp.video_type) chips.push({ lbl: "Format", val: String(inp.video_type).toUpperCase() });
+      chips.push({ lbl: "Topic", val: inp.topic ? inp.topic : "AI Auto Discovery" });
+      if (inp.audit_only === "true") chips.push({ lbl: "Mode", val: "QA Audit Only" });
+      else if (inp.night_summary === "true") chips.push({ lbl: "Mode", val: "Night Recap" });
+      else if (inp.dry_run === "true") chips.push({ lbl: "Mode", val: "Test Preview Only" });
+      else if (inp.publish_now === "true") chips.push({ lbl: "Mode", val: "Publish Immediately" });
+      else if (inp.publish_at) chips.push({ lbl: "Schedule IST", val: inp.publish_at });
+      else chips.push({ lbl: "Viral Time IST", val: inp.viral_time_ist || "auto" });
+      if (inp.auto_bgm !== undefined) chips.push({ lbl: "Fresh BGM", val: inp.auto_bgm === "true" ? "Yes" : "Studio" });
+      if (inp.force_run !== undefined) chips.push({ lbl: "Override Check", val: inp.force_run === "true" ? "Yes" : "No" });
+      if (inp.send_to_telegram === "true") chips.push({ lbl: "Send MP4", val: "Telegram + Web" });
+      if (inp.notify_lang) chips.push({ lbl: "Alerts", val: String(inp.notify_lang).toUpperCase() });
+    }
+    return chips;
+  }
+
   function renderLiveBanner(snap) {
     const banner = $("live-job-banner");
     if (!banner || !snap || !snap.workflow) return;
-    const runs = snap.workflow.recent_runs || [];
-    const active = runs.find(function (r) { return r.status === "in_progress" || r.status === "queued"; });
+    const runs = getWorkflowRuns(snap);
+    const active = runs.find(isRunActive);
     if (!active) {
       setVisible(banner, false);
       return;
     }
     setVisible(banner, true);
-    if ($("live-job-title-text")) $("live-job-title-text").textContent = active.display_title || "Workflow in progress";
-    if ($("live-job-detail")) $("live-job-detail").textContent = (active.status === "queued" ? "Queued on GitHub Actions" : "Running active stage") + (active.created_at_ist ? " • Started " + active.created_at_ist : "");
-    if ($("live-job-link")) $("live-job-link").href = active.html_url || "#";
-    const pct = active.status === "queued" ? 20 : 62;
+    const stLabel = active.status === "pending" || active.status === "queued"
+      ? "Queued / Waiting for Runner"
+      : (active.active_step ? "Running: " + active.active_step : "Executing Pipeline Stage");
+    if ($("live-job-title-text")) {
+      $("live-job-title-text").textContent = (active.display_title || active.name || "Automation Workflow Active") + (active.total_steps ? " (Step " + (active.active_step_number || active.completed_steps || 1) + "/" + active.total_steps + ")" : "");
+    }
+    if ($("live-job-detail")) {
+      $("live-job-detail").textContent = stLabel + ((active.created_at_ist || active.created_ist) ? " • Started " + (active.created_at_ist || active.created_ist) : "");
+    }
+    if ($("live-job-link")) $("live-job-link").href = active.html_url || active.url || "#";
+
+    let paramsHost = $("live-job-params");
+    if (!paramsHost) {
+      paramsHost = document.createElement("div");
+      paramsHost.id = "live-job-params";
+      paramsHost.className = "live-meta-grid";
+      const barTrack = $("live-job-progressbar");
+      if (barTrack && barTrack.parentElement === banner) {
+        banner.insertBefore(paramsHost, barTrack);
+      } else {
+        banner.appendChild(paramsHost);
+      }
+    }
+    const chips = formatWorkflowInputsChips(active);
+    if (!shouldSkipDomRewrite("live_banner_params", paramsHost, chips, { background: true })) {
+      paramsHost.innerHTML = chips.map(function (c) {
+        return '<span class="pill pill-info">' + escapeHtml(c.lbl + ": " + c.val) + '</span>';
+      }).join("");
+    }
+
+    const pct = Number(active.progress_pct || (active.status === "queued" || active.status === "pending" ? 12 : 55));
     if ($("live-job-bar")) $("live-job-bar").style.width = pct + "%";
     if ($("live-job-progressbar")) $("live-job-progressbar").setAttribute("aria-valuenow", String(pct));
     if ($("live-job-cancel-btn")) {
@@ -1210,19 +1268,23 @@
       bindTestPreviewActions(timelineEl, feed);
     }
 
-    const runs = (snap.workflow && snap.workflow.recent_runs) || [];
+    const runs = getWorkflowRuns(snap);
     if (!shouldSkipDomRewrite("act_runs", runsEl, runs, opts)) {
       runsEl.innerHTML = runs.length
         ? runs.map(function (r) {
             const conc = r.conclusion || r.status || "unknown";
             const pCls = conc === "success" ? "pill-ok" : (conc === "failure" || conc === "cancelled" ? "pill-danger" : "pill-info");
-            const active = r.status === "in_progress" || r.status === "queued";
+            const active = isRunActive(r);
+            const chipsHtml = r.inputs ? ('<div class="live-meta-grid" style="margin-top:4px">' + formatWorkflowInputsChips(r).map(function (c) {
+              return '<span class="pill">' + escapeHtml(c.lbl + ": " + c.val) + '</span>';
+            }).join("") + '</div>') : "";
             return (
               '<article class="card-subtle feed-item">' +
                 '<div class="row-between"><strong class="small">' + escapeHtml(r.display_title || r.name || "Workflow Run") + '</strong><span class="pill ' + pCls + '">' + escapeHtml(conc) + '</span></div>' +
-                '<p class="tiny muted" style="margin:0">Started: ' + escapeHtml(r.created_at_ist || "--") + '</p>' +
+                '<p class="tiny muted" style="margin:0">Started: ' + escapeHtml(r.created_at_ist || r.created_ist || "--") + (r.active_step ? " • Stage: " + escapeHtml(r.active_step) : "") + '</p>' +
+                chipsHtml +
                 '<div class="row-wrap">' +
-                  '<a href="' + escapeHtml(r.html_url || "#") + '" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">' + ICONS.external + '<span>GitHub Logs</span></a>' +
+                  '<a href="' + escapeHtml(r.html_url || r.url || "#") + '" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">' + ICONS.external + '<span>GitHub Logs</span></a>' +
                   (active ? '<button type="button" class="btn btn-danger btn-sm" data-cancel-run="' + escapeHtml(r.id) + '">Cancel</button>' : '') +
                 '</div>' +
               '</article>'
@@ -1882,9 +1944,9 @@
     if (state.refreshTimer) clearTimeout(state.refreshTimer);
     const prefs = state.snapshot && state.snapshot.portal_prefs;
     let intervalSec = prefs && prefs.refresh_interval_sec !== undefined ? Number(prefs.refresh_interval_sec) : 30;
-    const runs = (state.snapshot && state.snapshot.workflow && state.snapshot.workflow.recent_runs) || [];
-    const hasActive = runs.some(function (r) { return r.status === "in_progress" || r.status === "queued"; });
-    if (hasActive && intervalSec > 0) intervalSec = 10;
+    const runs = getWorkflowRuns(state.snapshot);
+    const hasActive = runs.some(isRunActive);
+    if (hasActive && intervalSec > 0) intervalSec = 8;
     if (!intervalSec || intervalSec <= 0) return;
 
     state.refreshTimer = window.setTimeout(function () {
