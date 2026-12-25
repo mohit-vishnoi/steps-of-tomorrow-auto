@@ -31,8 +31,8 @@ from .gemini_pipeline import (
 from .media_builder import _build_mood_sfx_bank, mix_master_audio, render_final_video, verify_rendered_video
 from .notifier import (
     _markdown_to_telegram_html,
-    build_notification_subject,
     format_episode_started_message,
+    format_failure_whatsapp_message,
     format_morning_schedule_whatsapp_message,
     format_night_summary_message,
     format_production_whatsapp_message,
@@ -106,6 +106,12 @@ def run_self_audit(check_youtube: bool = False) -> dict[str, Any]:
         0.1,
     )
     _assert(r"\k" in karaoke_txt, f"Karaoke ASS missing tags: {karaoke_txt}")
+    def _has_emoji(txt: str) -> bool:
+        return any(
+            0x2600 <= ord(ch) <= 0x27BF or 0x1F300 <= ord(ch) <= 0x1FAFF or ord(ch) == 0xFE0F
+            for ch in txt
+        )
+
     wa_preview = format_production_whatsapp_message(
         {
             "status": "scheduled",
@@ -123,20 +129,19 @@ def run_self_audit(check_youtube: bool = False) -> dict[str, Any]:
         "<b>Steps</b> <code>ok</code>" in _markdown_to_telegram_html("*Steps* `ok` & more") and callable(send_telegram_notification),
         "Telegram HTML formatter invalid",
     )
-    _assert("Steps of Tomorrow" in build_notification_subject("morning_skip", {"date": "2027-01-04"}), "Subject builder invalid")
-    _assert("रात" in build_notification_subject("night_summary", {"date": "2027-01-04"}), "Night subject invalid")
-    _assert("शुरू" in build_notification_subject("episode_started", {"title": "Test"}), "Started subject invalid")
     started_msg = format_episode_started_message(
         {"video_type": "short", "title": "Test Video", "beat_count": 6, "publish_at": "2027-01-04T17:00:00+05:30"}
     )
-    _assert("बनना शुरू" in started_msg and "शॉर्ट वीडियो" in started_msg and "शाम 5:00 बजे" in started_msg, f"Started message invalid: {started_msg}")
+    _assert("निर्माण की शुरुआत" in started_msg and "शॉर्ट वीडियो" in started_msg and "शाम 5:00 बजे" in started_msg, f"Started message invalid: {started_msg}")
     night_msg = format_night_summary_message(
         today_ist=monday,
         recent_videos=[],
         history=[{"created_at": "2027-01-04T05:10:00+05:30", "video_type": "short", "title": "Test", "status": "scheduled", "publish_at": "2027-01-04T17:00:00+05:30"}],
         notify_state={"last_morning_date": "2027-01-04", "last_action": "produce_short"},
     )
-    _assert("रात की पूरी रिपोर्ट" in night_msg and "5 जनवरी 2027" in night_msg, f"Night summary invalid: {night_msg}")
+    _assert("संपूर्ण दैनिक प्रगति रिपोर्ट" in night_msg and "5 जनवरी 2027" in night_msg, f"Night summary invalid: {night_msg}")
+    fail_msg = format_failure_whatsapp_message("Test error detail", run_url="https://example.com")
+    _assert("निर्माण कार्य में व्यवधान" in fail_msg, "Failure message invalid")
     _assert(_should_run_night_summary(False, "schedule", datetime(2027, 1, 4, 21, 13, tzinfo=IST)), "Night cron >= 20:00 should trigger night summary")
     _assert(not _should_run_night_summary(False, "schedule", datetime(2027, 1, 4, 5, 11, tzinfo=IST)), "Morning cron should NOT trigger night summary")
     _assert(not _should_run_night_summary(False, "workflow_dispatch", datetime(2027, 1, 4, 21, 15, tzinfo=IST)), "Manual evening dispatch without night_summary=true must NOT skip video production")
@@ -146,7 +151,18 @@ def run_self_audit(check_youtube: bool = False) -> dict[str, Any]:
     m_long = format_morning_schedule_whatsapp_message(sunday, [{"format": "short", "time_ist": "2027-01-03 18:15 IST", "title": "S"}], ["long"])
     m_short = format_morning_schedule_whatsapp_message(sunday, [{"format": "long", "time_ist": "2027-01-03 11:00 IST", "title": "L"}], ["short"])
     _assert("नहीं बनाया जाएगा" in m_skip and "शॉर्ट और लॉन्ग दोनों" in m_both, f"Morning Hindi skip/both failed: {m_skip} / {m_both}")
-    _assert("लॉन्ग वीडियो* बनाऊँगा" in m_long and "शॉर्ट वीडियो* बनाऊँगा" in m_short, f"Morning Hindi single-gap failed: {m_long} / {m_short}")
+    _assert("केवल एक नया लॉन्ग वीडियो" in m_long and "केवल एक नया शॉर्ट वीडियो" in m_short, f"Morning Hindi single-gap failed: {m_long} / {m_short}")
+    for sample_name, sample_txt in [
+        ("wa_preview", wa_preview),
+        ("started_msg", started_msg),
+        ("night_msg", night_msg),
+        ("fail_msg", fail_msg),
+        ("m_skip", m_skip),
+        ("m_both", m_both),
+        ("m_long", m_long),
+        ("m_short", m_short),
+    ]:
+        _assert(not _has_emoji(sample_txt), f"Unexpected emoji in {sample_name}: {sample_txt}")
 
     # 3. Audio conditioning no-cut preservation + broadcast mix + QA positive/negative verification
     audit_dir = ROOT_DIR / "build_tmp" / "_self_audit"

@@ -58,7 +58,7 @@
 
 ### Step 4: पहला टेस्ट और रोज़ का ऑटोमेशन
 - GitHub Repo में **Actions → Steps of Tomorrow Auto Producer → Run workflow** दबाकर टेस्ट करें (`dry_run: true` से बिना अपलोड किए वीडियो **Artifacts** में देख सकते हैं; `force_run: true` से आज शेड्यूल होने पर भी अतिरिक्त वीडियो बना सकते हैं)।
-- इसके बाद GitHub Actions **8 सुबह के ऑफ़-पीक विंडोज़** (`04:41 AM` से `01:11 PM IST`) के बीच अपने-आप चेक करेगा — आज की तारीख़ खाली दिखी तो वीडियो बनाकर वायरल टाइम पर शेड्यूल कर देगा, वरना `SKIP_TODAY` पर चुपचाप बंद हो जाएगा। इसके साथ ही **रात को 2 ऑफ़-पीक विंडोज़** (`09:13 PM` व `09:47 PM IST`) पर दिन भर की पूरी रिपोर्ट (बने/शेड्यूल वीडियो, लाइव व्यूज़/लाइक्स/कमेंट्स व कल की तैयारी) ईमेल पर अपने-आप भेजी जाएगी *(मैनुअल `night_summary: true` से कभी भी टेस्ट कर सकते हैं)*।
+- इसके बाद GitHub Actions **8 सुबह के ऑफ़-पीक विंडोज़** (`04:41 AM` से `01:11 PM IST`) के बीच अपने-आप चेक करेगा — आज की तारीख़ खाली दिखी तो वीडियो बनाकर वायरल टाइम पर शेड्यूल कर देगा, वरना `SKIP_TODAY` पर चुपचाप बंद हो जाएगा। इसके साथ ही **रात को 2 ऑफ़-पीक विंडोज़** (`09:13 PM` व `09:47 PM IST`) पर दिन भर की पूरी रिपोर्ट (बने/शेड्यूल वीडियो, लाइव व्यूज़/लाइक्स/कमेंट्स व कल की तैयारी) Telegram पर अपने-आप भेजी जाएगी *(मैनुअल `night_summary: true` से कभी भी टेस्ट कर सकते हैं)*।
 
 ---
 
@@ -91,21 +91,14 @@ GitHub के फ्री क्रॉन शेड्यूल में क�
 
 ---
 
-### वैकल्पिक: HD मोशन वीडियो (Pexels / Pixabay) और WhatsApp अलर्ट Secrets जोड़ना
+### वैकल्पिक: HD मोशन वीडियो (Pexels / Pixabay) और Telegram अलर्ट Secrets जोड़ना
 1. **Pexels & Pixabay Stock Video B-Roll (फ्री):**
    - [Pexels API](https://www.pexels.com/api/new/) और [Pixabay API](https://pixabay.com/api/docs/) से फ्री API Key लेकर GitHub Repo की **Settings → Secrets → Actions** में `PEXELS_API_KEY` और `PIXABAY_API_KEY` नाम से सेव करें।
-2. **Gmail पर सुबह-शाम की पूरी रिपोर्ट व पल-पल अपडेट पाना (100% फ्री):**
-   - [Google App Passwords](https://myaccount.google.com/apppasswords) पर जाकर 16-अक्षरों का App Password बनाएँ *(2-Step Verification चालू होना ज़रूरी है)*।
-   - फिर GitHub Repo की **Settings → Secrets → Actions** में ये Secrets जोड़ें:
-     - `GMAIL_USER`: आपका Gmail पता (जैसे `yourname@gmail.com`)
-     - `GMAIL_APP_PASSWORD`: बनाया गया 16-अक्षरों का App Password
-     - *(वैकल्पिक)* `EMAIL_TO`: यदि किसी दूसरे ईमेल पर रिपोर्ट पाना चाहें (खाली छोड़ने पर `GMAIL_USER` पर ही आएगी)
-     - *(वैकल्पिक)* `EMAIL_WEBHOOK_URL`: यदि App Password के बजाय Google Apps Script Web App (`MailApp.sendEmail`) इस्तेमाल करना चाहें
-3. **Telegram पर पल-पल के इंस्टेंट अलर्ट पाना (100% फ्री, अनलिमिटेड):**
+2. **Telegram पर पल-पल के विस्तृत शुद्ध हिंदी अलर्ट पाना (100% फ्री, अनलिमिटेड):**
    - Telegram में `@BotFather` से `/newbot` द्वारा बॉट बनाएँ, बॉट को एक बार **Start** / `Hi` भेजें, और GitHub Repo की **Settings → Secrets → Actions** में दो Secrets जोड़ें:
      - `TELEGRAM_BOT_TOKEN`: BotFather से मिला HTTP API Token
      - `TELEGRAM_CHAT_ID`: आपकी Telegram Chat ID (`getUpdates` से प्राप्त)
-4. **WhatsApp पर अपने-आप वीडियो अपलोड व QA रिपोर्ट पाना (फ्री CallMeBot / Cloud API):**
+3. **WhatsApp पर अपने-आप वीडियो अपलोड व QA रिपोर्ट पाना (फ्री CallMeBot / Cloud API):**
    - अपने WhatsApp से CallMeBot के नंबर पर `"I allow callmebot to send me messages"` भेजकर फ्री `apikey` प्राप्त करें ([CallMeBot WhatsApp गाइड](https://www.callmebot.com/blog/free-api-whatsapp-messages/))।
    - फिर GitHub Repo की **Settings → Secrets → Actions** में दो Secrets जोड़ें:
      - `WHATSAPP_PHONE`: आपका नंबर देश कोड के साथ बिना `+` के (जैसे `9198XXXXXXXX`)
