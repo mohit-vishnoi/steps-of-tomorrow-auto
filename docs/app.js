@@ -1,6 +1,6 @@
 /* Steps of Tomorrow — English Accessible GitHub Pages Portal (NVDA + TalkBack Ready) */
 
-const DEFAULT_PORTAL_API_URL = "";
+const DEFAULT_PORTAL_API_URL = "https://script.google.com/macros/s/AKfycbwzEZjWLDEgq_Yu5knX8-CsQPbpY7PCkaR1fCKvsQHkv7Qjgnc-FGgqee80wVeuwys1/exec";
 const STORAGE_API_KEY = "sot_portal_api_url";
 const STORAGE_TOKEN_KEY = "sot_portal_session_token";
 const STORAGE_EMAIL_KEY = "sot_portal_user_email";

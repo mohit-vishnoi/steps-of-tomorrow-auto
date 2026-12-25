@@ -56,7 +56,7 @@ from .telegram_assistant import (
     build_assistant_system_instruction,
     execute_assistant_tool,
 )
-from .youtube_analytics import _parse_analytics_rows, format_analytics_prompt_context, query_analytics_report
+from .youtube_analytics import _parse_analytics_rows, fetch_channel_analytics_bundle, format_analytics_prompt_context, query_analytics_report
 from .youtube_client import YouTubeClient, YouTubeCredentials
 
 
@@ -470,6 +470,8 @@ def run_self_audit(check_youtube: bool = False) -> dict[str, Any]:
             _assert(req_marker in index_html, f"Missing accessibility marker {req_marker} in docs/index.html")
         code_gs = (ROOT_DIR / "cloud" / "telegram_apps_script" / "Code.gs").read_text(encoding="utf-8")
         _assert("notify_lang" in code_gs and "LANGUAGE MIRRORING" in code_gs, "Apps Script Code.gs missing notify_lang / language mirroring")
+        app_js = (ROOT_DIR / "docs" / "app.js").read_text(encoding="utf-8")
+        _assert('https://script.google.com/macros/s/' in app_js and '/exec";' in app_js, "docs/app.js missing pre-configured Apps Script /exec endpoint")
         en_morning = format_morning_schedule_message(monday, [{"format": "short", "time_ist": "2027-01-04 17:00 IST", "title": "S"}], [], lang="en")
         en_prod = format_production_message({"status": "public", "video_type": "short", "title": "Space Fact", "duration_sec": 135}, lang="en")
         en_night = format_night_summary_message(today_ist=monday, recent_videos=[], history=[], analytics=sample_analytics, lang="en")
@@ -484,6 +486,9 @@ def run_self_audit(check_youtube: bool = False) -> dict[str, Any]:
             yt = YouTubeClient(YouTubeCredentials.from_env())
             vids = yt.list_recent_videos(max_results=15)
             st = yt.analyze_channel_schedule(vids)
+            an_bundle = fetch_channel_analytics_bundle(yt, days=28, today_ist=st.today_ist)
+            _assert(an_bundle.get("available"), f"YouTube Analytics API live check failed: {an_bundle}")
+            s28 = an_bundle.get("summary_28d") or {}
             yt_info = {
                 "checked": True,
                 "today_ist": str(st.today_ist),
@@ -491,6 +496,8 @@ def run_self_audit(check_youtube: bool = False) -> dict[str, Any]:
                 "scheduled_until": str(st.max_scheduled_date),
                 "viral_source": st.viral_source,
                 "recent_count": len(vids),
+                "analytics_28d_views": int(s28.get("views") or 0),
+                "analytics_28d_watch_min": int(round(float(s28.get("estimatedMinutesWatched") or 0))),
             }
             print(f"AUDIT_YT_OK: {yt_info}")
 

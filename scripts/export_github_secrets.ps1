@@ -2,6 +2,7 @@
 param(
     [switch]$ShowValues,
     [switch]$PushWithGh,
+    [switch]$CopyEach,
     [string]$Repo
 )
 
@@ -89,14 +90,30 @@ Write-Host ("YT_CLIENT_ID     : FOUND (len={0})" -f $clientId.Length)
 Write-Host ("YT_CLIENT_SECRET : FOUND (len={0})" -f $clientSecret.Length)
 Write-Host ("YT_REFRESH_TOKEN : FOUND (len={0})" -f $refreshToken.Length)
 
-if ($ShowValues) {
+if ($CopyEach) {
+    $pairs = @(
+        @{ Name = "GEMINI_API_KEY"; Value = $geminiKey },
+        @{ Name = "YT_CLIENT_ID"; Value = $clientId },
+        @{ Name = "YT_CLIENT_SECRET"; Value = $clientSecret },
+        @{ Name = "YT_REFRESH_TOKEN"; Value = $refreshToken }
+    )
     Write-Host ""
-    Write-Host "Copy these into GitHub Repo -> Settings -> Secrets and variables -> Actions:" -ForegroundColor Yellow
+    Write-Host "=== CLIPBOARD STEPPER FOR APPS SCRIPT ===" -ForegroundColor Cyan
+    foreach ($item in $pairs) {
+        if (-not $item.Value) { continue }
+        Set-Clipboard -Value $item.Value
+        Write-Host ("COPIED {0} (len={1}) to clipboard. Paste into Apps Script, then press Enter..." -f $item.Name, $item.Value.Length) -ForegroundColor Yellow
+        [void](Read-Host)
+    }
+    Write-Host "CLIPBOARD_STEPPER_DONE: All 4 values copied one by one cleanly." -ForegroundColor Green
+} elseif ($ShowValues) {
+    Write-Host ""
+    Write-Host "Copy these into GitHub Repo / Apps Script Project Settings -> Script properties:" -ForegroundColor Yellow
     Write-Host "GEMINI_API_KEY=$geminiKey"
     Write-Host "YT_CLIENT_ID=$clientId"
     Write-Host "YT_CLIENT_SECRET=$clientSecret"
     Write-Host "YT_REFRESH_TOKEN=$refreshToken"
 } else {
     Write-Host ""
-    Write-Host "Tip: Run with -PushWithGh (if gh CLI is installed) OR -ShowValues in your private PowerShell to view and copy values."
+    Write-Host "Tip: Run with -PushWithGh, -CopyEach (screen-reader friendly clipboard stepper), OR -ShowValues in your private PowerShell."
 }
