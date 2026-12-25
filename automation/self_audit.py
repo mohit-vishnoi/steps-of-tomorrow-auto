@@ -150,7 +150,7 @@ def run_self_audit(check_youtube: bool = False) -> dict[str, Any]:
     m_both = format_morning_schedule_whatsapp_message(sunday, [], ["short", "long"])
     m_long = format_morning_schedule_whatsapp_message(sunday, [{"format": "short", "time_ist": "2027-01-03 18:15 IST", "title": "S"}], ["long"])
     m_short = format_morning_schedule_whatsapp_message(sunday, [{"format": "long", "time_ist": "2027-01-03 11:00 IST", "title": "L"}], ["short"])
-    _assert("नहीं बनाया जाएगा" in m_skip and "शॉर्ट और लॉन्ग दोनों" in m_both, f"Morning Hindi skip/both failed: {m_skip} / {m_both}")
+    _assert("नहीं बनाया जाएगा" in m_skip and "एक नया शॉर्ट वीडियो और एक नया लॉन्ग वीडियो" in m_both, f"Morning Hindi skip/both failed: {m_skip} / {m_both}")
     _assert("केवल एक नया लॉन्ग वीडियो" in m_long and "केवल एक नया शॉर्ट वीडियो" in m_short, f"Morning Hindi single-gap failed: {m_long} / {m_short}")
     for sample_name, sample_txt in [
         ("wa_preview", wa_preview),
