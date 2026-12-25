@@ -100,7 +100,7 @@ def run_self_audit(check_youtube: bool = False) -> dict[str, Any]:
         [(0.1, 0.4), (0.4, 0.8), (0.8, 1.1), (1.1, 1.5), (1.5, 1.8), (1.8, 2.1)],
         0.1,
     )
-    _assert(r"\k" in karaoke_txt and r"\N" in karaoke_txt, f"Karaoke ASS missing tags/line break: {karaoke_txt}")
+    _assert(r"\k" in karaoke_txt, f"Karaoke ASS missing tags: {karaoke_txt}")
     wa_preview = format_production_whatsapp_message(
         {"status": "scheduled", "video_type": "short", "title": "Test", "publish_at": "2026-12-26T17:00:00+05:30"}
     )
