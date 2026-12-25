@@ -889,6 +889,8 @@
           const params = { video_id: v.video_id, title: $("mv-title").value.trim() };
           if (mode === "public") {
             params.publish_now = true;
+            params.privacy_status = "public";
+            params.publish_at = "now";
           } else if (mode === "unlisted" || mode === "private") {
             params.privacy_status = mode;
           } else {
@@ -898,7 +900,7 @@
           const res = await apiPost("control_update_video", { params: params });
           if (res && res.ok) {
             closeModal();
-            showGlobalAlert("Updated YouTube video settings for " + v.video_id, "ok");
+            showGlobalAlert("Updated video " + v.video_id + " -> " + String(res.privacy_status || mode).toUpperCase(), "ok");
             refreshDashboard({ force: true });
           } else {
             btn.disabled = false;

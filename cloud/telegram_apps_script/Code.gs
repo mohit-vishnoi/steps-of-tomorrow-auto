@@ -1972,42 +1972,66 @@ function toolTriggerVideoWorkflow_(args) {
 function toolUpdateVideoSchedule_(args) {
   var vid = String(args.video_id || "").trim();
   if (!vid) return { ok: false, error: "video_id is required." };
-  var cur = ytJsonGet_("https://www.googleapis.com/youtube/v3/videos?part=status,snippet&id=" + encodeURIComponent(vid));
-  if (!cur.items || cur.items.length === 0) return { ok: false, error: "Video not found: " + vid };
-  var curSt = cur.items[0].status || {};
-  var reqPub = String(args.publish_at || "").trim();
-  var reqPriv = String(args.privacy_status || "").trim().toLowerCase();
+  try {
+    var cur = ytJsonGet_("https://www.googleapis.com/youtube/v3/videos?part=status,snippet&id=" + encodeURIComponent(vid));
+    if (!cur.items || cur.items.length === 0) return { ok: false, error: "Video not found: " + vid };
+    var curItem = cur.items[0];
+    var curSt = curItem.status || {};
+    var curSnippet = curItem.snippet || {};
+    var reqPub = String(args.publish_at || "").trim();
+    var reqPriv = String(args.privacy_status || "").trim().toLowerCase();
+    var reqPubNow = args.publish_now === true || String(args.publish_now || "").toLowerCase() === "true";
+    var reqTitle = String(args.title || "").trim().slice(0, 100);
 
-  var statusObj = {
-    selfDeclaredMadeForKids: Boolean(curSt.selfDeclaredMadeForKids),
-    embeddable: curSt.embeddable !== undefined ? Boolean(curSt.embeddable) : true,
-    publicStatsViewable: curSt.publicStatsViewable !== undefined ? Boolean(curSt.publicStatsViewable) : true
-  };
-  if (curSt.containsSyntheticMedia) statusObj.containsSyntheticMedia = true;
+    if (reqTitle && reqTitle !== String(curSnippet.title || "").trim()) {
+      var snipBody = {
+        id: vid,
+        snippet: {
+          title: reqTitle,
+          description: curSnippet.description || "",
+          categoryId: curSnippet.categoryId || "28"
+        }
+      };
+      if (curSnippet.tags && curSnippet.tags.length) snipBody.snippet.tags = curSnippet.tags;
+      if (curSnippet.defaultLanguage) snipBody.snippet.defaultLanguage = curSnippet.defaultLanguage;
+      if (curSnippet.defaultAudioLanguage) snipBody.snippet.defaultAudioLanguage = curSnippet.defaultAudioLanguage;
+      ytJsonRequest_("put", "https://www.googleapis.com/youtube/v3/videos?part=snippet", snipBody);
+    }
 
-  if (reqPub.toLowerCase() === "now" || reqPriv === "public") {
-    statusObj.privacyStatus = "public";
-  } else if (reqPub) {
-    statusObj.privacyStatus = "private";
-    statusObj.publishAt = reqPub;
-  } else {
-    statusObj.privacyStatus = reqPriv || curSt.privacyStatus || "private";
-    if (statusObj.privacyStatus === "private" && curSt.publishAt) statusObj.publishAt = curSt.publishAt;
+    var statusObj = {
+      selfDeclaredMadeForKids: Boolean(curSt.selfDeclaredMadeForKids),
+      embeddable: curSt.embeddable !== undefined ? Boolean(curSt.embeddable) : true,
+      publicStatsViewable: curSt.publicStatsViewable !== undefined ? Boolean(curSt.publicStatsViewable) : true
+    };
+    if (curSt.containsSyntheticMedia) statusObj.containsSyntheticMedia = true;
+
+    if (reqPubNow || reqPub.toLowerCase() === "now" || reqPriv === "public") {
+      statusObj.privacyStatus = "public";
+    } else if (reqPub) {
+      statusObj.privacyStatus = "private";
+      statusObj.publishAt = reqPub;
+    } else {
+      statusObj.privacyStatus = reqPriv || curSt.privacyStatus || "private";
+      if (statusObj.privacyStatus === "private" && curSt.publishAt) statusObj.publishAt = curSt.publishAt;
+    }
+
+    var upd = ytJsonRequest_("put", "https://www.googleapis.com/youtube/v3/videos?part=status", {
+      id: vid,
+      status: statusObj
+    });
+    var outSt = upd.status || {};
+    var effectivePriv = outSt.privacyStatus || statusObj.privacyStatus;
+    return {
+      ok: true,
+      video_id: vid,
+      url: "https://youtu.be/" + vid,
+      title: reqTitle || curSnippet.title || "",
+      privacy_status: effectivePriv,
+      publish_at: outSt.publishAt || ""
+    };
+  } catch (err) {
+    return { ok: false, error: "YouTube update failed: " + String(err && err.message ? err.message : err) };
   }
-
-  var upd = ytJsonRequest_("put", "https://www.googleapis.com/youtube/v3/videos?part=status", {
-    id: vid,
-    status: statusObj
-  });
-  var outSt = upd.status || {};
-  return {
-    ok: true,
-    video_id: vid,
-    url: "https://youtu.be/" + vid,
-    title: (cur.items[0].snippet && cur.items[0].snippet.title) || "",
-    privacy_status: outSt.privacyStatus || statusObj.privacyStatus,
-    publish_at: outSt.publishAt || ""
-  };
 }
 
 function toolCancelWorkflowRun_(args) {
