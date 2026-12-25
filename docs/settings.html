@@ -18,176 +18,185 @@
 
   <div id="portal-view" class="app-layout hidden" hidden>
     <div id="sidebar-backdrop" class="sidebar-backdrop hidden" hidden></div>
-    <aside id="studio-sidebar" class="studio-sidebar">
-      <div class="sidebar-top">
-        <div class="sidebar-head-row">
-          <div class="brand-lockup">
-            <img src="./logo.png" alt="" aria-hidden="true" class="brand-logo sm" />
-            <div style="min-width:0">
-              <span class="brand-title" id="sidebar-channel-name">Steps of Tomorrow</span>
-              <span class="brand-sub" id="sidebar-user-email">Creator Studio</span>
-            </div>
-          </div>
-          <button type="button" id="sidebar-close-btn" class="btn btn-ghost btn-icon btn-sm sidebar-close-btn" aria-label="Close navigation menu">
-            <svg class="svg-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
-          </button>
-        </div>
 
-        <nav aria-label="Studio navigation">
-          <ul class="sidebar-nav-list">
-            <li><a href="./index.html" class="nav-link"><svg class="svg-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg><span>Overview</span></a></li>
-            <li><a href="./assistant.html" class="nav-link"><svg class="svg-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/><path d="M19 3v4"/><path d="M21 5h-4"/></svg><span>AI Assistant</span></a></li>
-            <li><a href="./create.html" class="nav-link"><svg class="svg-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 12h8"/><path d="M12 8v8"/></svg><span>Create Video</span></a></li>
-            <li><a href="./videos.html" class="nav-link"><svg class="svg-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 8-6 4 6 4V8Z"/><rect width="14" height="12" x="2" y="6" rx="2"/></svg><span>Videos &amp; Player</span></a></li>
-            <li><a href="./analytics.html" class="nav-link"><svg class="svg-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg><span>Analytics</span></a></li>
-            <li><a href="./activity.html" class="nav-link"><svg class="svg-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg><span>Activity &amp; Runs</span></a></li>
-            <li><a href="./settings.html" class="nav-link" aria-current="page"><svg class="svg-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/></svg><span>Settings</span></a></li>
-          </ul>
-        </nav>
-      </div>
-
-      <div class="sidebar-footer">
-        <span id="today-status-pill" class="pill pill-info">Checking schedule...</span>
-        <button type="button" id="logout-btn" class="btn btn-secondary btn-sm full-width">
-          <svg class="svg-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
-          <span>Sign Out</span>
+    <header class="studio-topbar" id="studio-topbar">
+      <div class="topbar-left">
+        <button type="button" id="mobile-menu-btn" class="btn btn-secondary btn-icon btn-sm mobile-menu-btn" aria-expanded="false" aria-controls="studio-sidebar" aria-label="Open navigation menu">
+          <svg class="svg-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="18" y2="18"/></svg>
         </button>
+        <div class="brand-lockup">
+          <img src="./logo.png" alt="" aria-hidden="true" class="brand-logo sm" />
+          <span class="topbar-site-title" id="sidebar-channel-name">Steps of Tomorrow</span>
+        </div>
+        <span class="topbar-user-tag" id="sidebar-user-email">Admin Console</span>
       </div>
-    </aside>
+      <div class="topbar-right">
+        <span id="today-status-pill" class="pill pill-info btn-label-hide-sm">Checking schedule...</span>
+        <button type="button" class="btn btn-secondary btn-sm" data-theme-toggle aria-pressed="false" aria-label="Switch workspace color theme">
+          <span class="theme-icon" aria-hidden="true"></span>
+          <span class="btn-label btn-label-hide-sm">Theme</span>
+        </button>
+        <button type="button" id="refresh-btn" class="btn btn-secondary btn-icon btn-sm" aria-label="Sync channel and workflow data" title="Sync latest data">
+          <svg class="svg-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M3 21v-5h5"/></svg>
+        </button>
+        <a href="./create.html" class="btn btn-primary btn-sm" aria-label="New video">
+          <svg class="svg-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+          <span class="btn-label-hide-sm">New</span>
+        </a>
+      </div>
+    </header>
 
-    <div class="main-column">
-      <header class="studio-topbar" id="studio-topbar">
-        <div class="topbar-left">
-          <button type="button" id="mobile-menu-btn" class="btn btn-secondary btn-icon btn-sm mobile-menu-btn" aria-expanded="false" aria-controls="studio-sidebar" aria-label="Open navigation menu">
-            <svg class="svg-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="18" y2="18"/></svg>
-          </button>
-          <h1 id="workspace-heading" class="page-h1" tabindex="-1">Studio Settings</h1>
-        </div>
-        <div class="topbar-right">
-          <button type="button" class="btn btn-secondary btn-sm" data-theme-toggle aria-pressed="false" aria-label="Switch color theme">
-            <span class="theme-icon" aria-hidden="true"></span>
-            <span class="btn-label btn-label-hide-sm">Theme</span>
-          </button>
-          <button type="button" id="refresh-btn" class="btn btn-secondary btn-icon btn-sm" aria-label="Refresh channel and workflow data" title="Sync latest data">
-            <svg class="svg-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M3 21v-5h5"/></svg>
-          </button>
-          <a href="./create.html" class="btn btn-primary btn-sm" aria-label="Create new video">
-            <svg class="svg-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
-            <span class="btn-label-hide-sm">Create</span>
-          </a>
-        </div>
-      </header>
-
-      <main id="studio-main" class="page-content">
-        <div id="global-alert" class="alert-box hidden" hidden role="status" aria-live="polite"></div>
-
-        <div id="live-job-banner" class="card live-banner hidden" hidden>
-          <div class="live-banner-row">
-            <div>
-              <h2 id="live-job-title-text" class="section-heading">Automation workflow running</h2>
-              <p id="live-job-detail" class="muted small" style="margin:2px 0 0"></p>
-            </div>
-            <div class="row-wrap">
-              <a id="live-job-link" href="#" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">Logs</a>
-              <button type="button" id="live-job-cancel-btn" class="btn btn-danger btn-sm">Stop Run</button>
-            </div>
+    <div class="wp-workspace-row">
+      <aside id="studio-sidebar" class="studio-sidebar">
+        <div class="sidebar-top">
+          <div class="sidebar-head-row">
+            <span class="topbar-site-title">Studio Menu</span>
+            <button type="button" id="sidebar-close-btn" class="btn btn-ghost btn-icon btn-sm sidebar-close-btn" aria-label="Close navigation menu">
+              <svg class="svg-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+            </button>
           </div>
-          <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" id="live-job-progressbar" aria-label="Estimated workflow progress">
-            <div id="live-job-bar" class="progress-fill" style="width: 50%"></div>
-          </div>
+          <nav aria-label="Studio navigation">
+            <ul class="sidebar-nav-list">
+              <li class="nav-section-divider" aria-hidden="true">Content &amp; AI</li>
+              <li><a href="./index.html" class="nav-link"><svg class="svg-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg><span>Dashboard</span></a></li>
+              <li><a href="./create.html" class="nav-link"><svg class="svg-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 12h8"/><path d="M12 8v8"/></svg><span>Create Video</span></a></li>
+              <li><a href="./videos.html" class="nav-link"><svg class="svg-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 8-6 4 6 4V8Z"/><rect width="14" height="12" x="2" y="6" rx="2"/></svg><span>Videos &amp; Player</span></a></li>
+              <li><a href="./assistant.html" class="nav-link"><svg class="svg-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/><path d="M19 3v4"/><path d="M21 5h-4"/></svg><span>AI Assistant</span></a></li>
+              <li class="nav-section-divider" aria-hidden="true">Telemetry &amp; Admin</li>
+              <li><a href="./analytics.html" class="nav-link"><svg class="svg-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg><span>Analytics</span></a></li>
+              <li><a href="./activity.html" class="nav-link"><svg class="svg-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg><span>Activity &amp; Runs</span></a></li>
+              <li><a href="./settings.html" class="nav-link" aria-current="page"><svg class="svg-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/></svg><span>Settings</span></a></li>
+            </ul>
+          </nav>
         </div>
+        <div class="sidebar-footer">
+          <button type="button" id="logout-btn" class="btn btn-secondary btn-sm full-width">
+            <svg class="svg-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
+            <span>Sign Out</span>
+          </button>
+        </div>
+      </aside>
 
-        <div class="grid-2" style="align-items:start">
-          <section class="card stack-form" aria-labelledby="appearance-heading">
-            <h2 id="appearance-heading" class="section-heading">Appearance &amp; Workspace Preferences</h2>
+      <div class="main-column">
+        <main id="studio-main" class="page-content">
+          <div class="wp-page-header">
+            <h1 id="workspace-heading" class="page-h1" tabindex="-1">General &amp; System Settings</h1>
+          </div>
 
-            <div class="field-group">
-              <span class="small" style="font-weight:600">Color Theme</span>
+          <div id="global-alert" class="alert-box hidden" hidden role="status" aria-live="polite"></div>
+
+          <div id="live-job-banner" class="card live-banner hidden" hidden>
+            <div class="live-banner-row">
+              <div>
+                <h2 id="live-job-title-text" class="section-heading">Automation workflow running</h2>
+                <p id="live-job-detail" class="muted small" style="margin:2px 0 0"></p>
+              </div>
               <div class="row-wrap">
-                <button type="button" id="pref-theme-dark" class="btn btn-secondary btn-sm" aria-pressed="true">Dark Theme</button>
-                <button type="button" id="pref-theme-light" class="btn btn-secondary btn-sm" aria-pressed="false">Light Theme</button>
+                <a id="live-job-link" href="#" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">Logs</a>
+                <button type="button" id="live-job-cancel-btn" class="btn btn-danger btn-sm">Stop Run</button>
               </div>
             </div>
-
-            <div class="field-group">
-              <label for="pref-density">Layout Density</label>
-              <select id="pref-density">
-                <option value="spacious">Spacious (Touch &amp; Screen-Reader Optimized)</option>
-                <option value="compact">Compact (High Density Control View)</option>
-              </select>
+            <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" id="live-job-progressbar" aria-label="Estimated workflow progress">
+              <div id="live-job-bar" class="progress-fill" style="width: 50%"></div>
             </div>
+          </div>
 
-            <div class="field-group">
-              <label for="pref-default-format">Default Video Format</label>
-              <select id="pref-default-format">
-                <option value="short">YouTube Short</option>
-                <option value="long">Long Documentary</option>
-                <option value="auto">Auto (Channel Rule)</option>
-              </select>
-            </div>
-
-            <div class="field-group">
-              <label for="pref-default-mode">Default Publish Mode</label>
-              <select id="pref-default-mode">
-                <option value="test_only">Test Preview Only</option>
-                <option value="auto_viral">Auto-Schedule Viral Window</option>
-                <option value="custom_ist">Custom IST Schedule</option>
-                <option value="publish_now">Publish Public Immediately</option>
-              </select>
-            </div>
-
-            <div class="field-group">
-              <label for="pref-notify-lang">Default Alert Language</label>
-              <select id="pref-notify-lang">
-                <option value="auto">Auto (Mirrors User Language)</option>
-                <option value="en">English</option>
-                <option value="hi">Hindi</option>
-              </select>
-            </div>
-
-            <div class="field-group">
-              <label for="pref-refresh-sec">Background Sync Interval</label>
-              <select id="pref-refresh-sec">
-                <option value="30">Every 30 seconds</option>
-                <option value="60">Every 60 seconds</option>
-                <option value="0">Manual refresh only (Strict TalkBack stability)</option>
-              </select>
-            </div>
-
-            <button type="button" id="save-prefs-btn" class="btn btn-primary">Save Workspace Preferences</button>
-          </section>
-
-          <div class="stack-form">
-            <section class="card stack-form" aria-labelledby="webhook-health-heading">
-              <div class="row-between">
-                <div>
-                  <h2 id="webhook-health-heading" class="section-heading">Telegram Bot Webhook Health</h2>
-                  <p class="muted tiny" style="margin:2px 0 0">Live `/exec` endpoint verification for two-way Telegram AI commands.</p>
+          <div class="grid-2" style="align-items:start">
+            <section class="wp-box" aria-labelledby="appearance-heading">
+              <div class="wp-box-head">
+                <h2 id="appearance-heading" class="section-heading">Workspace Display &amp; Defaults</h2>
+              </div>
+              <div class="wp-box-body stack-form">
+                <div class="field-group">
+                  <span class="small" style="font-weight:600">Canvas Theme (Sidebar &amp; Header stay Dark)</span>
+                  <div class="row-wrap">
+                    <button type="button" id="pref-theme-dark" class="btn btn-secondary btn-sm" aria-pressed="true">Dark Workspace</button>
+                    <button type="button" id="pref-theme-light" class="btn btn-secondary btn-sm" aria-pressed="false">Light Workspace</button>
+                  </div>
                 </div>
-                <button type="button" id="check-webhook-btn" class="btn btn-secondary btn-sm">Check Status</button>
-              </div>
-              <div id="webhook-status-box" class="card-subtle small">Loading webhook telemetry...</div>
-              <div class="row-wrap">
-                <button type="button" id="repair-webhook-btn" class="btn btn-secondary btn-sm">Sync Webhook</button>
-                <button type="button" id="flush-webhook-btn" class="btn btn-danger btn-sm">Sync &amp; Drop Stale Queue</button>
+
+                <div class="field-group">
+                  <label for="pref-density">Layout Density</label>
+                  <select id="pref-density">
+                    <option value="spacious">Spacious (Touch &amp; Screen-Reader Optimized)</option>
+                    <option value="compact">Compact (High Density Control View)</option>
+                  </select>
+                </div>
+
+                <div class="field-group">
+                  <label for="pref-default-format">Default Video Format</label>
+                  <select id="pref-default-format">
+                    <option value="short">YouTube Short</option>
+                    <option value="long">Long Documentary</option>
+                    <option value="auto">Auto (Channel Rule)</option>
+                  </select>
+                </div>
+
+                <div class="field-group">
+                  <label for="pref-default-mode">Default Publish Mode</label>
+                  <select id="pref-default-mode">
+                    <option value="test_only">Test Preview Only</option>
+                    <option value="auto_viral">Auto-Schedule Viral Window</option>
+                    <option value="custom_ist">Custom IST Schedule</option>
+                    <option value="publish_now">Publish Public Immediately</option>
+                  </select>
+                </div>
+
+                <div class="field-group">
+                  <label for="pref-notify-lang">Default Alert Language</label>
+                  <select id="pref-notify-lang">
+                    <option value="auto">Auto (Mirrors User Language)</option>
+                    <option value="en">English</option>
+                    <option value="hi">Hindi</option>
+                  </select>
+                </div>
+
+                <div class="field-group">
+                  <label for="pref-refresh-sec">Background Sync Interval</label>
+                  <select id="pref-refresh-sec">
+                    <option value="30">Every 30 seconds</option>
+                    <option value="60">Every 60 seconds</option>
+                    <option value="0">Manual refresh only (Strict TalkBack stability)</option>
+                  </select>
+                </div>
+
+                <button type="button" id="save-prefs-btn" class="btn btn-primary">Save Preferences</button>
               </div>
             </section>
 
-            <section class="card stack-form" aria-labelledby="security-heading">
-              <h2 id="security-heading" class="section-heading">Credentials &amp; Account Security</h2>
-              <p class="small" style="margin:0">Signed in as <strong id="settings-user-email">owner</strong></p>
+            <div class="stack-form">
+              <section class="wp-box" aria-labelledby="webhook-health-heading">
+                <div class="wp-box-head">
+                  <h2 id="webhook-health-heading" class="section-heading">Telegram Bot Webhook Health</h2>
+                  <button type="button" id="check-webhook-btn" class="btn btn-secondary btn-sm">Check Status</button>
+                </div>
+                <div class="wp-box-body stack-form">
+                  <div id="webhook-status-box" class="card-subtle small">Loading webhook telemetry...</div>
+                  <div class="row-wrap">
+                    <button type="button" id="repair-webhook-btn" class="btn btn-secondary btn-sm">Sync Webhook</button>
+                    <button type="button" id="flush-webhook-btn" class="btn btn-danger btn-sm">Sync &amp; Drop Stale Queue</button>
+                  </div>
+                </div>
+              </section>
 
-              <div id="settings-config-status" class="row-wrap"></div>
-
-              <div class="row-wrap">
-                <button type="button" id="open-api-keys-modal-btn" class="btn btn-secondary btn-sm">Update API Keys</button>
-                <button type="button" id="open-password-modal-btn" class="btn btn-secondary btn-sm">Change Password</button>
-                <button type="button" id="settings-logout-btn" class="btn btn-danger btn-sm">Sign Out</button>
-              </div>
-            </section>
+              <section class="wp-box" aria-labelledby="security-heading">
+                <div class="wp-box-head">
+                  <h2 id="security-heading" class="section-heading">Credentials &amp; Account Security</h2>
+                </div>
+                <div class="wp-box-body stack-form">
+                  <p class="small" style="margin:0">Signed in as <strong id="settings-user-email">owner</strong></p>
+                  <div id="settings-config-status" class="row-wrap"></div>
+                  <div class="row-wrap">
+                    <button type="button" id="open-api-keys-modal-btn" class="btn btn-secondary btn-sm">Update API Keys</button>
+                    <button type="button" id="open-password-modal-btn" class="btn btn-secondary btn-sm">Change Password</button>
+                    <button type="button" id="settings-logout-btn" class="btn btn-danger btn-sm">Sign Out</button>
+                  </div>
+                </div>
+              </section>
+            </div>
           </div>
-        </div>
-      </main>
+        </main>
+      </div>
     </div>
   </div>
 

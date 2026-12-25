@@ -46,6 +46,7 @@
     chartMetric: "views",
     videoView: "grid",
     videoFilter: "all",
+    videoSort: "recent",
     videoSearch: "",
     feedFilter: "all",
     refreshTimer: null,
@@ -504,20 +505,21 @@
     const statusLabel = isSched ? "Scheduled" : (v.privacy === "public" ? "Public" : v.privacy || "Private");
     const statusClass = isSched ? "pill-info" : (v.privacy === "public" ? "pill-ok" : "pill-warn");
     const formatLabel = v.format === "short" ? "Short" : "Long";
+    const durText = fmtDuration(v.duration_sec);
     const whenText = isSched ? v.scheduled_publish_ist : (v.published_ist || "--");
     const titleSafe = escapeHtml(v.title || "Untitled Video");
 
     return (
       '<article class="card video-card">' +
-        '<div class="video-thumb-wrap">' +
+        '<div class="video-thumb-wrap" aria-hidden="true">' +
           '<img src="' + escapeHtml(v.thumbnail_url || ("https://i.ytimg.com/vi/" + v.video_id + "/mqdefault.jpg")) + '" alt="" aria-hidden="true" class="video-thumb" loading="lazy" decoding="async" />' +
           '<span class="pill ' + statusClass + ' thumb-badge">' + escapeHtml(statusLabel) + '</span>' +
-          '<span class="pill thumb-badge-right">' + escapeHtml(formatLabel + " • " + fmtDuration(v.duration_sec)) + '</span>' +
+          '<span class="pill thumb-badge-right">' + escapeHtml(formatLabel + " • " + durText) + '</span>' +
         '</div>' +
         '<div class="video-card-body">' +
           '<div>' +
             '<h3 class="video-card-title">' + titleSafe + '</h3>' +
-            '<p class="video-meta-line">' + fmtNum(v.views) + ' views • ' + fmtNum(v.likes) + ' likes • ' + escapeHtml(whenText) + '</p>' +
+            '<p class="video-meta-line">' + escapeHtml(formatLabel + " (" + durText + ") • " + statusLabel) + " • " + fmtNum(v.views) + ' views • ' + escapeHtml(whenText) + '</p>' +
           '</div>' +
           '<div class="video-actions">' +
             '<button type="button" class="btn btn-secondary btn-sm" data-video-details="' + escapeHtml(v.video_id) + '" aria-label="Details and comments for ' + titleSafe + '">' + ICONS.info + '<span>Details</span></button>' +
@@ -852,10 +854,10 @@
     if (!shouldSkipDomRewrite("ov_kpi", kpiRow, kpiPayload, opts)) {
       const netSubs = Number(s28.subscribersGained || 0) - Number(s28.subscribersLost || 0);
       kpiRow.innerHTML =
-        '<div class="card kpi-card"><div class="kpi-top"><span class="kpi-label">28-Day Views</span></div><div class="kpi-value">' + (avail ? fmtNum(s28.views) : "--") + '</div><div class="kpi-sub">Total channel views</div></div>' +
-        '<div class="card kpi-card"><div class="kpi-top"><span class="kpi-label">Watch Time</span></div><div class="kpi-value">' + (avail ? fmtNum(Math.round(s28.estimatedMinutesWatched || 0)) + " min" : "--") + '</div><div class="kpi-sub">Last 28 days IST</div></div>' +
-        '<div class="card kpi-card"><div class="kpi-top"><span class="kpi-label">Avg View Duration</span></div><div class="kpi-value">' + (avail ? fmtDuration(s28.averageViewDuration) : "--") + '</div><div class="kpi-sub">' + (avail ? Number(s28.averageViewPercentage || 0).toFixed(1) + "% avg retention" : "Analytics loading") + '</div></div>' +
-        '<div class="card kpi-card"><div class="kpi-top"><span class="kpi-label">Subscribers</span></div><div class="kpi-value">' + fmtNum(snap.channel && snap.channel.subscribers) + '</div><div class="kpi-sub">' + (netSubs >= 0 ? "+" : "") + fmtNum(netSubs) + ' in last 28d</div></div>';
+        '<div class="card kpi-card"><p class="kpi-readout"><span class="kpi-label">28-Day Views</span><span class="kpi-value">' + (avail ? fmtNum(s28.views) : "--") + '</span><span class="kpi-sub">Total channel views</span></p></div>' +
+        '<div class="card kpi-card"><p class="kpi-readout"><span class="kpi-label">Watch Time</span><span class="kpi-value">' + (avail ? fmtNum(Math.round(s28.estimatedMinutesWatched || 0)) + " min" : "--") + '</span><span class="kpi-sub">Last 28 days IST</span></p></div>' +
+        '<div class="card kpi-card"><p class="kpi-readout"><span class="kpi-label">Avg View Duration</span><span class="kpi-value">' + (avail ? fmtDuration(s28.averageViewDuration) : "--") + '</span><span class="kpi-sub">' + (avail ? Number(s28.averageViewPercentage || 0).toFixed(1) + "% avg retention" : "Analytics loading") + '</span></p></div>' +
+        '<div class="card kpi-card"><p class="kpi-readout"><span class="kpi-label">Subscribers</span><span class="kpi-value">' + fmtNum(snap.channel && snap.channel.subscribers) + '</span><span class="kpi-sub">' + (netSubs >= 0 ? "+" : "") + fmtNum(netSubs) + ' in last 28d</span></p></div>';
     }
 
     const sd = snap.schedule_decision || {};
@@ -867,9 +869,47 @@
     }
     if (!shouldSkipDomRewrite("ov_sched", sdEl, sd, opts)) {
       sdEl.innerHTML =
-        '<div class="card-subtle"><span class="kpi-label">Today Coverage</span><p class="small" style="margin:5px 0 0;font-weight:600">' + (sd.will_produce_today ? "Production Pending" : "Covered & Scheduled") + '</p></div>' +
-        '<div class="card-subtle"><span class="kpi-label">Scheduled Queue Until</span><p class="small" style="margin:5px 0 0;font-weight:600">' + escapeHtml(sd.scheduled_until || "No future slots") + '</p></div>' +
-        '<div class="card-subtle"><span class="kpi-label">Upcoming Releases</span><p class="small" style="margin:5px 0 0;font-weight:600">' + fmtNum((sd.upcoming_scheduled_videos || []).length) + ' queued uploads</p></div>';
+        '<div class="card-subtle"><p class="kpi-readout"><span class="kpi-label">Today Coverage</span><span class="small" style="font-weight:600">' + (sd.will_produce_today ? "Production Pending" : "Covered & Scheduled") + '</span></p></div>' +
+        '<div class="card-subtle"><p class="kpi-readout"><span class="kpi-label">Scheduled Queue Until</span><span class="small" style="font-weight:600">' + escapeHtml(sd.scheduled_until || "No future slots") + '</span></p></div>' +
+        '<div class="card-subtle"><p class="kpi-readout"><span class="kpi-label">Queued Uploads</span><span class="small" style="font-weight:600">' + fmtNum((sd.upcoming_scheduled_videos || []).length) + ' upcoming</span></p></div>';
+    }
+
+    const upEl = $("overview-upcoming-list");
+    const upcoming = (sd.upcoming_scheduled_videos || []).slice(0, 3);
+    if (upEl && !shouldSkipDomRewrite("ov_upcoming", upEl, upcoming, opts)) {
+      upEl.innerHTML = upcoming.length
+        ? upcoming.map(function (u) {
+            const vidMatch = (snap.videos || []).find(function (x) { return x.video_id === u.video_id; }) || { video_id: u.video_id, title: u.title };
+            return (
+              '<div class="health-row">' +
+                '<div style="min-width:0"><strong class="small" style="display:block">' + escapeHtml(u.title || "Scheduled Release") + '</strong><span class="tiny muted">' + escapeHtml((u.format === "short" ? "Short" : "Long") + " • " + (u.publish_ist || "--")) + '</span></div>' +
+                '<button type="button" class="btn btn-secondary btn-sm" data-video-manage="' + escapeHtml(vidMatch.video_id || "") + '" aria-label="Manage schedule for ' + escapeHtml(u.title || "video") + '">Manage</button>' +
+              '</div>'
+            );
+          }).join("")
+        : '<p class="muted tiny" style="margin:0">No upcoming scheduled queue entries right now.</p>';
+      wireVideoCardActions(upEl);
+    }
+
+    const healthEl = $("overview-health-list");
+    const cfg = snap.config_status || {};
+    const healthSig = { cfg: cfg, anAvail: avail, chan: Boolean(snap.channel && snap.channel.title) };
+    if (healthEl && !shouldSkipDomRewrite("ov_health", healthEl, healthSig, opts)) {
+      const checks = [
+        { name: "YouTube Data API v3", ok: Boolean(snap.channel && snap.channel.title), tag: snap.channel && snap.channel.title ? "Connected" : "Waiting" },
+        { name: "YouTube Analytics v2", ok: avail, tag: avail ? "Healthy" : "Unavailable" },
+        { name: "Gemini AI Engine", ok: Boolean(cfg.GEMINI_API_KEY), tag: cfg.GEMINI_API_KEY ? "Configured" : "Missing" },
+        { name: "GitHub Actions Dispatch", ok: Boolean(cfg.GH_PAT), tag: cfg.GH_PAT ? "Ready" : "Needs PAT" },
+        { name: "Telegram Bot API", ok: Boolean(cfg.TELEGRAM_BOT_TOKEN && cfg.ALLOWED_CHAT_ID), tag: (cfg.TELEGRAM_BOT_TOKEN && cfg.ALLOWED_CHAT_ID) ? "Active" : "Incomplete" }
+      ];
+      healthEl.innerHTML = checks.map(function (c) {
+        return (
+          '<div class="health-row">' +
+            '<span>' + escapeHtml(c.name) + '</span>' +
+            '<span class="pill ' + (c.ok ? "pill-ok" : "pill-warn") + '">' + escapeHtml(c.tag) + '</span>' +
+          '</div>'
+        );
+      }).join("");
     }
 
     const recentEl = $("overview-recent-grid");
@@ -896,7 +936,7 @@
           const titleSafe = escapeHtml(it.title || "Private Test Video");
           return (
             '<article class="card video-card">' +
-              '<div class="video-thumb-wrap">' +
+              '<div class="video-thumb-wrap" aria-hidden="true">' +
                 '<img data-thumb-id="' + escapeHtml(it.tg_thumb_file_id || "") + '" alt="" aria-hidden="true" class="video-thumb" hidden />' +
                 '<div class="video-thumb-fallback">' + ICONS.film + '<span>MP4 Preview</span></div>' +
                 '<span class="pill pill-accent thumb-badge">Test MP4</span>' +
@@ -904,7 +944,7 @@
               '<div class="video-card-body">' +
                 '<div>' +
                   '<h3 class="video-card-title">' + titleSafe + '</h3>' +
-                  '<p class="video-meta-line">' + escapeHtml(it.created_at_ist || "Ready to play") + '</p>' +
+                  '<p class="video-meta-line">Private Test Preview • ' + escapeHtml(it.created_at_ist || "Ready to play") + '</p>' +
                 '</div>' +
                 '<div class="video-actions">' +
                   '<button type="button" class="btn btn-primary btn-sm" data-play-test="' + escapeHtml(it.id) + '" aria-label="Play test preview: ' + titleSafe + '">' + ICONS.play + '<span>Watch</span></button>' +
@@ -926,7 +966,19 @@
       if (state.videoFilter === "scheduled") return v.privacy === "private" && v.scheduled_publish_ist;
       if (state.videoFilter === "public") return v.privacy === "public";
       return true;
-    });
+    }).slice();
+
+    if (state.videoSort === "views") {
+      filtered.sort(function (a, b) { return Number(b.views || 0) - Number(a.views || 0); });
+    } else if (state.videoSort === "likes") {
+      filtered.sort(function (a, b) { return Number(b.likes || 0) - Number(a.likes || 0); });
+    } else if (state.videoSort === "scheduled") {
+      filtered.sort(function (a, b) {
+        const aS = a.privacy === "private" && a.scheduled_publish_ist ? 1 : 0;
+        const bS = b.privacy === "private" && b.scheduled_publish_ist ? 1 : 0;
+        return bS - aS;
+      });
+    }
 
     const isGrid = state.videoView !== "table";
     const gridEl = $("yt-videos-grid");
@@ -938,7 +990,7 @@
     if ($("view-grid-btn")) $("view-grid-btn").setAttribute("aria-pressed", isGrid ? "true" : "false");
     if ($("view-table-btn")) $("view-table-btn").setAttribute("aria-pressed", isGrid ? "false" : "true");
 
-    const sigObj = { view: state.videoView, filter: state.videoFilter, q: q, items: filtered };
+    const sigObj = { view: state.videoView, filter: state.videoFilter, sort: state.videoSort, q: q, items: filtered };
     if (isGrid) {
       if (!shouldSkipDomRewrite("vid_yt_grid", gridEl, sigObj, opts)) {
         gridEl.innerHTML = filtered.length
@@ -980,18 +1032,20 @@
     if (!shouldSkipDomRewrite("an_kpi", kpiEl, { days: state.analyticsDays, s28: s28, avail: avail }, opts)) {
       const netSubs = Number(s28.subscribersGained || 0) - Number(s28.subscribersLost || 0);
       kpiEl.innerHTML =
-        '<div class="card kpi-card"><span class="kpi-label">Views (' + state.analyticsDays + 'd)</span><span class="kpi-value">' + (avail ? fmtNum(s28.views) : "--") + '</span></div>' +
-        '<div class="card kpi-card"><span class="kpi-label">Watch Minutes</span><span class="kpi-value">' + (avail ? fmtNum(Math.round(s28.estimatedMinutesWatched || 0)) : "--") + '</span></div>' +
-        '<div class="card kpi-card"><span class="kpi-label">Avg Retention</span><span class="kpi-value">' + (avail ? Number(s28.averageViewPercentage || 0).toFixed(1) + "%" : "--") + '</span></div>' +
-        '<div class="card kpi-card"><span class="kpi-label">Net Subscribers</span><span class="kpi-value">' + (avail ? ((netSubs >= 0 ? "+" : "") + fmtNum(netSubs)) : "--") + '</span></div>';
+        '<div class="card kpi-card"><p class="kpi-readout"><span class="kpi-label">Views (' + state.analyticsDays + 'd)</span><span class="kpi-value">' + (avail ? fmtNum(s28.views) : "--") + '</span></p></div>' +
+        '<div class="card kpi-card"><p class="kpi-readout"><span class="kpi-label">Watch Minutes</span><span class="kpi-value">' + (avail ? fmtNum(Math.round(s28.estimatedMinutesWatched || 0)) : "--") + '</span></p></div>' +
+        '<div class="card kpi-card"><p class="kpi-readout"><span class="kpi-label">Avg Retention</span><span class="kpi-value">' + (avail ? Number(s28.averageViewPercentage || 0).toFixed(1) + "%" : "--") + '</span></p></div>' +
+        '<div class="card kpi-card"><p class="kpi-readout"><span class="kpi-label">Net Subscribers</span><span class="kpi-value">' + (avail ? ((netSubs >= 0 ? "+" : "") + fmtNum(netSubs)) : "--") + '</span></p></div>';
     }
 
     const dailyRows = (src.daily_trend || []).slice(-14);
     const chartEl = $("daily-trend-chart");
+    const chartTableWrap = $("daily-trend-table-wrap");
     const mKey = state.chartMetric;
     if (!shouldSkipDomRewrite("an_chart", chartEl, { metric: mKey, daily: dailyRows }, opts)) {
       if (!dailyRows.length) {
         chartEl.innerHTML = '<p class="muted small">Daily YouTube Analytics time series not available yet.</p>';
+        if (chartTableWrap) chartTableWrap.innerHTML = '<p class="muted small" style="padding:10px">No daily metrics available.</p>';
       } else {
         const vals = dailyRows.map(function (r) { return Number(r[mKey] || 0); });
         const maxVal = Math.max.apply(null, vals.concat([1]));
@@ -1001,12 +1055,20 @@
           const dayShort = String(r.day || "").slice(-5);
           const valLabel = mKey === "averageViewPercentage" ? v.toFixed(1) + "%" : fmtNum(Math.round(v));
           return (
-            '<div class="chart-col" aria-label="' + escapeHtml(r.day + ": " + valLabel) + '">' +
+            '<div class="chart-col">' +
               '<div class="chart-bar-wrap"><div class="chart-bar" style="height:' + hPct + '%" title="' + escapeHtml(r.day + ": " + valLabel) + '"></div></div>' +
               '<span class="chart-day">' + escapeHtml(dayShort) + '</span>' +
             '</div>'
           );
         }).join("");
+        if (chartTableWrap) {
+          chartTableWrap.innerHTML =
+            '<table class="video-table"><thead><tr><th scope="col">Date</th><th scope="col">Views</th><th scope="col">Watch Min</th><th scope="col">Retention</th></tr></thead><tbody>' +
+            dailyRows.slice().reverse().map(function (r) {
+              return '<tr><td>' + escapeHtml(r.day || "") + '</td><td>' + fmtNum(r.views) + '</td><td>' + fmtNum(Math.round(r.estimatedMinutesWatched || 0)) + '</td><td>' + Number(r.averageViewPercentage || 0).toFixed(1) + '%</td></tr>';
+            }).join("") +
+            '</tbody></table>';
+        }
       }
     }
 
@@ -1333,6 +1395,14 @@
       state.videoSearch = e.target.value || "";
       if (state.snapshot) renderVideosPage(state.snapshot, { force: true });
     });
+
+    if ($("video-sort-select")) {
+      $("video-sort-select").addEventListener("change", function (e) {
+        state.videoSort = e.target.value || "recent";
+        if (state.snapshot) renderVideosPage(state.snapshot, { force: true });
+        announce("Sorted videos by " + state.videoSort);
+      });
+    }
 
     document.querySelectorAll("[data-video-filter]").forEach(function (btn) {
       btn.addEventListener("click", function () {

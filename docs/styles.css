@@ -1,98 +1,121 @@
 /* =========================================================================
-   Steps of Tomorrow Studio — Production Control Panel Stylesheet
-   Distinct Sidebar / Header / Canvas / Card regions across Light & Dark themes
-   Zero backdrop-filter overlays, WCAG AA/AAA contrast, mobile + TalkBack tuned
+   Steps of Tomorrow Studio — WordPress Admin Inspired Control Panel
+   Permanent Dark WP Top Admin Bar (#1d2327) & Dark Left Menu Sidebar (#1d2327)
+   WP Steel-Blue Accent (#2271b1), Metabox Panels, Striped Tables & High Contrast
+   Zero backdrop-filter overlays, WCAG AA/AAA, mobile + TalkBack/NVDA tuned
    ========================================================================= */
 
 :root,
 [data-theme="dark"] {
   color-scheme: dark;
-  --bg: #070b14;
-  --sidebar-bg: #0d1424;
-  --sidebar-border: #1e293b;
-  --sidebar-hover: #17223a;
-  --sidebar-active-bg: #1e293b;
-  --sidebar-active-text: #a5b4fc;
-  --header-bg: #11192c;
-  --header-border: #21304a;
-  --surface: #121b2f;
-  --surface-alt: #0c1221;
-  --surface-hover: #18243d;
-  --border: #22304c;
-  --border-strong: #33466d;
-  --text: #f1f5f9;
-  --text-secondary: #cbd5e1;
-  --muted: #94a3b8;
-  --accent: #6366f1;
-  --accent-hover: #4f46e5;
-  --accent-soft: rgba(99, 102, 241, 0.16);
-  --accent-text: #c7d2fe;
+  --bg: #0f1419;
+  /* Permanent Dark WordPress Chrome */
+  --sidebar-bg: #1d2327;
+  --sidebar-border: #101517;
+  --sidebar-text: #f0f0f1;
+  --sidebar-muted: #a7aaad;
+  --sidebar-hover: #2c3338;
+  --sidebar-hover-text: #72aee6;
+  --sidebar-active-bg: #2271b1;
+  --sidebar-active-text: #ffffff;
+  --header-bg: #1d2327;
+  --header-border: #101517;
+  --header-text: #f0f0f1;
+  --chrome-btn-bg: #2c3338;
+  --chrome-btn-border: #3c434a;
+  --chrome-btn-text: #f0f0f1;
+  --chrome-btn-hover: #3c434a;
+  /* Dark Workspace Metabox Surfaces */
+  --surface: #161b22;
+  --surface-alt: #10151b;
+  --surface-head: #1b222c;
+  --surface-hover: #1f2733;
+  --border: #2c3338;
+  --border-strong: #464e56;
+  --text: #f0f0f1;
+  --text-secondary: #dcdcde;
+  --muted: #a7aaad;
+  --accent: #3582c4;
+  --accent-hover: #2271b1;
+  --accent-soft: rgba(53, 130, 196, 0.18);
+  --accent-text: #72aee6;
   --ok: #34d399;
-  --ok-bg: rgba(16, 185, 129, 0.14);
+  --ok-bg: rgba(0, 163, 42, 0.16);
   --ok-border: rgba(52, 211, 153, 0.35);
-  --warn: #fbbf24;
-  --warn-bg: rgba(245, 158, 11, 0.14);
-  --warn-border: rgba(251, 191, 36, 0.35);
+  --warn: #f0b849;
+  --warn-bg: rgba(219, 166, 23, 0.16);
+  --warn-border: rgba(240, 184, 73, 0.4);
   --danger: #f87171;
-  --danger-bg: rgba(239, 68, 68, 0.15);
-  --danger-border: rgba(248, 113, 113, 0.38);
-  --info: #38bdf8;
-  --info-bg: rgba(56, 189, 248, 0.14);
-  --info-border: rgba(56, 189, 248, 0.34);
-  --focus-ring: #818cf8;
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
-  --shadow-md: 0 8px 24px rgba(2, 6, 23, 0.45);
-  --radius-sm: 8px;
-  --radius: 12px;
-  --radius-lg: 16px;
+  --danger-bg: rgba(214, 54, 56, 0.18);
+  --danger-border: rgba(248, 113, 113, 0.42);
+  --info: #72aee6;
+  --info-bg: rgba(53, 130, 196, 0.16);
+  --info-border: rgba(114, 174, 230, 0.35);
+  --focus-ring: #72aee6;
+  --shadow-sm: 0 1px 1px rgba(0, 0, 0, 0.25);
+  --shadow-md: 0 6px 20px rgba(0, 0, 0, 0.5);
+  --radius-sm: 4px;
+  --radius: 6px;
+  --radius-lg: 8px;
 }
 
 [data-theme="light"] {
   color-scheme: light;
-  --bg: #f1f5f9;
-  --sidebar-bg: #e4ebf5;
-  --sidebar-border: #cbd6e6;
-  --sidebar-hover: #d8e2f0;
-  --sidebar-active-bg: #ffffff;
-  --sidebar-active-text: #4338ca;
-  --header-bg: #ffffff;
-  --header-border: #dbe3ee;
+  --bg: #f0f0f1;
+  /* Permanent Dark WordPress Chrome even in Light Mode */
+  --sidebar-bg: #1d2327;
+  --sidebar-border: #101517;
+  --sidebar-text: #f0f0f1;
+  --sidebar-muted: #a7aaad;
+  --sidebar-hover: #191e23;
+  --sidebar-hover-text: #72aee6;
+  --sidebar-active-bg: #2271b1;
+  --sidebar-active-text: #ffffff;
+  --header-bg: #1d2327;
+  --header-border: #2c3338;
+  --header-text: #f0f0f1;
+  --chrome-btn-bg: #2c3338;
+  --chrome-btn-border: #3c434a;
+  --chrome-btn-text: #f0f0f1;
+  --chrome-btn-hover: #3c434a;
+  /* Crisp Classic Light WordPress Metabox Surfaces */
   --surface: #ffffff;
-  --surface-alt: #f8fafc;
-  --surface-hover: #f1f5f9;
-  --border: #dbe3ee;
-  --border-strong: #b8c6da;
-  --text: #0f172a;
-  --text-secondary: #334155;
-  --muted: #52627a;
-  --accent: #4f46e5;
-  --accent-hover: #4338ca;
-  --accent-soft: #eef2ff;
-  --accent-text: #3730a3;
-  --ok: #047857;
-  --ok-bg: #ecfdf5;
-  --ok-border: #a7f3d0;
-  --warn: #b45309;
-  --warn-bg: #fffbeb;
-  --warn-border: #fde68a;
-  --danger: #b91c1c;
-  --danger-bg: #fef2f2;
-  --danger-border: #fecaca;
-  --info: #0369a1;
-  --info-bg: #f0f9ff;
-  --info-border: #bae6fd;
-  --focus-ring: #4338ca;
-  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
-  --shadow-md: 0 10px 26px rgba(15, 23, 42, 0.09);
+  --surface-alt: #f6f7f7;
+  --surface-head: #f6f7f7;
+  --surface-hover: #f0f0f1;
+  --border: #c3c4c7;
+  --border-strong: #8c8f94;
+  --text: #1d2327;
+  --text-secondary: #2c3338;
+  --muted: #50575e;
+  --accent: #2271b1;
+  --accent-hover: #135e96;
+  --accent-soft: #eef5fb;
+  --accent-text: #135e96;
+  --ok: #007017;
+  --ok-bg: #edfaef;
+  --ok-border: #68de7c;
+  --warn: #8a5600;
+  --warn-bg: #fcf9e8;
+  --warn-border: #dba617;
+  --danger: #b32d2e;
+  --danger-bg: #fcf0f1;
+  --danger-border: #d63638;
+  --info: #135e96;
+  --info-bg: #f0f6fc;
+  --info-border: #72aee6;
+  --focus-ring: #2271b1;
+  --shadow-sm: 0 1px 1px rgba(0, 0, 0, 0.04);
+  --shadow-md: 0 6px 20px rgba(0, 0, 0, 0.14);
 }
 
 [data-density="compact"] .page-content {
-  padding: 16px;
+  padding: 14px 16px 32px;
   gap: 14px;
 }
 
 [data-density="compact"] .card {
-  padding: 14px 16px;
+  padding: 12px 14px;
 }
 
 *,
@@ -108,8 +131,8 @@ body {
   min-height: 100%;
   background: var(--bg);
   color: var(--text);
-  font-family: "Inter", "Noto Sans Devanagari", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  font-size: 15px;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", "Noto Sans Devanagari", Roboto, sans-serif;
+  font-size: 14.5px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }
@@ -141,6 +164,12 @@ textarea {
   outline-offset: 2px;
 }
 
+.studio-sidebar :focus-visible,
+.studio-topbar :focus-visible {
+  outline: 2.5px solid #72aee6;
+  outline-offset: 2px;
+}
+
 .hidden,
 [hidden] {
   display: none !important;
@@ -164,7 +193,7 @@ textarea {
   left: 16px;
   z-index: 200;
   padding: 10px 16px;
-  background: var(--accent);
+  background: #2271b1;
   color: #ffffff;
   border-radius: var(--radius-sm);
   font-weight: 600;
@@ -173,13 +202,13 @@ textarea {
 }
 
 .skip-link:focus {
-  top: 14px;
+  top: 12px;
   text-decoration: none;
 }
 
 .svg-icon {
-  width: 17px;
-  height: 17px;
+  width: 16px;
+  height: 16px;
   flex-shrink: 0;
   display: inline-block;
   vertical-align: middle;
@@ -190,34 +219,38 @@ textarea {
   height: 15px;
 }
 
-.svg-icon-lg {
-  width: 20px;
-  height: 20px;
-}
-
 /* ===========================
-   Typography & Helpers
+   Typography & Page Heading
    =========================== */
+
+.wp-page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
 
 .page-h1 {
   margin: 0;
-  font-size: 1.18rem;
-  font-weight: 700;
-  letter-spacing: -0.015em;
-  color: var(--text);
-}
-
-.section-heading {
-  margin: 0;
-  font-size: 1.02rem;
+  font-size: 1.42rem;
   font-weight: 600;
   letter-spacing: -0.01em;
   color: var(--text);
 }
 
+.section-heading {
+  margin: 0;
+  font-size: 0.96rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
 .sub-heading {
   margin: 0 0 8px;
-  font-size: 0.9rem;
+  font-size: 0.86rem;
   font-weight: 600;
   color: var(--text-secondary);
 }
@@ -227,11 +260,11 @@ textarea {
 }
 
 .small {
-  font-size: 0.875rem;
+  font-size: 0.85rem;
 }
 
 .tiny {
-  font-size: 0.78rem;
+  font-size: 0.77rem;
 }
 
 .mono {
@@ -267,47 +300,43 @@ textarea {
 }
 
 /* ===========================
-   Buttons & Badges
+   WordPress Buttons & Badges
    =========================== */
 
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
-  min-height: 38px;
-  padding: 7px 14px;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 12px;
   border-radius: var(--radius-sm);
   border: 1px solid transparent;
-  font-size: 0.875rem;
+  font-size: 0.84rem;
   font-weight: 600;
   line-height: 1.2;
   cursor: pointer;
   text-decoration: none !important;
-  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease, transform 0.08s ease;
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
   white-space: nowrap;
 }
 
-.btn:active:not(:disabled) {
-  transform: translateY(1px);
-}
-
 .btn:disabled {
-  opacity: 0.52;
+  opacity: 0.55;
   cursor: not-allowed;
 }
 
 .btn-sm {
   min-height: 34px;
   padding: 5px 11px;
-  font-size: 0.8125rem;
-  gap: 6px;
+  font-size: 0.8rem;
+  gap: 5px;
 }
 
 .btn-icon {
-  width: 38px;
-  min-width: 38px;
-  height: 38px;
+  width: 36px;
+  min-width: 36px;
+  height: 36px;
   padding: 0;
 }
 
@@ -321,7 +350,6 @@ textarea {
   background: var(--accent);
   color: #ffffff;
   border-color: var(--accent);
-  box-shadow: var(--shadow-sm);
 }
 
 .btn-primary:hover:not(:disabled) {
@@ -331,18 +359,19 @@ textarea {
 
 .btn-secondary {
   background: var(--surface-alt);
-  color: var(--text);
-  border-color: var(--border);
+  color: var(--accent-text);
+  border-color: var(--border-strong);
 }
 
 .btn-secondary:hover:not(:disabled) {
   background: var(--surface-hover);
-  border-color: var(--border-strong);
+  border-color: var(--accent);
+  color: var(--accent-text);
 }
 
 .btn-secondary[aria-pressed="true"] {
-  background: var(--accent-soft);
-  color: var(--accent-text);
+  background: var(--accent);
+  color: #ffffff;
   border-color: var(--accent);
 }
 
@@ -364,24 +393,44 @@ textarea {
 }
 
 .btn-danger:hover:not(:disabled) {
-  background: var(--danger);
+  background: #d63638;
   color: #ffffff;
-  border-color: var(--danger);
+  border-color: #d63638;
 }
 
-.btn-ok {
-  background: var(--ok-bg);
-  color: var(--ok);
-  border-color: var(--ok-border);
+/* Dark Chrome Buttons inside WP Top Admin Bar & Sidebar */
+.studio-topbar .btn-secondary,
+.studio-sidebar .btn-secondary {
+  background: var(--chrome-btn-bg);
+  color: var(--chrome-btn-text);
+  border-color: var(--chrome-btn-border);
+}
+
+.studio-topbar .btn-secondary:hover:not(:disabled),
+.studio-sidebar .btn-secondary:hover:not(:disabled) {
+  background: var(--chrome-btn-hover);
+  color: #72aee6;
+  border-color: #50575e;
+}
+
+.studio-topbar .btn-ghost,
+.studio-sidebar .btn-ghost {
+  color: #f0f0f1;
+}
+
+.studio-topbar .btn-ghost:hover:not(:disabled),
+.studio-sidebar .btn-ghost:hover:not(:disabled) {
+  background: var(--chrome-btn-hover);
+  color: #72aee6;
 }
 
 .pill {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 3px 9px;
-  border-radius: 999px;
-  font-size: 0.75rem;
+  padding: 2px 8px;
+  border-radius: 3px;
+  font-size: 0.74rem;
   font-weight: 600;
   border: 1px solid var(--border);
   background: var(--surface-alt);
@@ -419,60 +468,108 @@ textarea {
   border-color: var(--accent);
 }
 
+.studio-sidebar .pill,
+.studio-topbar .pill {
+  background: #2c3338;
+  border-color: #3c434a;
+  color: #f0f0f1;
+}
+
+.studio-sidebar .pill-ok,
+.studio-topbar .pill-ok {
+  background: rgba(0, 163, 42, 0.22);
+  border-color: rgba(104, 222, 124, 0.45);
+  color: #68de7c;
+}
+
+.studio-sidebar .pill-warn,
+.studio-topbar .pill-warn {
+  background: rgba(219, 166, 23, 0.22);
+  border-color: rgba(240, 184, 73, 0.45);
+  color: #f0b849;
+}
+
 /* ===========================
-   Cards & Surfaces
+   WordPress Metaboxes (Cards)
    =========================== */
 
 .card {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 18px 20px;
+  padding: 16px 18px;
   box-shadow: var(--shadow-sm);
+}
+
+.wp-box {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+
+.wp-box-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 16px;
+  background: var(--surface-head);
+  border-bottom: 1px solid var(--border);
+}
+
+.wp-box-body {
+  padding: 16px;
 }
 
 .card-subtle {
   background: var(--surface-alt);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  padding: 14px 16px;
+  padding: 12px 14px;
 }
 
 .alert-box {
-  padding: 11px 14px;
+  padding: 10px 14px;
   border-radius: var(--radius-sm);
-  font-size: 0.875rem;
+  font-size: 0.86rem;
   font-weight: 500;
   border: 1px solid var(--border);
-  background: var(--surface-alt);
+  border-left: 4px solid var(--accent);
+  background: var(--surface);
 }
 
 .alert-box.ok {
   background: var(--ok-bg);
   color: var(--ok);
   border-color: var(--ok-border);
+  border-left-color: var(--ok);
 }
 
 .alert-box.err {
   background: var(--danger-bg);
   color: var(--danger);
   border-color: var(--danger-border);
+  border-left-color: var(--danger);
 }
 
 .alert-box.warn {
   background: var(--warn-bg);
   color: var(--warn);
   border-color: var(--warn-border);
+  border-left-color: var(--warn);
 }
 
 /* ===========================
-   Forms & Inputs
+   Forms & Grids
    =========================== */
 
 .stack-form {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 13px;
 }
 
 .field-group {
@@ -482,7 +579,7 @@ textarea {
 }
 
 .field-group label {
-  font-size: 0.84rem;
+  font-size: 0.83rem;
   font-weight: 600;
   color: var(--text-secondary);
 }
@@ -496,13 +593,13 @@ input[type="datetime-local"],
 select,
 textarea {
   width: 100%;
-  min-height: 40px;
-  padding: 8px 12px;
+  min-height: 38px;
+  padding: 7px 11px;
   border-radius: var(--radius-sm);
-  border: 1px solid var(--border);
-  background: var(--surface-alt);
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
   color: var(--text);
-  transition: border-color 0.14s ease, box-shadow 0.14s ease;
+  transition: border-color 0.12s ease, box-shadow 0.12s ease;
 }
 
 textarea {
@@ -515,13 +612,13 @@ select:focus,
 textarea:focus {
   border-color: var(--accent);
   outline: none;
-  box-shadow: 0 0 0 3px var(--accent-soft);
+  box-shadow: 0 0 0 2px var(--accent-soft);
 }
 
 .input-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
 
 .input-row > input {
@@ -557,11 +654,18 @@ textarea:focus {
 .grid-3 {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
+  gap: 12px;
+}
+
+.control-grid-2-1 {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
 }
 
 /* ===========================
-   Auth Screen
+   Auth Screen (WP Login Style)
    =========================== */
 
 .auth-shell {
@@ -576,7 +680,7 @@ textarea:focus {
 
 .auth-top-switch {
   width: 100%;
-  max-width: 440px;
+  max-width: 420px;
   display: flex;
   justify-content: flex-end;
   margin-bottom: 12px;
@@ -584,7 +688,7 @@ textarea:focus {
 
 .auth-card {
   width: 100%;
-  max-width: 440px;
+  max-width: 420px;
   padding: 24px;
   box-shadow: var(--shadow-md);
 }
@@ -592,28 +696,29 @@ textarea:focus {
 .brand-lockup {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   min-width: 0;
 }
 
 .brand-logo {
-  width: 42px;
-  height: 42px;
-  border-radius: 10px;
+  width: 40px;
+  height: 40px;
+  border-radius: 6px;
   object-fit: cover;
   border: 1px solid var(--border);
   flex-shrink: 0;
 }
 
 .brand-logo.sm {
-  width: 34px;
-  height: 34px;
-  border-radius: 8px;
+  width: 28px;
+  height: 28px;
+  border-radius: 4px;
+  border-color: rgba(255, 255, 255, 0.22);
 }
 
 .brand-title {
   margin: 0;
-  font-size: 1.08rem;
+  font-size: 1.05rem;
   font-weight: 700;
   color: var(--text);
   line-height: 1.2;
@@ -621,7 +726,7 @@ textarea:focus {
 
 .brand-sub {
   margin: 2px 0 0;
-  font-size: 0.78rem;
+  font-size: 0.77rem;
   color: var(--muted);
   display: block;
   overflow: hidden;
@@ -644,10 +749,10 @@ textarea:focus {
   min-height: 36px;
   padding: 6px 8px;
   border: 0;
-  border-radius: 6px;
+  border-radius: 3px;
   background: transparent;
   color: var(--muted);
-  font-size: 0.82rem;
+  font-size: 0.81rem;
   font-weight: 600;
   cursor: pointer;
 }
@@ -659,116 +764,31 @@ textarea:focus {
 }
 
 /* ===========================
-   App Shell (Sidebar + Header + Canvas)
+   WordPress Admin Frame (Top Admin Bar + Left Nav + Main Canvas)
    =========================== */
 
 .app-layout {
   display: flex;
+  flex-direction: column;
   min-height: 100vh;
   background: var(--bg);
 }
 
-.studio-sidebar {
-  width: 260px;
-  flex-shrink: 0;
-  background: var(--sidebar-bg);
-  border-right: 1px solid var(--sidebar-border);
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  padding: 16px 12px;
-  gap: 16px;
-  position: sticky;
-  top: 0;
-  height: 100vh;
-  overflow-y: auto;
-  z-index: 60;
-}
-
-.sidebar-top {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.sidebar-head-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 4px 6px;
-}
-
-.sidebar-close-btn {
-  display: none;
-}
-
-.sidebar-nav-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.nav-link {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 40px;
-  padding: 8px 12px;
-  border-radius: var(--radius-sm);
-  color: var(--text-secondary);
-  font-size: 0.9rem;
-  font-weight: 500;
-  border: 1px solid transparent;
-  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
-}
-
-.nav-link:hover {
-  background: var(--sidebar-hover);
-  color: var(--text);
-  text-decoration: none;
-}
-
-.nav-link[aria-current="page"] {
-  background: var(--sidebar-active-bg);
-  color: var(--sidebar-active-text);
-  border-color: var(--border);
-  font-weight: 600;
-  box-shadow: var(--shadow-sm);
-}
-
-.sidebar-footer {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding-top: 12px;
-  border-top: 1px solid var(--sidebar-border);
-}
-
-.main-column {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  background: var(--bg);
-}
-
+/* Permanent Full-Width Dark WordPress Top Admin Bar */
 .studio-topbar {
-  height: 58px;
+  height: 48px;
+  width: 100%;
   background: var(--header-bg);
+  color: var(--header-text);
   border-bottom: 1px solid var(--header-border);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 0 20px;
+  padding: 0 16px;
   position: sticky;
   top: 0;
-  z-index: 40;
-  box-shadow: var(--shadow-sm);
+  z-index: 80;
 }
 
 .topbar-left {
@@ -776,6 +796,23 @@ textarea:focus {
   align-items: center;
   gap: 10px;
   min-width: 0;
+}
+
+.topbar-site-title {
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: #f0f0f1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.topbar-user-tag {
+  font-size: 0.77rem;
+  color: #a7aaad;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .topbar-right {
@@ -789,21 +826,133 @@ textarea:focus {
   display: none;
 }
 
+/* Body below Top Admin Bar */
+.wp-workspace-row {
+  display: flex;
+  flex: 1;
+  min-height: calc(100vh - 48px);
+}
+
+/* Permanent Dark WordPress Left Admin Menu (#1d2327) */
+.studio-sidebar {
+  width: 224px;
+  flex-shrink: 0;
+  background: var(--sidebar-bg);
+  color: var(--sidebar-text);
+  border-right: 1px solid var(--sidebar-border);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 10px 0 14px;
+  position: sticky;
+  top: 48px;
+  height: calc(100vh - 48px);
+  overflow-y: auto;
+  z-index: 60;
+}
+
+.sidebar-top {
+  display: flex;
+  flex-direction: column;
+}
+
+.sidebar-head-row {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 14px 12px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--chrome-btn-bg);
+}
+
+.sidebar-close-btn {
+  display: none;
+}
+
+.sidebar-nav-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.nav-section-divider {
+  font-size: 0.69rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #787c82;
+  padding: 14px 14px 5px;
+}
+
+.nav-link {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 8px 14px;
+  color: #f0f0f1;
+  font-size: 0.875rem;
+  font-weight: 400;
+  transition: background-color 0.1s ease, color 0.1s ease;
+}
+
+.nav-link:hover {
+  background: var(--sidebar-hover);
+  color: var(--sidebar-hover-text);
+  text-decoration: none;
+}
+
+.nav-link[aria-current="page"] {
+  background: var(--sidebar-active-bg);
+  color: var(--sidebar-active-text);
+  font-weight: 600;
+}
+
+.nav-link[aria-current="page"]::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  border-top: 8px solid transparent;
+  border-bottom: 8px solid transparent;
+  border-right: 8px solid var(--bg);
+}
+
+.sidebar-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 12px 0;
+  margin-top: 12px;
+  border-top: 1px solid #2c3338;
+}
+
 .sidebar-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(2, 6, 23, 0.56);
-  z-index: 55;
+  background: rgba(0, 0, 0, 0.58);
+  z-index: 95;
+}
+
+.main-column {
+  flex: 1;
+  min-width: 0;
+  background: var(--bg);
 }
 
 .page-content {
   width: 100%;
-  max-width: 1280px;
+  max-width: 1320px;
   margin: 0 auto;
-  padding: 20px 22px 44px;
+  padding: 18px 22px 44px;
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 18px;
 }
 
 /* ===========================
@@ -826,7 +975,7 @@ textarea:focus {
 .progress-track {
   width: 100%;
   height: 8px;
-  border-radius: 999px;
+  border-radius: 3px;
   background: var(--surface-alt);
   border: 1px solid var(--border);
   overflow: hidden;
@@ -835,43 +984,42 @@ textarea:focus {
 .progress-fill {
   height: 100%;
   background: var(--accent);
-  border-radius: 999px;
+  border-radius: 2px;
   transition: width 0.25s ease;
 }
 
 /* ===========================
-   KPI Grid & Dashboard Cards
+   At a Glance KPI Grid & Health Rows
    =========================== */
 
 .kpi-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 14px;
+  gap: 12px;
 }
 
 .kpi-card {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+  border-left: 4px solid var(--accent);
+  padding: 14px 16px;
 }
 
-.kpi-top {
+.kpi-readout {
+  margin: 0;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  flex-direction: column;
+  gap: 4px;
 }
 
 .kpi-label {
-  font-size: 0.78rem;
-  font-weight: 600;
+  font-size: 0.75rem;
+  font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--muted);
 }
 
 .kpi-value {
-  font-size: 1.55rem;
+  font-size: 1.5rem;
   font-weight: 700;
   letter-spacing: -0.02em;
   color: var(--text);
@@ -879,8 +1027,26 @@ textarea:focus {
 }
 
 .kpi-sub {
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   color: var(--muted);
+}
+
+.health-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.health-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  font-size: 0.84rem;
 }
 
 /* ===========================
@@ -889,7 +1055,7 @@ textarea:focus {
 
 .video-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(265px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(262px, 1fr));
   gap: 14px;
 }
 
@@ -898,7 +1064,6 @@ textarea:focus {
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  transition: border-color 0.14s ease, transform 0.14s ease;
 }
 
 .video-card:hover {
@@ -944,7 +1109,7 @@ textarea:focus {
 }
 
 .video-card-body {
-  padding: 13px 14px;
+  padding: 12px 14px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -954,7 +1119,7 @@ textarea:focus {
 
 .video-card-title {
   margin: 0;
-  font-size: 0.94rem;
+  font-size: 0.92rem;
   font-weight: 600;
   line-height: 1.38;
   color: var(--text);
@@ -965,8 +1130,8 @@ textarea:focus {
 }
 
 .video-meta-line {
-  margin: 4px 0 0;
-  font-size: 0.79rem;
+  margin: 5px 0 0;
+  font-size: 0.78rem;
   color: var(--muted);
   line-height: 1.4;
 }
@@ -980,7 +1145,7 @@ textarea:focus {
 }
 
 /* ===========================
-   Accessible Data Table
+   WordPress Striped Data Table
    =========================== */
 
 .table-scroll {
@@ -994,24 +1159,27 @@ textarea:focus {
 .video-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.875rem;
+  font-size: 0.85rem;
 }
 
 .video-table th,
 .video-table td {
-  padding: 11px 12px;
+  padding: 10px 12px;
   text-align: left;
   border-bottom: 1px solid var(--border);
   vertical-align: middle;
 }
 
 .video-table thead th {
+  background: var(--surface-head);
+  font-size: 0.77rem;
+  color: var(--text);
+  font-weight: 600;
+  border-bottom: 1px solid var(--border-strong);
+}
+
+.video-table tbody tr:nth-child(odd) td {
   background: var(--surface-alt);
-  font-size: 0.76rem;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--muted);
-  font-weight: 700;
 }
 
 .video-table tbody tr:last-child td {
@@ -1019,10 +1187,10 @@ textarea:focus {
 }
 
 .table-thumb {
-  width: 76px;
-  height: 44px;
+  width: 72px;
+  height: 42px;
   object-fit: cover;
-  border-radius: 6px;
+  border-radius: 3px;
   border: 1px solid var(--border);
   flex-shrink: 0;
 }
@@ -1052,14 +1220,14 @@ textarea:focus {
   max-height: 520px;
   overflow-y: auto;
   padding: 14px;
-  border-radius: var(--radius);
+  border-radius: var(--radius-sm);
   background: var(--surface-alt);
   border: 1px solid var(--border);
 }
 
 .chat-msg {
   max-width: 85%;
-  padding: 12px 14px;
+  padding: 11px 14px;
   border-radius: var(--radius);
   border: 1px solid var(--border);
   background: var(--surface);
@@ -1083,7 +1251,7 @@ textarea:focus {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  font-size: 0.76rem;
+  font-size: 0.75rem;
   font-weight: 700;
   color: var(--muted);
 }
@@ -1091,7 +1259,7 @@ textarea:focus {
 .chat-msg-body {
   white-space: pre-wrap;
   word-break: break-word;
-  font-size: 0.92rem;
+  font-size: 0.9rem;
   line-height: 1.55;
 }
 
@@ -1115,7 +1283,7 @@ textarea:focus {
   display: flex;
   align-items: flex-end;
   gap: 6px;
-  height: 170px;
+  height: 168px;
   padding: 14px 8px 4px;
   border-radius: var(--radius-sm);
   background: var(--surface-alt);
@@ -1145,13 +1313,25 @@ textarea:focus {
   width: 100%;
   max-width: 26px;
   min-height: 4px;
-  border-radius: 5px 5px 2px 2px;
+  border-radius: 3px 3px 0 0;
   background: var(--accent);
 }
 
 .chart-day {
   font-size: 0.68rem;
   color: var(--muted);
+}
+
+.chart-table-details {
+  margin-top: 12px;
+}
+
+.chart-table-details summary {
+  cursor: pointer;
+  font-size: 0.83rem;
+  font-weight: 600;
+  color: var(--accent-text);
+  padding: 6px 0;
 }
 
 .metric-row {
@@ -1163,7 +1343,7 @@ textarea:focus {
 .meter-track {
   width: 100%;
   height: 8px;
-  border-radius: 999px;
+  border-radius: 3px;
   background: var(--surface-alt);
   border: 1px solid var(--border);
   overflow: hidden;
@@ -1172,7 +1352,7 @@ textarea:focus {
 .meter-fill {
   height: 100%;
   background: var(--accent);
-  border-radius: 999px;
+  border-radius: 2px;
 }
 
 /* ===========================
@@ -1189,13 +1369,13 @@ textarea:focus {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 14px 16px;
+  padding: 13px 15px;
 }
 
 .feed-body-preview {
   margin: 0;
   color: var(--text-secondary);
-  font-size: 0.875rem;
+  font-size: 0.86rem;
   display: -webkit-box;
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
@@ -1211,7 +1391,7 @@ textarea:focus {
   white-space: pre-wrap;
   word-break: break-word;
   font-family: inherit;
-  font-size: 0.9rem;
+  font-size: 0.89rem;
   line-height: 1.55;
   max-height: 55vh;
   overflow-y: auto;
@@ -1234,7 +1414,7 @@ textarea:focus {
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(2, 6, 23, 0.72);
+  background: rgba(0, 0, 0, 0.7);
 }
 
 .modal-dialog {
@@ -1247,11 +1427,10 @@ textarea:focus {
   background: var(--surface);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-lg);
-  padding: 20px;
+  padding: 0;
   box-shadow: var(--shadow-md);
   display: flex;
   flex-direction: column;
-  gap: 14px;
 }
 
 .modal-dialog.modal-wide {
@@ -1263,15 +1442,20 @@ textarea:focus {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding-bottom: 10px;
+  padding: 13px 18px;
+  background: var(--surface-head);
   border-bottom: 1px solid var(--border);
 }
 
 .modal-title {
   margin: 0;
-  font-size: 1.05rem;
+  font-size: 1rem;
   font-weight: 700;
   color: var(--text);
+}
+
+#modal-body {
+  padding: 18px;
 }
 
 .modal-video-player {
@@ -1286,9 +1470,13 @@ textarea:focus {
    Responsive Breakpoints
    =========================== */
 
-@media (max-width: 1060px) {
+@media (max-width: 1120px) {
   .kpi-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .control-grid-2-1 {
+    grid-template-columns: 1fr;
   }
 }
 
@@ -1297,8 +1485,16 @@ textarea:focus {
     display: inline-flex;
   }
 
+  .sidebar-head-row {
+    display: flex;
+  }
+
   .sidebar-close-btn {
     display: inline-flex;
+  }
+
+  .topbar-user-tag {
+    display: none;
   }
 
   .studio-sidebar {
@@ -1306,20 +1502,25 @@ textarea:focus {
     top: 0;
     left: 0;
     bottom: 0;
-    width: 272px;
-    max-width: 84vw;
+    width: 260px;
+    max-width: 85vw;
     height: 100vh;
     transform: translateX(-105%);
     visibility: hidden;
     pointer-events: none;
     transition: transform 0.2s ease, visibility 0.2s ease;
     box-shadow: var(--shadow-md);
+    z-index: 100;
   }
 
   .studio-sidebar.open {
     transform: translateX(0);
     visibility: visible;
     pointer-events: auto;
+  }
+
+  .nav-link[aria-current="page"]::after {
+    display: none;
   }
 
   .grid-2,
@@ -1330,7 +1531,7 @@ textarea:focus {
 
 @media (max-width: 600px) {
   .studio-topbar {
-    padding: 0 12px;
+    padding: 0 10px;
   }
 
   .page-content {
@@ -1348,7 +1549,7 @@ textarea:focus {
   }
 
   .kpi-value {
-    font-size: 1.25rem;
+    font-size: 1.24rem;
   }
 
   .topbar-right .btn-label-hide-sm {
