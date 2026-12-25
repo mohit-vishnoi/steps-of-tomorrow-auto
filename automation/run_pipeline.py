@@ -26,6 +26,7 @@ from .media_builder import (
     repair_bad_beat_visuals,
     verify_rendered_video,
 )
+from .notifier import format_production_whatsapp_message, send_whatsapp_notification
 from .youtube_client import (
     ScheduleStatus,
     UploadLimitExceededError,
@@ -155,6 +156,8 @@ def _produce_single_episode(
     sched_status: ScheduleStatus | None,
     publish_at_override: str = "",
     viral_hits: list[str] | None = None,
+    performance_brief: dict[str, Any] | None = None,
+    posted_comments: list[str] | None = None,
 ) -> list[str]:
     profile = load_render_profile(kind)
     print(f"PRODUCER_START: type={profile.kind} | known_titles={len(known_titles)} | dry_run={args.dry_run}")
@@ -164,6 +167,7 @@ def _produce_single_episode(
         known_titles,
         custom_topic=args.topic,
         viral_hits=viral_hits,
+        performance_brief=performance_brief,
     )
     slug = "".join(ch if ch.isalnum() or ch in "-_" else "-" for ch in plan["slug"].lower()).strip("-") or "auto-episode"
 
@@ -298,6 +302,7 @@ def _produce_single_episode(
         "publish_at": publish_at,
         "viral_source": sched_status.viral_source if sched_status else "offline",
         "tags": plan.get("tags", []),
+        "engagement_comment": plan.get("engagement_comment", ""),
         "qa": qa_report,
         "cues": sub_info["cue_count"],
     }
@@ -335,6 +340,8 @@ def _produce_single_episode(
                 "publish_at": publish_at,
                 "status": upload_status,
                 "video_id": upload_result["video_id"] if upload_result else "",
+                "engagement_comment": str(plan.get("engagement_comment") or "").strip(),
+                "comment_posted": False,
                 "created_at": datetime.now(IST).isoformat(timespec="seconds"),
             }
         )
@@ -353,11 +360,28 @@ def _produce_single_episode(
         print("OUTPUT_CLEANUP_OK: deleted produced output files after successful YouTube upload.")
 
     frame_qa = qa_report.get("frame_qa") or {}
+    wa_msg = format_production_whatsapp_message(
+        {
+            "status": upload_status,
+            "video_type": profile.kind,
+            "title": plan["title"],
+            "publish_at": upload_result["publish_at"] if upload_result else publish_at,
+            "url": upload_result["url"] if upload_result else "",
+            "duration_sec": qa_report.get("duration_sec", "-"),
+            "lufs": frame_qa.get("lufs", "-"),
+            "true_peak_db": frame_qa.get("true_peak_db", "-"),
+            "video_clip_shots": qa_report.get("video_clip_shots", 0),
+            "shot_count": qa_report.get("shot_count", 0),
+            "posted_comments": posted_comments or [],
+        }
+    )
+    send_whatsapp_notification(wa_msg, event=f"episode_{upload_status}", metadata={"slug": slug})
+
     summary_lines = [
         f"## Steps of Tomorrow — Auto Producer ({profile.kind.upper()})",
         f"- **Title:** {plan['title']}",
         f"- **Trend Strategy:** `{plan.get('trend_source') or 'trending+channel-viral'}`",
-        f"- **Duration / Size:** {qa_report['duration_sec']}s · {qa_report['size_mb']} MB · {sub_info['cue_count']} Hindi cues · {qa_report.get('shot_count', 0)} visual cuts",
+        f"- **Duration / Size:** {qa_report['duration_sec']}s · {qa_report['size_mb']} MB · {sub_info['cue_count']} Hindi cues · {qa_report.get('shot_count', 0)} visual cuts ({qa_report.get('video_clip_shots', 0)} stock video clips)",
         f"- **Broadcast & Frame QA:** `{frame_qa.get('frames_checked', 0)}` frames (`min_luma={frame_qa.get('min_luma')}`, `avg_luma={frame_qa.get('avg_luma')}`) · `{frame_qa.get('lufs')} LUFS` · `TP={frame_qa.get('true_peak_db')}dBTP` · `min_beat_rms={frame_qa.get('min_beat_rms_db')}dB`",
         f"- **Status:** `{upload_status}`",
     ]
@@ -453,6 +477,8 @@ def main() -> int:
     )
 
     viral_hits: list[str] = []
+    perf_brief: dict[str, Any] | None = None
+    posted_comments: list[str] = []
     if not args.dry_run or has_yt_creds:
         yt_client = YouTubeClient(YouTubeCredentials.from_env())
         recent_videos = yt_client.list_recent_videos(max_results=45)
@@ -466,6 +492,13 @@ def main() -> int:
                 ranked.append((vc, str(t)))
         ranked.sort(reverse=True)
         viral_hits = [f"{title} ({vc} views)" for vc, title in ranked[:5]]
+        perf_brief = YouTubeClient.build_channel_performance_brief(recent_videos)
+        print(f"PERF_BRIEF_OK: public={perf_brief['total_public']} | avg_views={perf_brief['avg_views']} | sweet_spot={perf_brief['best_short_duration_sec']}s")
+
+        if not args.dry_run:
+            posted_comments = yt_client.sync_pending_comments(recent_videos, history)
+            if posted_comments:
+                _save_topic_history(history)
 
         sched_status = yt_client.analyze_channel_schedule(
             recent_videos=recent_videos,
@@ -556,6 +589,8 @@ def main() -> int:
             sched_status=sched_status,
             publish_at_override=pub_override,
             viral_hits=viral_hits,
+            performance_brief=perf_brief,
+            posted_comments=posted_comments,
         )
         if all_summary_lines:
             all_summary_lines.append("")

@@ -279,6 +279,145 @@ class YouTubeClient:
         )
 
     @classmethod
+    def build_channel_performance_brief(
+        cls,
+        recent_videos: list[dict[str, Any]],
+    ) -> dict[str, Any]:
+        """Analyze views, likes, comments, duration & pacing across public videos for AI script optimization."""
+        public_rows: list[dict[str, Any]] = []
+        for vid in recent_videos:
+            status = vid.get("status") or {}
+            if status.get("privacyStatus") != "public":
+                continue
+            snippet = vid.get("snippet") or {}
+            stats = vid.get("statistics") or {}
+            title = str(snippet.get("title") or "").strip()
+            if not title:
+                continue
+            views = int(stats.get("viewCount") or 0)
+            likes = int(stats.get("likeCount") or 0)
+            comments = int(stats.get("commentCount") or 0)
+            dur_sec = int(round(cls._parse_iso_duration_sec((vid.get("contentDetails") or {}).get("duration"))))
+            fmt = cls._classify_video_format(vid)
+            pub_dt = cls._parse_iso_ist(snippet.get("publishedAt"))
+            pub_hour = pub_dt.strftime("%H:%M IST") if pub_dt else "?"
+            eng_rate = round(((likes + 2.0 * comments) / max(1, views)) * 100.0, 2)
+            score = views + (likes * 18) + (comments * 35)
+            public_rows.append(
+                {
+                    "id": str(vid.get("id") or ""),
+                    "title": title,
+                    "format": fmt,
+                    "duration_sec": dur_sec,
+                    "views": views,
+                    "likes": likes,
+                    "comments": comments,
+                    "engagement_pct": eng_rate,
+                    "publish_ist": pub_hour,
+                    "score": score,
+                }
+            )
+
+        if not public_rows:
+            return {
+                "total_public": 0,
+                "avg_views": 0,
+                "best_short_duration_sec": 145,
+                "top_winners": [],
+                "low_performers": [],
+                "prompt_summary": "No public history yet; prioritize bold curiosity hooks and crisp spoken Hindi.",
+            }
+
+        public_rows.sort(key=lambda r: (r["score"], r["views"]), reverse=True)
+        top = public_rows[:5]
+        low = [r for r in reversed(public_rows) if r not in top][:3]
+        short_winners = [r["duration_sec"] for r in top if r["format"] == "short" and r["duration_sec"] > 0]
+        best_short_dur = int(round(sum(short_winners) / len(short_winners))) if short_winners else 145
+        avg_views = int(round(sum(r["views"] for r in public_rows) / len(public_rows)))
+
+        win_lines = [
+            f"{r['title']} -> {r['views']} views, {r['likes']} likes, {r['comments']} comments "
+            f"({r['engagement_pct']}% eng, {r['duration_sec']}s, {r['publish_ist']})"
+            for r in top
+        ]
+        low_lines = [
+            f"{r['title']} -> {r['views']} views, {r['likes']} likes ({r['duration_sec']}s)"
+            for r in low
+        ]
+        summary = (
+            f"Channel Avg Views: {avg_views} across {len(public_rows)} public videos | "
+            f"Winning Short Sweet-Spot: ~{best_short_dur}s.\n"
+            f"  * TOP PERFORMERS (mirror this curiosity/emotion/hook energy):\n    - "
+            + "\n    - ".join(win_lines)
+        )
+        if low_lines:
+            summary += "\n  * LOWER PERFORMERS (avoid slow/generic framing like these):\n    - " + "\n    - ".join(
+                low_lines
+            )
+        return {
+            "total_public": len(public_rows),
+            "avg_views": avg_views,
+            "best_short_duration_sec": best_short_dur,
+            "top_winners": win_lines,
+            "low_performers": low_lines,
+            "prompt_summary": summary,
+        }
+
+    def post_engagement_comment(self, video_id: str, comment_text: str) -> dict[str, Any]:
+        """Post a top-level engagement comment on a public YouTube video using commentThreads.insert."""
+        text = comment_text.strip()
+        if not video_id or not text:
+            return {"ok": False, "reason": "missing_video_or_text"}
+        resp = self._request_with_retry(
+            "POST",
+            f"{YT_API_BASE}/commentThreads",
+            params={"part": "snippet"},
+            headers={"Content-Type": "application/json; charset=utf-8"},
+            data=json.dumps(
+                {
+                    "snippet": {
+                        "videoId": video_id,
+                        "topLevelComment": {"snippet": {"textOriginal": text[:2000]}},
+                    }
+                },
+                ensure_ascii=False,
+            ).encode("utf-8"),
+            timeout=30,
+        )
+        if not resp.ok:
+            return {"ok": False, "status": resp.status_code, "error": resp.text[:300]}
+        data = resp.json()
+        return {"ok": True, "comment_id": data.get("id", ""), "video_id": video_id}
+
+    def sync_pending_comments(
+        self,
+        recent_videos: list[dict[str, Any]],
+        history: list[dict[str, Any]],
+    ) -> list[str]:
+        """Post queued creator engagement comments onto recently published public videos."""
+        by_id = {str(v.get("id") or ""): v for v in recent_videos if v.get("id")}
+        posted_ids: list[str] = []
+        for entry in history:
+            vid = str(entry.get("video_id") or "").strip()
+            comment_txt = str(entry.get("engagement_comment") or "").strip()
+            if not vid or not comment_txt or entry.get("comment_posted"):
+                continue
+            vid_obj = by_id.get(vid)
+            if not vid_obj:
+                continue
+            privacy = str((vid_obj.get("status") or {}).get("privacyStatus") or "")
+            if privacy != "public":
+                continue
+            res = self.post_engagement_comment(vid, comment_txt)
+            if res.get("ok"):
+                entry["comment_posted"] = True
+                posted_ids.append(vid)
+                print(f"AUTO_COMMENT_OK: posted engagement comment on https://youtu.be/{vid}")
+            else:
+                print(f"AUTO_COMMENT_WARN ({vid}): {res}")
+        return posted_ids
+
+    @classmethod
     def analyze_channel_schedule(
         cls,
         recent_videos: list[dict[str, Any]],

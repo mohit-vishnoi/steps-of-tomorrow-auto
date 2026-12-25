@@ -88,3 +88,14 @@ GitHub के फ्री क्रॉन शेड्यूल में क�
    - **URL:** `https://api.github.com/repos/mohit-vishnoi/steps-of-tomorrow-auto/actions/workflows/auto-video.yml/dispatches`
    - **Headers:** `Authorization: Bearer YOUR_FINE_GRAINED_GITHUB_PAT`, `Accept: application/vnd.github+json`, `User-Agent: cron-job-trigger`, `Content-Type: application/json`
    - **Request Body:** `{"ref":"main"}`
+
+---
+
+### वैकल्पिक: HD मोशन वीडियो (Pexels / Pixabay) और WhatsApp अलर्ट Secrets जोड़ना
+1. **Pexels & Pixabay Stock Video B-Roll (फ्री):**
+   - [Pexels API](https://www.pexels.com/api/new/) और [Pixabay API](https://pixabay.com/api/docs/) से फ्री API Key लेकर GitHub Repo की **Settings → Secrets → Actions** में `PEXELS_API_KEY` और `PIXABAY_API_KEY` नाम से सेव करें।
+2. **WhatsApp पर अपने-आप वीडियो अपलोड व QA रिपोर्ट पाना (फ्री CallMeBot):**
+   - अपने WhatsApp से CallMeBot के नंबर पर `"I allow callmebot to send me messages"` भेजकर फ्री `apikey` प्राप्त करें ([CallMeBot WhatsApp गाइड](https://www.callmebot.com/blog/free-api-whatsapp-messages/))।
+   - फिर GitHub Repo की **Settings → Secrets → Actions** में दो Secrets जोड़ें:
+     - `WHATSAPP_PHONE`: आपका नंबर देश कोड के साथ बिना `+` के (जैसे `9198XXXXXXXX`)
+     - `WHATSAPP_CALLMEBOT_KEY`: CallMeBot से मिली API Key

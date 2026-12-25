@@ -14,6 +14,7 @@ from typing import Any
 from google import genai
 
 from .config import ROOT_DIR, TEXT_MODELS
+from .notifier import format_failure_whatsapp_message, send_whatsapp_notification
 
 AUTOMATION_DIR = (ROOT_DIR / "automation").resolve()
 
@@ -206,6 +207,18 @@ def main() -> int:
         _create_alert_issue(
             "Steps of Tomorrow: Automation Needs Attention",
             f"Automated pipeline retry failed.\n\n### Recent Error Log\n```text\n{tail[-3000:]}\n```",
+        )
+        run_url = ""
+        srv, repo, rid = (
+            os.environ.get("GITHUB_SERVER_URL", "").strip(),
+            os.environ.get("GITHUB_REPOSITORY", "").strip(),
+            os.environ.get("GITHUB_RUN_ID", "").strip(),
+        )
+        if srv and repo and rid:
+            run_url = f"{srv}/{repo}/actions/runs/{rid}"
+        send_whatsapp_notification(
+            format_failure_whatsapp_message(tail[-350:], run_url=run_url),
+            event="failure",
         )
         return 1
 

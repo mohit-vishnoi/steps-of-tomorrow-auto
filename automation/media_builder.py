@@ -904,6 +904,188 @@ def _try_pexels_or_pixabay_api(query: str, dest: Path) -> bool:
     return False
 
 
+def _validate_and_save_video(url: str, dest_mp4: Path, min_luma: float = 16.0) -> bool:
+    """Download, size/duration-check, and brightness-verify an MP4 stock video clip."""
+    run_key = str(dest_mp4.parent.resolve())
+    used = _RUN_USED_URLS.setdefault(run_key, set())
+    norm_url = url.split("#", 1)[0].strip()
+    if not norm_url.startswith(("http://", "https://")) or norm_url in used:
+        return False
+
+    tmp_mp4 = dest_mp4.with_suffix(".tmp.mp4")
+    thumb_chk = dest_mp4.with_suffix(".chk.jpg")
+    try:
+        with requests.get(url, headers={"User-Agent": BROWSER_UA}, stream=True, timeout=20) as resp:
+            if not resp.ok:
+                return False
+            c_len = int(resp.headers.get("Content-Length") or 0)
+            if c_len > 35 * 1024 * 1024:
+                return False
+            total = 0
+            with tmp_mp4.open("wb") as fh:
+                for chunk in resp.iter_content(chunk_size=65536):
+                    if not chunk:
+                        continue
+                    total += len(chunk)
+                    if total > 35 * 1024 * 1024:
+                        return False
+                    fh.write(chunk)
+        if total < 80_000:
+            return False
+
+        probe = subprocess.run(
+            [
+                "ffprobe",
+                "-v",
+                "error",
+                "-select_streams",
+                "v:0",
+                "-show_entries",
+                "stream=width,height:format=duration",
+                "-of",
+                "json",
+                str(tmp_mp4),
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if probe.returncode != 0:
+            return False
+        pdata = json.loads(probe.stdout or "{}")
+        streams = pdata.get("streams") or []
+        dur = float((pdata.get("format") or {}).get("duration") or 0.0)
+        if not streams or dur < 2.5:
+            return False
+        vw = int(streams[0].get("width") or 0)
+        vh = int(streams[0].get("height") or 0)
+        if vw < 480 or vh < 480:
+            return False
+
+        sample_t = min(1.5, max(0.3, dur * 0.35))
+        run_ffmpeg(["-ss", f"{sample_t:.2f}", "-i", str(tmp_mp4), "-frames:v", "1", "-q:v", "4", str(thumb_chk)])
+        mean_luma, std_luma = _measure_image_luma(thumb_chk)
+        if mean_luma < min_luma or std_luma < 11.0:
+            return False
+
+        tmp_mp4.replace(dest_mp4)
+        used.add(norm_url)
+        return True
+    except Exception:
+        return False
+    finally:
+        tmp_mp4.unlink(missing_ok=True)
+        thumb_chk.unlink(missing_ok=True)
+
+
+def _try_pexels_video_api(query: str, dest_mp4: Path, is_portrait: bool) -> bool:
+    pexels_key = os.environ.get("PEXELS_API_KEY", "").strip()
+    if not pexels_key:
+        return False
+    try:
+        resp = requests.get(
+            "https://api.pexels.com/videos/search",
+            params={
+                "query": query,
+                "orientation": "portrait" if is_portrait else "landscape",
+                "per_page": 6,
+            },
+            headers={"Authorization": pexels_key},
+            timeout=20,
+        )
+        if not resp.ok:
+            return False
+        for vid in resp.json().get("videos") or []:
+            if float(vid.get("duration") or 0) < 3.0:
+                continue
+            files = [
+                f
+                for f in (vid.get("video_files") or [])
+                if str(f.get("file_type") or "").startswith("video/mp4") and f.get("link")
+            ]
+            files.sort(key=lambda f: abs(int(f.get("width") or 1280) - (1080 if is_portrait else 1280)))
+            for vf in files[:2]:
+                if _validate_and_save_video(str(vf["link"]), dest_mp4):
+                    return True
+    except Exception as exc:
+        print(f"PEXELS_VIDEO_WARN ({query}): {exc}")
+    return False
+
+
+def _try_pixabay_video_api(query: str, dest_mp4: Path) -> bool:
+    pixabay_key = os.environ.get("PIXABAY_API_KEY", "").strip()
+    if not pixabay_key:
+        return False
+    try:
+        resp = requests.get(
+            "https://pixabay.com/api/videos/",
+            params={"key": pixabay_key, "q": query, "per_page": 6, "min_duration": 3},
+            timeout=20,
+        )
+        if not resp.ok:
+            return False
+        for hit in resp.json().get("hits") or []:
+            vids = hit.get("videos") or {}
+            for size_key in ("medium", "large", "small"):
+                vinfo = vids.get(size_key) or {}
+                u = vinfo.get("url")
+                if u and int(vinfo.get("width") or 0) >= 640 and _validate_and_save_video(str(u), dest_mp4):
+                    return True
+    except Exception as exc:
+        print(f"PIXABAY_VIDEO_WARN ({query}): {exc}")
+    return False
+
+
+def _try_nasa_video_api(query: str, dest_mp4: Path) -> bool:
+    short_q = " ".join(query.split()[:3]).strip() or query
+    try:
+        resp = requests.get(
+            NASA_SEARCH_URL,
+            params={"q": short_q, "media_type": "video"},
+            timeout=15,
+        )
+        if not resp.ok:
+            return False
+        items = resp.json().get("collection", {}).get("items") or []
+        for item in items[:5]:
+            href = item.get("href")
+            if not href:
+                continue
+            coll = requests.get(href, timeout=12)
+            if not coll.ok:
+                continue
+            mp4s = sorted(
+                (
+                    u
+                    for u in coll.json()
+                    if isinstance(u, str)
+                    and u.lower().endswith(".mp4")
+                    and any(t in u.lower() for t in ("~medium", "~small", "~mobile"))
+                ),
+                key=lambda u: (0 if "~medium" in u.lower() else 1, u),
+            )
+            for u in mp4s[:2]:
+                if _validate_and_save_video(u, dest_mp4):
+                    return True
+    except Exception as exc:
+        print(f"NASA_VIDEO_WARN ({short_q}): {exc}")
+    return False
+
+
+def _try_download_stock_video(query: str, dest_mp4: Path, is_portrait: bool) -> bool:
+    """Try fetching an HD/4K MP4 stock B-roll clip from Pexels, Pixabay, or NASA Video."""
+    if _try_pexels_video_api(query, dest_mp4, is_portrait=is_portrait):
+        print(f"VID_BROLL_OK [Pexels]: {query}")
+        return True
+    if _try_pixabay_video_api(query, dest_mp4):
+        print(f"VID_BROLL_OK [Pixabay]: {query}")
+        return True
+    if any(kw in query.lower() for kw in SPACE_KEYWORDS) and _try_nasa_video_api(query, dest_mp4):
+        print(f"VID_BROLL_OK [NASA]: {query}")
+        return True
+    return False
+
+
 def _try_browser_image_search(query: str, dest: Path, page: Page) -> bool:
     """Use headless Chromium browser to search & download high-res images for ANY topic."""
     photo_query = f"{query} -cartoon -clipart -infographic -diagram -vector -poster -text -watermark"
@@ -1099,8 +1281,8 @@ def _download_dynamic_bgm(
 
 
 def _synth_fallback_sfx(sfx_query: str, dest_wav: Path) -> bool:
-    """Synthesize subtle procedural transition/impact SFX via FFmpeg as guaranteed fallback."""
-    q = sfx_query.lower()
+    """Synthesize broadcast-ready mood SFX (boom, tick, rise, or airy whoosh) via FFmpeg."""
+    q = sfx_query.lower().strip()
     try:
         if any(k in q for k in ("boom", "impact", "hit", "thunder", "explosion", "dramatic")):
             run_ffmpeg(
@@ -1108,9 +1290,43 @@ def _synth_fallback_sfx(sfx_query: str, dest_wav: Path) -> bool:
                     "-f",
                     "lavfi",
                     "-i",
-                    "sine=frequency=58:duration=0.9:sample_rate=48000",
+                    "sine=frequency=56:duration=0.90:sample_rate=48000",
                     "-af",
-                    "aresample=48000,pan=stereo|c0=c0|c1=c0,afade=t=in:st=0:d=0.03,afade=t=out:st=0.15:d=0.75,volume=-18dB",
+                    "aresample=48000,pan=stereo|c0=c0|c1=c0,afade=t=in:st=0:d=0.03,afade=t=out:st=0.14:d=0.76,volume=-19dB",
+                    "-ar",
+                    "48000",
+                    "-ac",
+                    "2",
+                    str(dest_wav),
+                ]
+            )
+            return True
+        if any(k in q for k in ("tick", "ui", "chime", "data", "plate", "pop")):
+            run_ffmpeg(
+                [
+                    "-f",
+                    "lavfi",
+                    "-i",
+                    "sine=frequency=1180:duration=0.22:sample_rate=48000",
+                    "-af",
+                    "aresample=48000,pan=stereo|c0=c0|c1=c0,afade=t=in:st=0:d=0.008,afade=t=out:st=0.04:d=0.18,volume=-22dB",
+                    "-ar",
+                    "48000",
+                    "-ac",
+                    "2",
+                    str(dest_wav),
+                ]
+            )
+            return True
+        if any(k in q for k in ("rise", "swell", "build", "tension")):
+            run_ffmpeg(
+                [
+                    "-f",
+                    "lavfi",
+                    "-i",
+                    "anoisesrc=color=pink:duration=0.95:sample_rate=48000",
+                    "-af",
+                    "bandpass=f=750:width_type=h:w=600,aresample=48000,pan=stereo|c0=c0|c1=c0,afade=t=in:st=0:d=0.65,afade=t=out:st=0.78:d=0.17,volume=-22dB",
                     "-ar",
                     "48000",
                     "-ac",
@@ -1138,6 +1354,23 @@ def _synth_fallback_sfx(sfx_query: str, dest_wav: Path) -> bool:
         return True
     except Exception:
         return False
+
+
+def _build_mood_sfx_bank(sfx_dir: Path) -> dict[str, Path]:
+    """Prepare broadcast-leveled stereo WAV sound effects for whoosh, boom, tick, and rise moods."""
+    bank: dict[str, Path] = {}
+    whoosh_wav = sfx_dir / "sfx_whoosh.wav"
+    if DEFAULT_TRANSITION_SFX_PATH.exists():
+        run_ffmpeg(["-i", str(DEFAULT_TRANSITION_SFX_PATH), "-ar", "48000", "-ac", "2", str(whoosh_wav)])
+        bank["whoosh"] = whoosh_wav
+    elif _synth_fallback_sfx("whoosh", whoosh_wav):
+        bank["whoosh"] = whoosh_wav
+
+    for mood in ("boom", "tick", "rise"):
+        dest = sfx_dir / f"sfx_{mood}.wav"
+        if _synth_fallback_sfx(mood, dest):
+            bank[mood] = dest
+    return bank
 
 
 def _download_or_synth_sfx(sfx_query: str, dest_wav: Path, page: Page) -> bool:
@@ -1334,15 +1567,23 @@ def prepare_media_and_audio_assets(
                 page = context.new_page()
             return page
 
-        # 1. Images for every beat (multi-image photorealistic B-roll for photo beats)
+        # 1. Visuals for every beat (blend HD/4K motion stock video clips + multi-image photorealistic B-roll)
         images_per_photo_beat = (
             SHORT_IMAGES_PER_PHOTO_BEAT if profile.kind == "short" else LONG_IMAGES_PER_PHOTO_BEAT
         )
+        has_stock_video_keys = bool(
+            os.environ.get("PEXELS_API_KEY", "").strip() or os.environ.get("PIXABAY_API_KEY", "").strip()
+        )
+        max_video_clips = (5 if has_stock_video_keys else 3) if profile.kind == "short" else (8 if has_stock_video_keys else 4)
+        video_clips_fetched = 0
+        is_portrait = profile.kind == "short"
+
         for idx, beat in enumerate(plan["beats"]):
             bid = beat["id"]
             is_last = idx == len(plan["beats"]) - 1
             is_plate = (beat.get("visual_kind") == "plate") or is_last
             q_main = (beat.get("image_query") or beat.get("nasa_query") or plan.get("title") or "cosmos").strip()
+            q_video = (beat.get("video_query") or q_main).strip()
 
             beat_queries = [q_main]
             if not is_plate:
@@ -1374,6 +1615,13 @@ def prepare_media_and_audio_assets(
                         cache_by_query[q] = dest
                 paths_for_beat.append(dest)
 
+            # Try fetching a genuine HD motion MP4 clip to replace the first shot on alternating photo beats
+            if not is_plate and video_clips_fetched < max_video_clips and (has_stock_video_keys or idx % 2 == 0):
+                vid_dest = img_dir / f"broll_{idx:02d}.mp4"
+                if _try_download_stock_video(q_video, vid_dest, is_portrait=is_portrait):
+                    paths_for_beat[0] = vid_dest
+                    video_clips_fetched += 1
+
             beat_images[bid] = paths_for_beat[0]
             beat_image_lists[bid] = paths_for_beat
 
@@ -1404,20 +1652,34 @@ def prepare_media_and_audio_assets(
             fb = BGM_TRACKS["lightless_dawn"]
             bgm_path, bgm_credit = Path(str(fb["path"])), str(fb["credit"])
 
-        # 4. Subtle Bundled Transition Sound (default project SFX at low documentary volume; zero per-run downloads)
+        # 4. Dynamic Mood-Based Sound Effects (whoosh, boom, tick, rise)
         disable_sfx = os.environ.get("DISABLE_SFX", "").strip().lower() in ("1", "true", "yes")
         if not disable_sfx:
-            default_sfx_wav = sfx_dir / "default_transition.wav"
-            if DEFAULT_TRANSITION_SFX_PATH.exists():
-                run_ffmpeg(["-i", str(DEFAULT_TRANSITION_SFX_PATH), "-ar", "48000", "-ac", "2", str(default_sfx_wav)])
-            elif _synth_fallback_sfx("air whoosh", default_sfx_wav):
-                print("SFX_DEFAULT_SYNTH_OK: synthesized subtle transition fallback.")
-            if default_sfx_wav.exists():
-                for idx, bt in enumerate(beat_timeline[1:], start=1):
+            sfx_bank = _build_mood_sfx_bank(sfx_dir)
+            beats_by_id = {b["id"]: b for b in plan.get("beats", [])}
+            mood_counts: dict[str, int] = {}
+            if sfx_bank:
+                first_bt = beat_timeline[0] if beat_timeline else None
+                if first_bt:
+                    b0 = beats_by_id.get(first_bt["id"], {})
+                    m0 = str(b0.get("sfx_mood") or "").strip().lower()
+                    if m0 in ("boom", "rise") and m0 in sfx_bank:
+                        sfx_events.append((0.12, sfx_bank[m0]))
+                        mood_counts[m0] = mood_counts.get(m0, 0) + 1
+                for bt in beat_timeline[1:]:
                     if len(sfx_events) >= 20:
                         break
-                    sfx_events.append((max(0.0, float(bt["start"]) - 0.30), default_sfx_wav))
-                print(f"SFX_DEFAULT_OK: {len(sfx_events)} subtle transition cues ({DEFAULT_TRANSITION_SFX_PATH.name})")
+                    b_obj = beats_by_id.get(bt["id"], {})
+                    mood = str(b_obj.get("sfx_mood") or "").strip().lower()
+                    if mood == "none":
+                        continue
+                    if mood not in sfx_bank:
+                        mood = "tick" if b_obj.get("visual_kind") == "plate" and "tick" in sfx_bank else "whoosh"
+                    chosen_wav = sfx_bank.get(mood) or sfx_bank.get("whoosh")
+                    if chosen_wav and chosen_wav.exists():
+                        sfx_events.append((max(0.0, float(bt["start"]) - 0.30), chosen_wav))
+                        mood_counts[mood] = mood_counts.get(mood, 0) + 1
+                print(f"SFX_MOOD_BANK_OK: {len(sfx_events)} cues | moods={mood_counts}")
 
         # 5. HTML5 Canvas Plates & Endcard
         for idx, beat in enumerate(plan["beats"]):
@@ -1709,11 +1971,13 @@ def render_final_video(
     else:
         render_durs = [round(d, 3) for d in slot_durs]
 
+    video_clip_shots = 0
     for idx, (img_path, _) in enumerate(shots):
         seg_dur = render_durs[idx]
         frames = max(profile.fps, int(round(seg_dur * profile.fps)))
         seg_mp4 = segs_dir / f"seg_{idx:02d}.mp4"
 
+        is_video_clip = img_path.suffix.lower() == ".mp4"
         is_plate = img_path.suffix.lower() == ".png"
         zp_expr = _build_ken_burns_expr(
             idx=idx,
@@ -1746,14 +2010,18 @@ def render_final_video(
             post_fx.append(f"fade=t=out:st={fade_out_st:.3f}:d=0.22")
         fx_chain = ("," + ",".join(post_fx)) if post_fx else ""
 
-        vf = (
+        img_vf = (
             f"scale={pre_w}:{pre_h}:force_original_aspect_ratio=increase,"
             f"crop={pre_w}:{pre_h},"
             f"{zp_expr}{fx_chain},setsar=1,format=yuv420p"
         )
-        seg_args = [
-            "-vf",
-            vf,
+        vid_vf = (
+            f"fps={profile.fps},"
+            f"scale={profile.width}:{profile.height}:force_original_aspect_ratio=increase,"
+            f"crop={profile.width}:{profile.height}{fx_chain},setsar=1,format=yuv420p"
+        )
+        common_enc = [
+            "-an",
             "-t",
             f"{seg_dur:.3f}",
             "-c:v",
@@ -1769,14 +2037,18 @@ def render_final_video(
             str(seg_mp4),
         ]
         try:
-            run_ffmpeg(["-i", str(img_path), *seg_args])
+            if is_video_clip:
+                run_ffmpeg(["-stream_loop", "-1", "-i", str(img_path), "-vf", vid_vf, *common_enc])
+                video_clip_shots += 1
+            else:
+                run_ffmpeg(["-i", str(img_path), "-vf", img_vf, *common_enc])
         except Exception as exc:
             print(f"SEG_RETRY_FALLBACK ({idx + 1}/{total_shots}): {exc}")
             fb_img = segs_dir / f"fallback_{idx:02d}.jpg"
             _create_fallback_cosmos_image(fb_img, seed=700 + idx)
-            run_ffmpeg(["-i", str(fb_img), *seg_args])
+            run_ffmpeg(["-i", str(fb_img), "-vf", img_vf, *common_enc])
         seg_paths.append(seg_mp4)
-        print(f"SEG_OK {idx + 1}/{total_shots}: {seg_mp4.name} ({seg_dur:.2f}s)")
+        print(f"SEG_OK {idx + 1}/{total_shots}: {seg_mp4.name} ({seg_dur:.2f}s, {'video' if is_video_clip else 'photo/plate'})")
 
     silent_mp4 = work_dir / "silent_concat.mp4"
     xfade_applied = False
@@ -1863,6 +2135,7 @@ def render_final_video(
         "av_diff_sec": round(diff_sec, 3),
         "size_mb": round(size_mb, 2),
         "shot_count": total_shots,
+        "video_clip_shots": video_clip_shots,
         "avg_shot_sec": round(vid_dur / max(1, total_shots), 2),
         "streams": info.get("streams", []),
     }

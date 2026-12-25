@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 import asyncio
 import base64
 import json
@@ -24,14 +24,18 @@ from google import genai
 from .config import (
     BGM_TRACKS,
     LONG_PROFILE,
+    SFX_MOODS,
     SHORT_MAX_SECONDS,
     SHORT_MAX_WORDS,
     SHORT_MIN_SECONDS,
     SHORT_MIN_WORDS,
     SHORT_PROFILE,
+    SHORT_TARGET_MAX_WORDS,
+    SHORT_TARGET_MIN_WORDS,
     TEXT_MODELS,
     TRANSCRIBE_MODELS,
     TTS_LIVE_MODELS,
+    TTS_LOCK_FALLBACK_VOICE,
     TTS_UNARY_MODELS,
     TTS_VOICE,
     RenderProfile,
@@ -51,6 +55,7 @@ EPISODE_SCHEMA: dict[str, Any] = {
         "sources": {"type": "string"},
         "tags": {"type": "array", "items": {"type": "string"}},
         "hashtags": {"type": "array", "items": {"type": "string"}},
+        "engagement_comment": {"type": "string"},
         "thumbnail": {
             "type": "object",
             "properties": {
@@ -82,8 +87,10 @@ EPISODE_SCHEMA: dict[str, Any] = {
                     "chapter_title": {"type": "string"},
                     "hindi_narration": {"type": "string"},
                     "visual_kind": {"type": "string", "enum": ["image", "plate"]},
+                    "video_query": {"type": "string"},
                     "image_query": {"type": "string"},
                     "extra_image_queries": {"type": "array", "items": {"type": "string"}},
+                    "sfx_mood": {"type": "string", "enum": list(SFX_MOODS)},
                     "sfx_query": {"type": "string"},
                     "plate": {
                         "type": "object",
@@ -114,8 +121,10 @@ EPISODE_SCHEMA: dict[str, Any] = {
                     "chapter_title",
                     "hindi_narration",
                     "visual_kind",
+                    "video_query",
                     "image_query",
                     "extra_image_queries",
+                    "sfx_mood",
                     "sfx_query",
                     "plate",
                 ],
@@ -153,6 +162,7 @@ EPISODE_SCHEMA: dict[str, Any] = {
         "sources",
         "tags",
         "hashtags",
+        "engagement_comment",
         "thumbnail",
         "beats",
         "endcard",
@@ -239,24 +249,28 @@ def fetch_trending_topics_context() -> dict[str, list[str]]:
     except Exception:
         pass
 
-    yest = (datetime.utcnow() - timedelta(days=1)).strftime("%Y/%m/%d")
+    now_utc = datetime.now(timezone.utc)
     for key, wiki_lang in (("wiki_hi", "hi.wikipedia"), ("wiki_en", "en.wikipedia")):
-        try:
-            url = f"https://wikimedia.org/api/rest_v1/metrics/pageviews/top/{wiki_lang}/all-access/{yest}"
-            r = requests.get(url, headers=headers, timeout=6)
-            if r.ok:
-                arts = (r.json().get("items") or [{}])[0].get("articles") or []
-                clean: list[str] = []
-                for a in arts:
-                    t = str(a.get("article") or "").replace("_", " ").strip()
-                    if not t or ":" in t or t.lower() in ("main page", "मुख्य पृष्ठ", "wikipedia"):
-                        continue
-                    clean.append(t)
-                    if len(clean) >= 12:
-                        break
-                signals[key] = clean
-        except Exception:
-            pass
+        for days_ago in (1, 2):
+            if signals[key]:
+                break
+            day_path = (now_utc - timedelta(days=days_ago)).strftime("%Y/%m/%d")
+            try:
+                url = f"https://wikimedia.org/api/rest_v1/metrics/pageviews/top/{wiki_lang}/all-access/{day_path}"
+                r = requests.get(url, headers=headers, timeout=6)
+                if r.ok:
+                    arts = (r.json().get("items") or [{}])[0].get("articles") or []
+                    clean: list[str] = []
+                    for a in arts:
+                        t = str(a.get("article") or "").replace("_", " ").strip()
+                        if not t or ":" in t or t.lower() in ("main page", "मुख्य पृष्ठ", "wikipedia"):
+                            continue
+                        clean.append(t)
+                        if len(clean) >= 12:
+                            break
+                    signals[key] = clean
+            except Exception:
+                pass
 
     for feed_url in (
         "https://www.nasa.gov/news-release/feed/",
@@ -286,14 +300,18 @@ def generate_episode_plan(
     existing_titles: list[str],
     custom_topic: str = "",
     viral_hits: list[str] | None = None,
+    performance_brief: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Generate a complete Hindi viral/trending script, visual cues, and YouTube metadata JSON."""
     client = _get_genai_client(api_key)
     recent_block = "\n".join(f"- {t}" for t in existing_titles[:35]) or "- (none)"
     bgm_menu = "\n".join(f"- {k}: {v['mood']}" for k, v in BGM_TRACKS.items())
     is_short = profile.kind == "short"
+    perf_summary = str((performance_brief or {}).get("prompt_summary") or "").strip()
     if custom_topic.strip():
         topic_directive = f'MANDATORY USER TOPIC: "{custom_topic.strip()}"'
+        if perf_summary:
+            topic_directive += f"\n\nCHANNEL AUDIENCE ANALYTICS:\n{perf_summary}"
     else:
         trends = fetch_trending_topics_context()
         trend_lines: list[str] = []
@@ -305,21 +323,22 @@ def generate_episode_plan(
             trend_lines.append("Trending Hindi Searches: " + "; ".join(trends["wiki_hi"][:8]))
         if trends["wiki_en"]:
             trend_lines.append("Trending Global Topics: " + "; ".join(trends["wiki_en"][:8]))
-        if viral_hits:
+        if perf_summary:
+            trend_lines.append("Channel Performance Intelligence:\n" + perf_summary)
+        elif viral_hits:
             trend_lines.append("Channel Proven High-View Viral Patterns: " + "; ".join(viral_hits[:5]))
         trends_block = "\n".join(f"  * {x}" for x in trend_lines) or "  * Deep cosmic mysteries, black holes, exoplanets, breaking space science"
         topic_directive = (
             "MANDATORY VIRAL & TRENDING SELECTION RULE:\n"
-            "Select the SINGLE highest-viral-potential TRENDING topic right now inspired by the live signals below, "
-            "fitted to Steps of Tomorrow's high-retention curiosity style (space/astronomy discoveries, cosmic phenomena, "
-            "future tech/AI breakthroughs, viral historical mysteries, or extreme Earth/ocean wonders) and strictly NOT "
-            "overlapping any already-published title below. Explain your choice briefly in `trend_source` "
+            "Select the SINGLE highest-viral-potential TRENDING topic right now inspired by the live signals AND channel "
+            "performance data below (prioritize topics/angles that match our highest views, likes, and comments while staying "
+            "fresh and strictly NOT overlapping any already-published title below). Explain your choice briefly in `trend_source` "
             "(and keep `topic_summary` concise <= 42 chars for the on-screen top hook badge).\n"
-            f"LIVE TRENDING & VIRAL SIGNALS:\n{trends_block}"
+            f"LIVE TRENDING & PERFORMANCE SIGNALS:\n{trends_block}"
         )
 
-    prompt = f"""You are the head Hindi writer & creative producer for YouTube channel "Steps of Tomorrow".
-Create a complete, factually accurate, deeply engaging Hindi {"YouTube Shorts (9:16 vertical documentary, strictly 2 minutes 15 seconds to 2 minutes 45 seconds long)" if is_short else "Long Documentary Video (16:9 widescreen, ~8 to 12 minutes)"} episode plan.
+    prompt = f"""You are an award-winning Hindi storyteller & retention writer for YouTube channel "Steps of Tomorrow".
+Create a complete, factually accurate, deeply human Hindi {"YouTube Shorts (9:16 vertical story, strictly 2m15s to 2m40s natural speech)" if is_short else "Long Documentary Video (16:9 widescreen, ~8 to 12 minutes)"} episode plan.
 
 {topic_directive}
 
@@ -330,24 +349,31 @@ AVAILABLE BACKGROUND MUSIC TRACKS (pick the best matching `bgm_id`, or choose `"
 {bgm_menu}
 - auto_download: Search & download a fresh royalty-free BGM track online matching `bgm_query`
 
-STRICT PRODUCTION RULES:
-1. Language, Word Budget & TTS Spelling:
-   - Write `hindi_narration` in natural, dramatic, crystal-clear Hindi Devanagari documentary storytelling (matching high-retention cosmos & science narration style).
-   - Spell out numbers, years, and English acronyms phonetically in Devanagari inside `hindi_narration` so TTS pronounces them cleanly (e.g., "दो सौ पचास प्रकाश वर्ष", "एच डी एक आठ नौ सात तीन तीन बी", "सोलह सौ ईस्वी", "किलोमीटर प्रति घंटा"), while keeping crisp English/Hindi labels on `plate` and `thumbnail`.
+STRICT PRODUCTION & RETENTION RULES:
+1. Hyper-Natural Human Hindi & Spoken Pacing (CRITICAL):
+   - Write `hindi_narration` EXACTLY like a charismatic Indian narrator speaking face-to-face to a friend — conversational, vivid, emotional, rhythmic, and effortless to listen to.
+   - NEVER sound like robotic textbook translation or formal newsreading. Use natural spoken bridges ("ज़रा सोचिए...", "सुनकर यकीन नहीं होगा...", "लेकिन असली मोड़ तो यहीं आता है...", "पर रुकिए—"), short punchy sentences mixed with thoughtful pauses (`—`), and direct "आप" curiosity hooks.
+   - BANNED CLICHÉ INTROS: NEVER start `beat_01` with "नमस्कार दोस्तों", "आज के वीडियो में हम जानेंगे", or "स्वागत है".
+   - 0–3s SCROLL-STOPPER HOOK (`beat_01`): Drop the viewer straight into a jaw-dropping paradox, question, or visual scene in the very first sentence.
+   - RETENTION OPEN LOOPS: Place mini-cliffhangers at `beat_03` and `beat_07` ("लेकिन इसके पीछे का असली राज़ जो वैज्ञानिकों को भी डराता है...") so viewers watch to the end!
+   - SEAMLESS LOOP ENDING (`beat_{profile.target_beats:02d}`): Deliver the emotional payoff + connect smoothly back to the opening hook + natural CTA mentioning "स्टेप्स ऑफ़ टुमॉरो" and subscribing.
+   - Spell out numbers, years, and English acronyms phonetically in Devanagari inside `hindi_narration` so TTS pronounces them cleanly (e.g., "दो सौ पचास प्रकाश वर्ष", "एच डी एक आठ नौ सात तीन तीन बी", "सोलह सौ ईस्वी"), while keeping crisp English/Hindi labels on `plate` and `thumbnail`.
    - Total beats: exactly {profile.target_beats} beats (`beat_01` .. `beat_{profile.target_beats:02d}`).
-   - CRITICAL LENGTH RULE: Each beat's `hindi_narration` MUST be roughly {"40 to 48 Hindi words (so total narration across all 10 beats equals 400 to 450 words, producing a 2m15s to 2m45s Short — NEVER under 2 minutes and NEVER over 3 minutes)" if is_short else "55 to 85 Hindi words"} for cinematic pacing.
-   - Final beat must close with a memorable takeaway and branded CTA mentioning "स्टेप्स ऑफ़ टुमॉरो" and subscribing.
-2. Title, Slug & Metadata:
+   - CRITICAL NATURAL LENGTH RULE: Each beat's `hindi_narration` MUST be {"33 to 38 Hindi words (so TOTAL narration across all 10 beats equals 330 to 375 words — giving natural ~2m20s-2m35s speech WITHOUT needing speed acceleration!)" if is_short else "55 to 85 Hindi words"}.
+2. Title, Slug, Engagement Comment & Metadata:
    - `slug`: short lowercase ASCII kebab-case (max 36 chars, e.g. `mars-deepest-secrets`).
    - `title`: punchy Hindi + English curiosity hook under 90 characters{" ending with #Shorts" if is_short else ""}.
    - `tags`: 10-14 relevant Hindi & English tags, keeping total text concise (<380 chars).
    - `hashtags`: 4-6 concise hashtags without spaces (e.g., `#SpaceFactsHindi`, `#StepsOfTomorrow`).
+   - `engagement_comment`: 1 short, intriguing Hindi question for the comment section asking viewers their opinion/guess about the video's mystery (to boost comments!).
    - `bgm_query`: short English mood/genre keywords for BGM fallback or fresh download (e.g. `"dark ambient space"`, `"cinematic mystery"`).
-3. Realistic Visuals & Multi-Image B-Roll (`image` / `extra_image_queries` / `plate` / `sfx_query`):
-   - Mix `visual_kind`: {"use `'plate'` on ONLY 2 beats (`beat_04` for a concise scientific comparison card, and `beat_10` for the closing endcard) and use `'image'` on ALL other 8 beats for dramatic real-world / NASA / documentary photography!" if is_short else "use `'plate'` on 3 to 4 key beats (including final endcard) and `'image'` on all other beats."}
+3. Stock Motion Video B-Roll, Realistic Photos & Mood SFX:
+   - Mix `visual_kind`: {"use `'plate'` on ONLY 2 beats (`beat_04` for a concise scientific comparison card, and `beat_10` for the closing endcard) and use `'image'` on ALL other 8 beats for dramatic real-world / NASA / stock video visuals!" if is_short else "use `'plate'` on 3 to 4 key beats (including final endcard) and `'image'` on all other beats."}
+   - `video_query`: 2 to 4 concise English keywords optimized for real stock motion video B-roll (e.g. `"galaxy stars deep space"`, `"scientist telescope night"`, `"ocean waves storm"`, `"planet mars orbit"`).
    - `image_query`: concise, descriptive English search keywords for a **REAL, photorealistic photograph or genuine NASA/JPL/ESO scientific space visual** matching the first half of that beat (NO cartoon, NO illustration charts, NO poster text). Every beat MUST have a unique `image_query`.
-   - `extra_image_queries`: provide {1 if is_short else 2} MORE distinct real photograph search query({"s" if not is_short else ""}) for EVERY `'image'` beat (e.g., different camera angles, rovers, orbiters, surface closeups, craters, nebulae, or real-world documentary scenes matching the second half of that beat so visuals feel rich, realistic, and fast-paced; set `[]` only for `'plate'` beats).
-   - `sfx_query`: set `""` (empty string) — the pipeline automatically applies our bundled studio transition whoosh cleanly at low volume on beat cuts.
+   - `extra_image_queries`: provide {1 if is_short else 2} MORE distinct real photograph search query({"s" if not is_short else ""}) for EVERY `'image'` beat (set `[]` only for `'plate'` beats).
+   - `sfx_mood`: choose `"boom"` (major reveal/shock/opening hook), `"tick"` (data/plate/fact reveal), `"rise"` (tension build), `"whoosh"` (normal visual transition), or `"none"`.
+   - `sfx_query`: set `""` (empty string).
    - `plate.stats`: exactly 3 short stat items per plate (`label` <= 18 chars, `value` <= 22 chars).
    - `plate.accent`: bright hex color like `#38bdf8`, `#fbbf24`, `#fb923c`, `#f43f5e`, `#a78bfa`, or `#34d399`.
    - `endcard.items`: exactly 4 concise summary items for the closing screen.
@@ -398,14 +424,19 @@ STRICT PRODUCTION RULES:
                     raise RuntimeError(f"Model {model} returned empty beats.")
 
                 if is_short:
-                    total_words = sum(len(str(b.get("hindi_narration", "")).split()) for b in plan["beats"])
-                    print(f"SHORT_WORD_COUNT_INITIAL: {total_words} words across {len(plan['beats'])} beats")
-                    if total_words < SHORT_MIN_WORDS or total_words > SHORT_MAX_WORDS:
+                    for reb_try in range(2):
+                        total_words = sum(len(str(b.get("hindi_narration", "")).split()) for b in plan["beats"])
+                        if reb_try == 0:
+                            print(f"SHORT_WORD_COUNT_INITIAL: {total_words} words across {len(plan['beats'])} beats")
+                        if SHORT_MIN_WORDS <= total_words <= SHORT_MAX_WORDS:
+                            break
+                        action_dir = "Condense/trim" if total_words > SHORT_MAX_WORDS else "Expand naturally"
                         fix_prompt = (
-                            f"Rewrite ONLY the `hindi_narration` of each beat below so that EVERY beat is "
-                            f"40 to 46 natural Hindi Devanagari words and the TOTAL word count across all "
-                            f"{len(plan['beats'])} beats is strictly 395 to 435 words (~2m20s-2m35s Short). "
-                            f"Preserve all facts, spell numbers/acronyms phonetically in Devanagari, and keep the CTA at the final beat.\n\n"
+                            f"{action_dir} ONLY the `hindi_narration` of each beat below so EVERY beat is strictly "
+                            f"33 to 37 natural conversational Hindi Devanagari words and the TOTAL word count across all "
+                            f"{len(plan['beats'])} beats is strictly {SHORT_TARGET_MIN_WORDS} to {SHORT_TARGET_MAX_WORDS} words "
+                            f"(current was {total_words} words; must be under {SHORT_MAX_WORDS} words so speech flows naturally at 1.0x speed). "
+                            f"Keep the hyper-natural human tone, open loops, phonetic Devanagari numbers/acronyms, and closing CTA.\n\n"
                             + json.dumps(
                                 [{"id": b["id"], "hindi_narration": b["hindi_narration"]} for b in plan["beats"]],
                                 ensure_ascii=False,
@@ -434,9 +465,10 @@ STRICT PRODUCTION RULES:
                                 if b["id"] in by_id:
                                     b["hindi_narration"] = by_id[b["id"]]
                             new_total = sum(len(str(b.get("hindi_narration", "")).split()) for b in plan["beats"])
-                            print(f"SHORT_WORD_COUNT_REBALANCED: {new_total} words")
+                            print(f"SHORT_WORD_COUNT_REBALANCED (pass {reb_try + 1}): {new_total} words")
                         except Exception as rex:
                             print(f"SHORT_REBALANCE_WARN: {rex}")
+                            break
 
                 print(f"TEXT_MODEL_OK: {model}")
                 return plan
@@ -660,9 +692,10 @@ def synthesize_beats(
         d.mkdir(parents=True, exist_ok=True)
 
     client = _get_genai_client(api_key)
-    unary_exhausted = False
+    exhausted_unary_models: set[str] = set()
     remaining_for_live: list[tuple[dict[str, Any], Path, Path, Path]] = []
     beat_files: dict[str, tuple[Path, Path, Path]] = {}
+    beat_voice_family: dict[str, str] = {}
 
     for b in beats:
         bid = b["id"]
@@ -671,32 +704,38 @@ def synthesize_beats(
         cond_wav = cond_dir / f"{bid}.wav"
         beat_files[bid] = (raw_wav, trim_wav, cond_wav)
 
-        if unary_exhausted:
+        avail_unary = [m for m in TTS_UNARY_MODELS if m not in exhausted_unary_models]
+        if not avail_unary:
             remaining_for_live.append((b, raw_wav, trim_wav, cond_wav))
             continue
 
         ok = False
-        for model in TTS_UNARY_MODELS:
+        for model in avail_unary:
             try:
                 print(f"TTS_UNARY_TRY: {bid} via {model}")
                 _unary_tts(client, model, b["hindi_narration"], raw_wav)
                 ok = True
+                beat_voice_family[bid] = "gemini_charon"
                 print(f"TTS_UNARY_OK: {bid} via {model}")
-                time.sleep(1.0)
+                time.sleep(1.5)
                 break
             except Exception as exc:
                 msg = str(exc)
+                low_msg = msg.lower()
                 print(f"TTS_UNARY_WARN ({bid}, {model}): {msg[:240]}")
-                if "429" in msg or "too_many_requests" in msg or "rate limit" in msg.lower():
+                if "per day" in low_msg or "daily" in low_msg:
+                    exhausted_unary_models.add(model)
+                    continue
+                if "429" in msg or "too_many_requests" in low_msg or "rate limit" in low_msg:
+                    time.sleep(3.5)
                     continue
                 time.sleep(1.5)
         if not ok:
-            unary_exhausted = True
             remaining_for_live.append((b, raw_wav, trim_wav, cond_wav))
 
     if remaining_for_live:
-        # Try consistent narrator voice (Charon first, with retry; fallback only to native Hindi male voice hi-IN-MadhurNeural).
-        batch_size = 4
+        # Batch remaining beats over Live WebSocket (Charon) or fallback uniformly to hi-IN-MadhurNeural.
+        batch_size = 5
         use_edge_only = False
         for start in range(0, len(remaining_for_live), batch_size):
             chunk = remaining_for_live[start : start + batch_size]
@@ -708,6 +747,8 @@ def synthesize_beats(
                     for attempt in range(2):
                         try:
                             asyncio.run(_live_tts_batch(api_key, live_model, batch_payload, voice_name=TTS_VOICE))
+                            for bid_ok, _, _ in batch_payload:
+                                beat_voice_family[bid_ok] = "gemini_charon"
                             print(f"TTS_LIVE_OK: {[x[0] for x in batch_payload]} via {live_model} ({TTS_VOICE})")
                             done = True
                             break
@@ -721,7 +762,23 @@ def synthesize_beats(
                 print(f"TTS_LIVE_EXHAUSTED: switching batch {[x[0] for x in batch_payload]} to edge-tts Hindi ({last_exc})")
                 use_edge_only = True
                 _edge_tts_batch(batch_payload)
-            time.sleep(1.5)
+                for bid_ok, _, _ in batch_payload:
+                    beat_voice_family[bid_ok] = "edge_madhur"
+            time.sleep(1.2)
+
+    # Lock consistent narrator voice across the whole video if mixed providers occurred due to mid-run quota
+    families_used = set(beat_voice_family.values())
+    if len(families_used) > 1 and "edge_madhur" in families_used:
+        to_unify = [
+            (b["id"], b["hindi_narration"], beat_files[b["id"]][0])
+            for b in beats
+            if beat_voice_family.get(b["id"]) != "edge_madhur"
+        ]
+        if to_unify:
+            print(f"TTS_VOICE_UNIFY: unifying {len(to_unify)} beat(s) to {TTS_LOCK_FALLBACK_VOICE} for consistent voice")
+            _edge_tts_batch(to_unify)
+            for bid_u, _, _ in to_unify:
+                beat_voice_family[bid_u] = "edge_madhur"
 
     results: list[dict[str, Any]] = []
     for b in beats:
@@ -737,6 +794,7 @@ def synthesize_beats(
                 f"(dur={dur:.2f}s < {min_expected:.2f}s, rms={rms_db:.1f}dB); re-synthesizing cleanly"
             )
             _edge_tts_batch([(bid, b["hindi_narration"], raw_wav)])
+            beat_voice_family[bid] = "edge_madhur"
             dur = _condition_beat_wav(raw_wav, trim_wav, cond_wav)
             rms_db = _measure_wav_rms_db(cond_wav)
         results.append(
@@ -747,9 +805,10 @@ def synthesize_beats(
                 "cond_wav": str(cond_wav),
                 "duration": dur,
                 "rms_db": rms_db,
+                "voice_family": beat_voice_family.get(bid, TTS_VOICE),
             }
         )
-        print(f"AUDIO_COND_OK {bid}: {dur:.2f}s (rms={rms_db:.1f}dB)")
+        print(f"AUDIO_COND_OK {bid}: {dur:.2f}s (rms={rms_db:.1f}dB, voice={beat_voice_family.get(bid, '?')})")
     return results
 
 
@@ -861,6 +920,36 @@ def _split_cue_two_lines(tokens: list[str]) -> str:
             best_score = score
             best_idx = k
     return " ".join(tokens[:best_idx]) + "\n" + " ".join(tokens[best_idx:])
+
+
+def _build_karaoke_ass_line(
+    tokens: list[str],
+    word_spans: list[tuple[float, float]],
+    cue_start_rel: float,
+) -> str:
+    """Format a 2-line ASS dialogue text with per-word \\k karaoke timing tags."""
+    wrapped = _split_cue_two_lines(tokens)
+    lines = wrapped.split("\n")
+    tok_idx = 0
+    cursor_t = cue_start_rel
+    out_lines: list[str] = []
+    for line in lines:
+        parts = line.split(" ") if line else []
+        tagged_parts: list[str] = []
+        for p_idx, tok in enumerate(parts):
+            if tok_idx < len(word_spans):
+                ws, we = word_spans[tok_idx]
+            else:
+                ws, we = cursor_t, cursor_t + 0.25
+            lead_cs = max(0, int(round((ws - cursor_t) * 100)))
+            word_cs = max(6, int(round(max(0.06, we - ws) * 100)))
+            cursor_t = max(cursor_t, we)
+            tok_idx += 1
+            prefix = f"{{\\k{lead_cs}}}" if lead_cs > 0 and p_idx == 0 and not out_lines else ""
+            safe_tok = tok.replace("{", "").replace("}", "")
+            tagged_parts.append(f"{prefix}{{\\k{word_cs}}}{safe_tok}")
+        out_lines.append(" ".join(tagged_parts))
+    return "\\N".join(out_lines)
 
 
 def _format_srt_time(sec: float) -> str:
@@ -1097,6 +1186,8 @@ def build_dialogue_and_subtitles(
                 chunks.append(
                     {
                         "tokens": list(cur),
+                        "word_spans": w_times[cur_start_idx : si + 1],
+                        "rel_start": w_times[cur_start_idx][0],
                         "start": bt["start"] + w_times[cur_start_idx][0],
                         "end": bt["start"] + w_times[si][1],
                     }
@@ -1112,6 +1203,7 @@ def build_dialogue_and_subtitles(
                     "start": ch["start"],
                     "end": max(ch["start"] + 0.35, ch["end"]),
                     "text": _split_cue_two_lines(ch["tokens"]),
+                    "ass_text": _build_karaoke_ass_line(ch["tokens"], ch["word_spans"], ch["rel_start"]),
                 }
             )
 
@@ -1138,7 +1230,7 @@ def build_dialogue_and_subtitles(
         "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, "
         "BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, "
         "BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n"
-        f"Style: Default,{font_name},{profile.ass_fontsize},&H00FFFFFF,&H0000FFFF,&H00000000,"
+        f"Style: Default,{font_name},{profile.ass_fontsize},&H0014E6FF,&H00FFFFFF,&H00000000,"
         f"&H99040814,-1,0,0,0,100,100,0,0,1,4,2,2,{profile.ass_margin_l},{profile.ass_margin_r},"
         f"{profile.ass_margin_v},1\n"
         f"Style: HookBadge,{font_name},{badge_fs},&H0024BFFB,&H00FFFFFF,&H0028130B,"
@@ -1161,7 +1253,7 @@ def build_dialogue_and_subtitles(
         + rf"{{\an7\pos(0,0)\clip(0,0,1,{bar_h})\t(0,{dur_ms},\clip(0,0,{profile.width},{bar_h}))\p1}}"
         + f"m 0 0 l {profile.width} 0 l {profile.width} {bar_h} l 0 {bar_h}{{\\p0}}",
     ]
-    badge_clean = re.sub(r"#\S+", "", hook_badge_text).strip()
+    badge_clean = re.sub(r"[\r\n{}]+", " ", re.sub(r"#\S+", "", hook_badge_text)).strip()
     if badge_clean:
         if len(badge_clean) > 42:
             badge_clean = badge_clean[:39].rsplit(" ", 1)[0] + "..."
@@ -1173,7 +1265,7 @@ def build_dialogue_and_subtitles(
     ass_events.extend(
         f"Dialogue: 0,{_format_ass_time(c['start'])},{_format_ass_time(c['end'])},Default,,0,0,0,,"
         + r"{\fad(50,35)\fscx95\fscy95\t(0,90,\fscx100\fscy100)}"
-        + c["text"].replace("\n", "\\N")
+        + str(c.get("ass_text") or c["text"].replace("\n", "\\N"))
         for c in all_cues
     )
     ass_out_path.write_text(ass_header + "\n".join(ass_events) + "\n", encoding="utf-8")

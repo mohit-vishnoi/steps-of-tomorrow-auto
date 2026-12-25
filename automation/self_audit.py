@@ -20,9 +20,18 @@ from .config import (
     SHORT_MIN_SECONDS,
     SHORT_PROFILE,
 )
-from .gemini_pipeline import _condition_beat_wav, _detect_subtitle_font, _measure_wav_rms_db, _parse_rss_titles, run_ffmpeg
-from .media_builder import mix_master_audio, verify_rendered_video
+from .gemini_pipeline import (
+    _build_karaoke_ass_line,
+    _condition_beat_wav,
+    _detect_subtitle_font,
+    _measure_wav_rms_db,
+    _parse_rss_titles,
+    run_ffmpeg,
+)
+from .media_builder import _build_mood_sfx_bank, mix_master_audio, render_final_video, verify_rendered_video
+from .notifier import format_production_whatsapp_message, send_whatsapp_notification
 from .run_pipeline import _decide_run_kinds, _pick_sunday_long_publish_at
+from .youtube_client import YouTubeClient
 
 
 def _assert(cond: bool, msg: str) -> None:
@@ -66,9 +75,31 @@ def run_self_audit(check_youtube: bool = False) -> dict[str, Any]:
     sun_long_time = _pick_sunday_long_publish_at(sunday, "2027-01-03T18:15:00+05:30")
     _assert("T" in sun_long_time and "+05:30" in sun_long_time, f"Invalid Sunday long schedule: {sun_long_time}")
 
-    # 2b. Trending RSS XML parser check
+    # 2b. Trending RSS XML parser + Channel performance brief + Karaoke ASS + WhatsApp formatting
     sample_rss = "<rss><channel><item><title>Daily Search Trends</title></item><item><title>NASA Webb Exoplanet</title></item></channel></rss>"
     _assert(_parse_rss_titles(sample_rss) == ["NASA Webb Exoplanet"], "RSS trending parser failed")
+    perf = YouTubeClient.build_channel_performance_brief(
+        [
+            {
+                "id": "v1",
+                "snippet": {"title": "Black Hole Mystery #Shorts", "publishedAt": "2026-12-23T11:30:00Z"},
+                "status": {"privacyStatus": "public"},
+                "statistics": {"viewCount": "1200", "likeCount": "30", "commentCount": "4"},
+                "contentDetails": {"duration": "PT2M25S"},
+            }
+        ]
+    )
+    _assert(perf["total_public"] == 1 and perf["avg_views"] == 1200, f"Perf brief invalid: {perf}")
+    karaoke_txt = _build_karaoke_ass_line(
+        ["ज़रा", "सोचिए", "अगर", "तारा", "फट", "जाए"],
+        [(0.1, 0.4), (0.4, 0.8), (0.8, 1.1), (1.1, 1.5), (1.5, 1.8), (1.8, 2.1)],
+        0.1,
+    )
+    _assert(r"\k" in karaoke_txt and r"\N" in karaoke_txt, f"Karaoke ASS missing tags/line break: {karaoke_txt}")
+    wa_preview = format_production_whatsapp_message(
+        {"status": "scheduled", "video_type": "short", "title": "Test", "publish_at": "2026-12-26T17:00:00+05:30"}
+    )
+    _assert("Steps of Tomorrow" in wa_preview and callable(send_whatsapp_notification), "WhatsApp formatter invalid")
 
     # 3. Audio conditioning no-cut preservation + broadcast mix + QA positive/negative verification
     audit_dir = ROOT_DIR / "build_tmp" / "_self_audit"
@@ -114,9 +145,18 @@ def run_self_audit(check_youtube: bool = False) -> dict[str, Any]:
                 str(master_dlg),
             ]
         )
+        sfx_bank = _build_mood_sfx_bank(audit_dir)
+        for mood_k in ("whoosh", "boom", "tick", "rise"):
+            _assert(mood_k in sfx_bank and sfx_bank[mood_k].exists(), f"Missing mood SFX: {mood_k}")
+
         mixed_wav = audit_dir / "mixed.wav"
         bgm_path = Path(str(BGM_TRACKS["lightless_dawn"]["path"]))
-        mix_dur = mix_master_audio(master_dlg, bgm_path, [(2.0, DEFAULT_TRANSITION_SFX_PATH)], mixed_wav)
+        mix_dur = mix_master_audio(
+            master_dlg,
+            bgm_path,
+            [(1.2, sfx_bank["boom"]), (2.4, sfx_bank["tick"])],
+            mixed_wav,
+        )
         _assert(abs(mix_dur - 4.2) <= 0.15, f"Mixed audio duration mismatch: {mix_dur:.2f}s")
 
         # Synthetic 4.2s test ASS (with retention progress bar, HookBadge & Hindi text) & bright MP4 -> MUST PASS broadcast QA
@@ -137,7 +177,7 @@ def run_self_audit(check_youtube: bool = False) -> dict[str, Any]:
             r"Dialogue: 2,0:00:00.00,0:00:04.20,ProgTrack,,0,0,0,,{\an7\pos(0,0)\p1}m 0 0 l 360 0 l 360 6 l 0 6{\p0}" + "\n"
             r"Dialogue: 3,0:00:00.00,0:00:04.20,ProgFill,,0,0,0,,{\an7\pos(0,0)\clip(0,0,1,6)\t(0,4200,\clip(0,0,360,6))\p1}m 0 0 l 360 0 l 360 6 l 0 6{\p0}" + "\n"
             r"Dialogue: 2,0:00:00.20,0:00:02.20,HookBadge,,0,0,0,,{\fad(120,180)}Steps of Tomorrow Audit" + "\n"
-            "Dialogue: 0,0:00:00.20,0:00:04.00,Default,,0,0,0,,Steps of Tomorrow ऑडिट टेस्ट\n",
+            f"Dialogue: 0,0:00:00.20,0:00:04.00,Default,,0,0,0,,{karaoke_txt}\n",
             encoding="utf-8",
         )
         # Keep Synthetic profile matching video test dimensions
@@ -149,32 +189,46 @@ def run_self_audit(check_youtube: bool = False) -> dict[str, Any]:
             {"id": "beat_02", "start": 2.1, "end": 4.0},
         ]
 
-        ass_escaped = ass_test.resolve().as_posix().replace(":", "\\:")
-        good_mp4 = audit_dir / "good.mp4"
+        # Test rendering mixed motion MP4 B-roll + JPG photo + Karaoke ASS via render_final_video
+        sample_clip = audit_dir / "sample_broll.mp4"
+        sample_img = audit_dir / "sample_photo.jpg"
         run_ffmpeg(
             [
                 "-f",
                 "lavfi",
                 "-i",
-                "testsrc2=size=360x640:rate=24:duration=4.2",
-                "-i",
-                str(mixed_wav),
-                "-vf",
-                f"ass='{ass_escaped}'",
+                "testsrc2=size=360x640:rate=24:duration=2.5",
                 "-c:v",
                 "libx264",
                 "-preset",
                 "ultrafast",
                 "-pix_fmt",
                 "yuv420p",
-                "-c:a",
-                "aac",
-                "-ar",
-                "48000",
-                "-shortest",
-                str(good_mp4),
+                str(sample_clip),
             ]
         )
+        run_ffmpeg(
+            [
+                "-f",
+                "lavfi",
+                "-i",
+                "testsrc2=size=360x640:rate=1:duration=1",
+                "-frames:v",
+                "1",
+                str(sample_img),
+            ]
+        )
+        good_mp4 = audit_dir / "good.mp4"
+        render_rep = render_final_video(
+            beat_timeline=timeline,
+            beat_visuals={"beat_01": sample_clip, "beat_02": sample_img},
+            final_audio=mixed_wav,
+            ass_path=ass_test,
+            profile=test_prof,
+            work_dir=audit_dir,
+            video_out_path=good_mp4,
+        )
+        _assert(render_rep.get("video_clip_shots") == 1, f"Stock MP4 B-roll shot not counted: {render_rep}")
         good_qa = verify_rendered_video(
             good_mp4,
             expected_audio_dur=4.2,
