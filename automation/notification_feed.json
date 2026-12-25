@@ -1,5 +1,29 @@
 [
   {
+    "id": "feed_1798223096050_episode_scheduled",
+    "timestamp_ist": "2026-12-25T23:54:56+05:30",
+    "event": "episode_scheduled",
+    "title": "Steps of Tomorrow — New Video Ready & Scheduled",
+    "message": "*Steps of Tomorrow — New Video Ready & Scheduled*\n\nYour new video passed all voice clarity, visual continuity, and loudness QA checks.\n\n- Format: Short Video\n- Title: क्या AI अंतरिक्ष का अगला पायलट होगा? #Shorts\n- Duration: 2m 22s\n- Scheduled Publish: 26 Dec, 5:00 PM IST\n- YouTube Link: https://youtu.be/LnQ2h32FTQ0",
+    "source": "pipeline",
+    "metadata": {
+      "slug": "ai-space-next-leap",
+      "title": "क्या AI अंतरिक्ष का अगला पायलट होगा? #Shorts"
+    }
+  },
+  {
+    "id": "feed_1798222579187_episode_started",
+    "timestamp_ist": "2026-12-25T23:46:19+05:30",
+    "event": "episode_started",
+    "title": "Steps of Tomorrow — Video Production Started",
+    "message": "*Steps of Tomorrow — Video Production Started*\n\nTopic selected and automated creation has started (Short Video). Estimated completion time: 3 to 5 minutes.\n\n- Type: Short Video\n- Title: क्या AI अंतरिक्ष का अगला पायलट होगा? #Shorts\n- Target Publish: 26 Dec, 5:00 PM IST\n- Summary: Exploring the pivotal role of Artificial Intelligence in revolutionizing space exploration, from autonomous spacecraft to deep space discovery.\n\nVoiceover, stock motion visuals, subtitles, music mixing, and broadcast QA checks are running now.",
+    "source": "pipeline",
+    "metadata": {
+      "slug": "ai-space-next-leap",
+      "title": "क्या AI अंतरिक्ष का अगला पायलट होगा? #Shorts"
+    }
+  },
+  {
     "id": "feed_1798214578305_episode_dry_run",
     "timestamp_ist": "2026-12-25T21:32:58+05:30",
     "event": "episode_dry_run",
