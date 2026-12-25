@@ -251,7 +251,25 @@ function renderDashboard(snap) {
   renderYouTubeVideos(snap.videos || []);
   renderUpdatesFeed(snap.notifications || []);
   renderWorkflowRuns(wf.workflow_runs || []);
+  renderConfigStatus(snap.config_status || {});
   renderAnalyticsDetail(an, snap.videos || []);
+}
+
+function renderConfigStatus(statusMap) {
+  const wrap = $("config-status-pills");
+  if (!wrap) return;
+  const labels = [
+    ["GEMINI_API_KEY", "Gemini AI"],
+    ["YT_REFRESH_TOKEN", "YouTube + Analytics"],
+    ["TELEGRAM_BOT_TOKEN", "Telegram Bot"],
+    ["GH_PAT", "Workflow Trigger PAT"]
+  ];
+  wrap.innerHTML = labels
+    .map(([k, title]) => {
+      const ok = Boolean(statusMap && statusMap[k]);
+      return `<span class="pill ${ok ? "pill-ok" : "pill-warn"}">${escapeHtml(title)}: ${ok ? "Connected" : "Missing"}</span>`;
+    })
+    .join("");
 }
 
 function renderLiveJobBanner(runs) {
@@ -811,6 +829,41 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
   $("btn-self-audit").addEventListener("click", (e) => {
     triggerWorkflowControl({ audit_only: true }, e.currentTarget);
+  });
+
+  $("manual-secrets-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const alertBox = $("manual-secrets-alert");
+    const secrets = {};
+    const tgVal = $("sec-tg-tok").value.trim();
+    const ghVal = $("sec-gh-pat").value.trim();
+    const gmVal = $("sec-gemini").value.trim();
+    if (tgVal) secrets.TELEGRAM_BOT_TOKEN = tgVal;
+    if (ghVal) secrets.GH_PAT = ghVal;
+    if (gmVal) secrets.GEMINI_API_KEY = gmVal;
+    if (Object.keys(secrets).length === 0) {
+      alertBox.textContent = "Enter at least one credential field to save.";
+      alertBox.className = "alert-box alert-error";
+      return;
+    }
+    const btn = $("manual-secrets-btn");
+    btn.disabled = true;
+    try {
+      const res = await callBackend("setup_sync_config", { secrets });
+      $("sec-tg-tok").value = "";
+      $("sec-gh-pat").value = "";
+      $("sec-gemini").value = "";
+      alertBox.textContent = `Saved: ${(res.updated_keys || []).join(", ")}. Telegram webhook ok=${Boolean(res.webhook && res.webhook.ok)}`;
+      alertBox.className = "alert-box alert-ok";
+      renderConfigStatus(res.status || {});
+      announce("Cloud credentials saved securely.");
+    } catch (err) {
+      alertBox.textContent = err.message;
+      alertBox.className = "alert-box alert-error";
+      announce(err.message, true);
+    } finally {
+      btn.disabled = false;
+    }
   });
 
   if (state.token && getApiUrl()) {

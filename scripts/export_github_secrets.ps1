@@ -3,6 +3,11 @@ param(
     [switch]$ShowValues,
     [switch]$PushWithGh,
     [switch]$CopyEach,
+    [switch]$SyncPortal,
+    [string]$WebAppUrl = "https://script.google.com/macros/s/AKfycbwzEZjWLDEgq_Yu5knX8-CsQPbpY7PCkaR1fCKvsQHkv7Qjgnc-FGgqee80wVeuwys1/exec",
+    [string]$OwnerEmail = "pwdmohitvishnoi@gmail.com",
+    [string]$Otp = "",
+    [switch]$RequestOtpOnly,
     [string]$Repo
 )
 
@@ -89,6 +94,51 @@ Write-Host ("GEMINI_API_KEY   : {0} (len={1})" -f $(if ($geminiKey) { "FOUND" } 
 Write-Host ("YT_CLIENT_ID     : FOUND (len={0})" -f $clientId.Length)
 Write-Host ("YT_CLIENT_SECRET : FOUND (len={0})" -f $clientSecret.Length)
 Write-Host ("YT_REFRESH_TOKEN : FOUND (len={0})" -f $refreshToken.Length)
+
+if ($SyncPortal -or $RequestOtpOnly) {
+    Write-Host ""
+    Write-Host "=== SYNCING CREDENTIALS TO CLOUD WEB APP PORTAL ===" -ForegroundColor Cyan
+    $reqClient = [System.Net.Http.HttpClient]::new()
+    try {
+        if (-not $Otp) {
+            $reqBody = @{ action = "setup_request_otp"; email = $OwnerEmail } | ConvertTo-Json -Compress
+            $reqContent = [System.Net.Http.StringContent]::new($reqBody, [System.Text.Encoding]::UTF8, "text/plain")
+            $otpSend = $reqClient.PostAsync($WebAppUrl, $reqContent).GetAwaiter().GetResult()
+            $otpJson = $otpSend.Content.ReadAsStringAsync().GetAwaiter().GetResult() | ConvertFrom-Json
+            if (-not $otpJson.ok) {
+                throw ("OTP request failed: " + $otpJson.error)
+            }
+            Write-Host ("OTP_SENT: A 6-digit verification code was emailed to " + $OwnerEmail) -ForegroundColor Green
+            if ($RequestOtpOnly) { exit 0 }
+            $Otp = (Read-Host "Enter 6-digit OTP from your Gmail").Trim()
+        }
+
+        $secretsPayload = @{
+            GEMINI_API_KEY   = $geminiKey
+            YT_CLIENT_ID     = $clientId
+            YT_CLIENT_SECRET = $clientSecret
+            YT_REFRESH_TOKEN = $refreshToken
+        }
+        $syncBody = @{
+            action  = "setup_sync_config"
+            email   = $OwnerEmail
+            otp     = $Otp.Trim()
+            secrets = $secretsPayload
+        } | ConvertTo-Json -Depth 5 -Compress
+
+        $syncContent = [System.Net.Http.StringContent]::new($syncBody, [System.Text.Encoding]::UTF8, "text/plain")
+        $syncResp = $reqClient.PostAsync($WebAppUrl, $syncContent).GetAwaiter().GetResult()
+        $syncJson = $syncResp.Content.ReadAsStringAsync().GetAwaiter().GetResult() | ConvertFrom-Json
+        if (-not $syncJson.ok) {
+            throw ("Portal sync failed: " + $syncJson.error)
+        }
+        Write-Host ("SYNC_PORTAL_OK: Updated properties = " + (($syncJson.updated_keys) -join ", ")) -ForegroundColor Green
+        Write-Host ("TELEGRAM_WEBHOOK_OK=" + $syncJson.webhook.ok) -ForegroundColor Green
+    } finally {
+        $reqClient.Dispose()
+    }
+    exit 0
+}
 
 if ($CopyEach) {
     $pairs = @(

@@ -368,6 +368,34 @@
             </div>
           </div>
           <div id="workflow-runs-list" class="list-stack" role="region" aria-label="Workflow run history"></div>
+
+          <div class="divider" aria-hidden="true"></div>
+          <div aria-labelledby="config-status-heading">
+            <h3 id="config-status-heading" class="kpi-label">Cloud Integration Health</h3>
+            <p class="muted tiny">Shows which backend services are connected (secret values are never exposed).</p>
+            <div id="config-status-pills" class="quick-chips" role="status" aria-live="polite" style="margin-top:8px"></div>
+            <details class="backend-config">
+              <summary>Update Missing Cloud Credentials Manually (Optional)</summary>
+              <form id="manual-secrets-form" class="control-form" style="margin-top:10px">
+                <div class="grid-inputs">
+                  <div class="field-group">
+                    <label for="sec-tg-tok">Telegram Bot Token (Optional)</label>
+                    <input id="sec-tg-tok" type="password" placeholder="Leave blank to keep existing" autocomplete="off" />
+                  </div>
+                  <div class="field-group">
+                    <label for="sec-gh-pat">GitHub Actions PAT (Optional)</label>
+                    <input id="sec-gh-pat" type="password" placeholder="Leave blank to keep existing" autocomplete="off" />
+                  </div>
+                  <div class="field-group">
+                    <label for="sec-gemini">Gemini API Key (Optional)</label>
+                    <input id="sec-gemini" type="password" placeholder="Leave blank to keep existing" autocomplete="off" />
+                  </div>
+                </div>
+                <div id="manual-secrets-alert" class="alert-box hidden" role="status" aria-live="polite"></div>
+                <button type="submit" id="manual-secrets-btn" class="btn btn-secondary">Save Entered Credentials</button>
+              </form>
+            </details>
+          </div>
         </article>
       </section>
 

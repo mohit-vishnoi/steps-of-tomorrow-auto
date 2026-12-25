@@ -469,7 +469,7 @@ def run_self_audit(check_youtube: bool = False) -> dict[str, Any]:
         for req_marker in ('lang="en"', 'class="skip-link"', 'role="tablist"', 'role="tabpanel"', 'role="log"', 'aria-live="polite"', 'scope="col"'):
             _assert(req_marker in index_html, f"Missing accessibility marker {req_marker} in docs/index.html")
         code_gs = (ROOT_DIR / "cloud" / "telegram_apps_script" / "Code.gs").read_text(encoding="utf-8")
-        _assert("notify_lang" in code_gs and "LANGUAGE MIRRORING" in code_gs, "Apps Script Code.gs missing notify_lang / language mirroring")
+        _assert("notify_lang" in code_gs and "LANGUAGE MIRRORING" in code_gs and "setup_sync_config" in code_gs, "Apps Script Code.gs missing notify_lang / language mirroring / sync")
         app_js = (ROOT_DIR / "docs" / "app.js").read_text(encoding="utf-8")
         _assert('https://script.google.com/macros/s/' in app_js and '/exec";' in app_js, "docs/app.js missing pre-configured Apps Script /exec endpoint")
         en_morning = format_morning_schedule_message(monday, [{"format": "short", "time_ist": "2027-01-04 17:00 IST", "title": "S"}], [], lang="en")

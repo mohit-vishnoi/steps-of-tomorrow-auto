@@ -84,11 +84,23 @@ function doPost(e) {
 }
 
 function registerTelegramWebhook() {
+  var result = syncTelegramWebhookInternal_();
+  console.log("WEBHOOK_SET: " + result.status + " " + result.body);
+  return result;
+}
+
+function syncTelegramWebhookInternal_() {
   var props = PropertiesService.getScriptProperties();
   var token = (props.getProperty("TELEGRAM_BOT_TOKEN") || "").trim();
-  if (!token) throw new Error("Set TELEGRAM_BOT_TOKEN in Script Properties first.");
-  var webUrl = ScriptApp.getService().getUrl();
-  if (!webUrl) throw new Error("Deploy as Web App first so ScriptApp.getService().getUrl() is active.");
+  if (!token) return { ok: false, error: "TELEGRAM_BOT_TOKEN missing" };
+  var webUrl = "";
+  try {
+    webUrl = ScriptApp.getService().getUrl() || "";
+  } catch (e) {}
+  if (!webUrl) {
+    webUrl = (props.getProperty("WEB_APP_URL") || "").trim();
+  }
+  if (!webUrl) return { ok: false, error: "Web App URL unavailable" };
 
   var resp = UrlFetchApp.fetch("https://api.telegram.org/bot" + token + "/setWebhook", {
     method: "post",
@@ -96,7 +108,7 @@ function registerTelegramWebhook() {
     payload: JSON.stringify({ url: webUrl, allowed_updates: ["message"] }),
     muteHttpExceptions: true
   });
-  console.log("WEBHOOK_SET: " + resp.getResponseCode() + " " + resp.getContentText());
+  return { ok: resp.getResponseCode() === 200, status: resp.getResponseCode(), body: resp.getContentText().slice(0, 260) };
 }
 
 function clearTelegramWebhook() {
@@ -232,8 +244,14 @@ function sendVerificationEmailOtp_(email, purpose) {
 
   var subject = purpose === "reset"
     ? "Steps of Tomorrow Portal — Password Reset Code (OTP)"
+    : purpose === "setup"
+    ? "Steps of Tomorrow Portal — Cloud Secret Sync Code (OTP)"
     : "Steps of Tomorrow Portal — Email Verification Code (OTP)";
-  var actionTxt = purpose === "reset" ? "reset your password" : "verify your email and finish signing up";
+  var actionTxt = purpose === "reset"
+    ? "reset your password"
+    : purpose === "setup"
+    ? "sync your YouTube & Gemini credentials to Google Apps Script"
+    : "verify your email and finish signing up";
   var body =
     "Hello,\n\n" +
     "Your 6-digit verification code (OTP) to " + actionTxt + " on the Steps of Tomorrow Creator Portal:\n\n" +
@@ -437,6 +455,66 @@ function handleWebPortalApi_(payload) {
     return { ok: true };
   }
 
+  if (action === "setup_request_otp") {
+    var sEmail = normalizeEmail_(payload.email);
+    var allowlistS = getAllowedOwnerEmails_();
+    var curUser = getStoredWebUser_();
+    if (!isValidEmail_(sEmail)) {
+      return { ok: false, error: "Please enter a valid owner email address." };
+    }
+    if (allowlistS.length > 0 && allowlistS.indexOf(sEmail) === -1) {
+      return { ok: false, error: "Only the configured OWNER_EMAIL can authorize portal setup." };
+    }
+    if (allowlistS.length === 0 && (!curUser || curUser.email !== sEmail)) {
+      return { ok: false, error: "Sign up on the web portal or set OWNER_EMAIL first." };
+    }
+    var rlSetup = "rl_setup_" + sEmail;
+    if (!checkRateLimit_(rlSetup)) {
+      return { ok: false, error: "Too many setup OTP attempts. Wait 15 minutes and try again." };
+    }
+    recordFailureRateLimit_(rlSetup);
+    sendVerificationEmailOtp_(sEmail, "setup");
+    return { ok: true, email: sEmail, message: "A 6-digit setup verification OTP was sent to " + sEmail };
+  }
+
+  if (action === "setup_sync_config") {
+    var syncSess = requireWebSession_(payload);
+    if (!syncSess) {
+      var stEmail = normalizeEmail_(payload.email);
+      var stAllow = getAllowedOwnerEmails_();
+      var stUser = getStoredWebUser_();
+      var ownerOk = stAllow.length > 0 ? stAllow.indexOf(stEmail) !== -1 : (stUser && stUser.email === stEmail);
+      if (!ownerOk) {
+        return { ok: false, error: "Unauthorized owner email." };
+      }
+      var otpRes = verifyEmailOtp_(stEmail, "setup", payload.otp);
+      if (!otpRes.ok) return otpRes;
+    }
+    var allowedKeys = [
+      "GEMINI_API_KEY",
+      "YT_CLIENT_ID",
+      "YT_CLIENT_SECRET",
+      "YT_REFRESH_TOKEN",
+      "TELEGRAM_BOT_TOKEN",
+      "ALLOWED_CHAT_ID",
+      "GH_PAT",
+      "GITHUB_REPO"
+    ];
+    var incoming = payload.secrets || {};
+    var propsObj = PropertiesService.getScriptProperties();
+    var updatedKeys = [];
+    allowedKeys.forEach(function (k) {
+      if (incoming[k] !== undefined && String(incoming[k]).trim() !== "") {
+        propsObj.setProperty(k, String(incoming[k]).trim());
+        updatedKeys.push(k);
+      }
+    });
+    CacheService.getScriptCache().remove("yt_access_tok");
+    var whSync = syncTelegramWebhookInternal_();
+    appendWebActivityLog_("Portal Credentials Synced", "Updated keys: " + updatedKeys.join(", "), "setup_sync");
+    return { ok: true, updated_keys: updatedKeys, webhook: whSync, status: getConfigStatusMap_() };
+  }
+
   // All actions below require an authenticated verified session token
   var sess = requireWebSession_(payload);
   if (!sess) {
@@ -462,7 +540,8 @@ function handleWebPortalApi_(payload) {
       analytics: analytics,
       videos: recent.videos || [],
       workflow: workflow,
-      notifications: feed
+      notifications: feed,
+      config_status: getConfigStatusMap_()
     };
   }
 
@@ -543,6 +622,25 @@ function handleWebPortalApi_(payload) {
   }
 
   return { ok: false, error: "Unknown portal action: " + action };
+}
+
+function getConfigStatusMap_() {
+  var props = PropertiesService.getScriptProperties();
+  var keys = [
+    "GEMINI_API_KEY",
+    "YT_CLIENT_ID",
+    "YT_CLIENT_SECRET",
+    "YT_REFRESH_TOKEN",
+    "TELEGRAM_BOT_TOKEN",
+    "ALLOWED_CHAT_ID",
+    "GH_PAT",
+    "OWNER_EMAIL"
+  ];
+  var out = {};
+  keys.forEach(function (k) {
+    out[k] = Boolean((props.getProperty(k) || "").trim());
+  });
+  return out;
 }
 
 function fetchUnifiedNotificationFeed_() {
