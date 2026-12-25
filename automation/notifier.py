@@ -526,7 +526,18 @@ def _build_meta_whatsapp_attempts(
     attempts: list[tuple[str, dict[str, Any]]] = []
     clean_tpl = template_name.strip()
     clean_lang = template_lang.strip() or "hi"
-    if clean_tpl and clean_tpl != "hello_world":
+    hello_world_attempt: tuple[str, dict[str, Any]] = (
+        "template:hello_world",
+        {
+            "messaging_product": "whatsapp",
+            "to": to_phone,
+            "type": "template",
+            "template": {"name": "hello_world", "language": {"code": "en_US"}},
+        },
+    )
+    if clean_tpl == "hello_world":
+        return [hello_world_attempt]
+    if clean_tpl:
         attempts.append(
             (
                 f"template:{clean_tpl}",
@@ -560,17 +571,7 @@ def _build_meta_whatsapp_attempts(
             },
         )
     )
-    attempts.append(
-        (
-            "template:hello_world",
-            {
-                "messaging_product": "whatsapp",
-                "to": to_phone,
-                "type": "template",
-                "template": {"name": "hello_world", "language": {"code": "en_US"}},
-            },
-        )
-    )
+    attempts.append(hello_world_attempt)
     return attempts
 
 
@@ -598,8 +599,13 @@ def _send_meta_cloud_whatsapp(
             resp = requests.post(url, headers=headers, json=payload, timeout=20)
             last_status = resp.status_code
             if resp.ok:
-                print(f"WHATSAPP_NOTIFY_OK [meta_cloud]: status={resp.status_code} mode={mode}")
-                return {"provider": "meta_cloud", "ok": True, "status": resp.status_code, "mode": mode}
+                msg_id = ""
+                try:
+                    msg_id = str(resp.json().get("messages", [{}])[0].get("id", ""))
+                except (ValueError, IndexError, AttributeError):
+                    msg_id = ""
+                print(f"WHATSAPP_NOTIFY_OK [meta_cloud]: status={resp.status_code} mode={mode} id={msg_id}")
+                return {"provider": "meta_cloud", "ok": True, "status": resp.status_code, "mode": mode, "id": msg_id}
             try:
                 err_obj = resp.json().get("error", {})
                 err_code = err_obj.get("code", "")

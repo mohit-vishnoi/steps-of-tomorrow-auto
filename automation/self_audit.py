@@ -192,6 +192,8 @@ def run_self_audit(check_youtube: bool = False) -> dict[str, Any]:
     )
     meta_no_tpl = _build_meta_whatsapp_attempts("919887791459", wa_preview, template_name="")
     _assert([m for m, _ in meta_no_tpl] == ["text", "template:hello_world"], "Meta empty-template fallback invalid")
+    meta_hw = _build_meta_whatsapp_attempts("919887791459", wa_preview, template_name="hello_world")
+    _assert([m for m, _ in meta_hw] == ["template:hello_world"], "Meta hello_world direct mode invalid")
 
     # Verify non-monotonic / out-of-order ASR fallback stays strictly monotonic and rejects invalid audio files
     aligned_spans = _align_script_words(

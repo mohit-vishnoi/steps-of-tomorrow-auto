@@ -32,6 +32,7 @@ from .notifier import (
     format_night_summary_message,
     format_production_whatsapp_message,
     send_notifications,
+    send_whatsapp_notification,
 )
 from .youtube_client import (
     ScheduleStatus,
@@ -530,6 +531,11 @@ def main() -> int:
         action="store_true",
         default=os.environ.get("NIGHT_SUMMARY", "false").strip().lower() == "true",
     )
+    parser.add_argument(
+        "--whatsapp-test",
+        action="store_true",
+        default=os.environ.get("WHATSAPP_TEST", "false").strip().lower() == "true",
+    )
     args = parser.parse_args()
 
     if args.audit_only:
@@ -551,6 +557,19 @@ def main() -> int:
             )
         )
         return 0
+
+    if args.whatsapp_test:
+        prev_tpl = os.environ.get("WHATSAPP_CLOUD_TEMPLATE")
+        os.environ["WHATSAPP_CLOUD_TEMPLATE"] = "hello_world"
+        try:
+            wa_res = send_whatsapp_notification("Steps of Tomorrow WhatsApp test ping", event="whatsapp_test")
+        finally:
+            if prev_tpl is None:
+                os.environ.pop("WHATSAPP_CLOUD_TEMPLATE", None)
+            else:
+                os.environ["WHATSAPP_CLOUD_TEMPLATE"] = prev_tpl
+        print(f"WHATSAPP_TEST_RESULT: {json.dumps(wa_res, ensure_ascii=False)}")
+        return 0 if wa_res.get("sent") else 1
 
     event_name = os.environ.get("GITHUB_EVENT_NAME", "").strip().lower()
     now_ist_entry = datetime.now(IST)
