@@ -675,27 +675,34 @@ def _measure_wav_rms_db(wav_path: Path) -> float:
 
 
 def _condition_beat_wav(raw_wav: Path, trim_wav: Path, cond_wav: Path) -> float:
-    # Use gentle -62dB RMS threshold + generous 100ms/160ms padding + 15ms micro fade-in so no soft Hindi word is clipped
+    # Gentle 10ms/-70dB trim never amputates trailing Hindi syllables or ending breaths
     run_ffmpeg(
         [
             "-i",
             str(raw_wav),
             "-af",
             (
-                "silenceremove=start_periods=1:start_duration=0.08:start_threshold=-62dB:"
+                "silenceremove=start_periods=1:start_duration=0.01:start_threshold=-70dB:"
                 "detection=rms,areverse,"
-                "silenceremove=start_periods=1:start_duration=0.08:start_threshold=-62dB:"
-                "detection=rms,areverse,afade=t=in:st=0:d=0.015,adelay=100|100,apad=pad_dur=0.16"
+                "silenceremove=start_periods=1:start_duration=0.01:start_threshold=-70dB:"
+                "detection=rms,areverse"
             ),
             str(trim_wav),
         ]
     )
+    trim_dur = max(0.25, probe_duration(trim_wav))
+    fade_out_st = max(0.05, round(trim_dur - 0.055, 3))
     run_ffmpeg(
         [
             "-i",
             str(trim_wav),
             "-af",
-            "aresample=48000:filter_size=32:phase_shift=10,pan=stereo|c0=c0|c1=c0,highpass=f=55,loudnorm=I=-14:TP=-1.5:LRA=11",
+            (
+                f"afade=t=in:st=0:d=0.035,afade=t=out:st={fade_out_st:.3f}:d=0.055,"
+                "adelay=140|140,apad=pad_dur=0.26,"
+                "aresample=48000:filter_size=32:phase_shift=10,pan=stereo|c0=c0|c1=c0,"
+                "highpass=f=55,loudnorm=I=-14:TP=-1.5:LRA=11"
+            ),
             "-ar",
             "48000",
             "-ac",
@@ -1160,14 +1167,14 @@ def build_dialogue_and_subtitles(
             words = _transcribe_beat(client, Path(b["trim_wav"]))
             print(f"TRANSCRIBE_DONE: {b['id']} words={len(words)}")
 
-            # Verify full dialogue coverage — detect truncated TTS sentences (accounting for 160ms apad tail)
+            # Verify full dialogue coverage — catch clipped ending words or mid-sentence cutoffs
             dur_check = float(b["duration"])
-            spoken_dur = max(0.2, dur_check - 0.16)
-            if words and len(script_words) >= 6:
+            spoken_dur = max(0.2, dur_check - 0.26)
+            if words and len(script_words) >= 3:
                 ratio = len(words) / float(len(script_words))
                 tail_end = max(float(w.get("end", 0.0)) for w in words)
-                hard_tail_cut = tail_end >= spoken_dur - 0.04 and ratio < 0.85
-                if ratio < 0.62 or hard_tail_cut:
+                hard_tail_cut = tail_end >= spoken_dur - 0.12 and ratio < 0.93
+                if ratio < 0.72 or hard_tail_cut:
                     print(
                         f"DIALOGUE_CUTOFF_DETECTED ({b['id']}): spoken={len(words)}/{len(script_words)} "
                         f"ratio={ratio:.2f} tail={tail_end:.2f}/{spoken_dur:.2f}s -> re-synthesizing!"

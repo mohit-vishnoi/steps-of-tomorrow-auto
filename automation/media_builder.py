@@ -1556,9 +1556,11 @@ def mix_master_audio(
         weights.append("0.6")
 
     n_in = len(mix_inputs)
+    end_fade_st = max(0.1, round(dlg_dur - 0.22, 3))
     filter_parts.append(
         f"{''.join(mix_inputs)}amix=inputs={n_in}:duration=first:weights={' '.join(weights)}:normalize=0,"
-        f"loudnorm=I=-15.5:TP=-1.5:LRA=11,alimiter=limit=0.89:attack=4:release=50[outa]"
+        f"loudnorm=I=-15.5:TP=-1.5:LRA=11,alimiter=limit=0.89:attack=4:release=50,"
+        f"afade=t=out:st={end_fade_st:.3f}:d=0.20[outa]"
     )
 
     cmd.extend(["-filter_complex", ";".join(filter_parts), "-map", "[outa]", "-ar", "48000", "-ac", "2", str(final_audio_out)])
@@ -2133,7 +2135,9 @@ def render_final_video(
         seg_list.write_text("\n".join(f"file '{p.as_posix()}'" for p in seg_paths), encoding="utf-8")
         run_ffmpeg(["-f", "concat", "-safe", "0", "-i", str(seg_list), "-c", "copy", str(silent_mp4)])
 
-    # Clone-pad tail frame briefly before -shortest so audio dialogue stream is never truncated by 1 frame
+    # Dynamically clone-pad tail video duration so -shortest NEVER clips dialogue/BGM ending
+    silent_dur = probe_duration(silent_mp4)
+    tail_clone_sec = max(0.30, round((audio_dur - silent_dur) + 0.35, 3))
     ass_escaped = ass_path.resolve().as_posix().replace(":", "\\:")
     run_ffmpeg(
         [
@@ -2142,7 +2146,7 @@ def render_final_video(
             "-i",
             str(final_audio),
             "-vf",
-            f"ass='{ass_escaped}',tpad=stop_mode=clone:stop_duration=0.22",
+            f"ass='{ass_escaped}',tpad=stop_mode=clone:stop_duration={tail_clone_sec:.3f}",
             "-c:v",
             "libx264",
             "-preset",
