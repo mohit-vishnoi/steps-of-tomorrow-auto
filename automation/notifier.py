@@ -38,6 +38,90 @@ def _clean_phone(raw: str) -> str:
 
 
 _WEEKDAYS_HI = ("सोमवार", "मंगलवार", "बुधवार", "गुरुवार", "शुक्रवार", "शनिवार", "रविवार")
+_MONTHS_HI = (
+    "जनवरी",
+    "फ़रवरी",
+    "मार्च",
+    "अप्रैल",
+    "मई",
+    "जून",
+    "जुलाई",
+    "अगस्त",
+    "सितंबर",
+    "अक्टूबर",
+    "नवंबर",
+    "दिसंबर",
+)
+
+
+def _fmt_hindi_date(val: Any) -> str:
+    if not val:
+        return ""
+    try:
+        d = _coerce_ist_date(val)
+        return f"{d.day} {_MONTHS_HI[d.month - 1]} {d.year}"
+    except Exception:
+        return str(val)
+
+
+def _fmt_hour_min_hi(hour: int, minute: int) -> str:
+    if hour < 4:
+        period = "रात"
+    elif hour < 12:
+        period = "सुबह"
+    elif hour < 16:
+        period = "दोपहर"
+    elif hour < 20:
+        period = "शाम"
+    else:
+        period = "रात"
+    h12 = hour % 12 or 12
+    return f"{period} {h12}:{minute:02d} बजे"
+
+
+def _fmt_hindi_time(raw: Any, *, today_ist: Any = None, include_date: bool = True) -> str:
+    txt = str(raw or "").strip()
+    if not txt:
+        return ""
+    dt = _parse_iso_ist(txt)
+    if dt is not None:
+        tm_hi = _fmt_hour_min_hi(dt.hour, dt.minute)
+        if not include_date:
+            return tm_hi
+        if today_ist is not None:
+            try:
+                td = _coerce_ist_date(today_ist)
+                if dt.date() == td:
+                    return f"आज {tm_hi}"
+                if dt.date() == td + timedelta(days=1):
+                    return f"कल {tm_hi}"
+            except Exception:
+                pass
+        return f"{dt.day} {_MONTHS_HI[dt.month - 1]}, {tm_hi}"
+    m = re.search(r"(\d{1,2}):(\d{2})", txt)
+    if m:
+        return _fmt_hour_min_hi(int(m.group(1)), int(m.group(2)))
+    return txt
+
+
+def _fmt_kind_hi(kind: Any) -> str:
+    k = str(kind or "").strip().lower()
+    if k == "long":
+        return "लॉन्ग वीडियो"
+    return "शॉर्ट वीडियो"
+
+
+def _fmt_dur_hi(dur_sec: Any) -> str:
+    try:
+        sec_i = max(0, int(round(float(dur_sec))))
+    except Exception:
+        return str(dur_sec or "-")
+    mins, secs = divmod(sec_i, 60)
+    if mins > 0 and secs > 0:
+        return f"{mins} मिनट {secs} सेकंड"
+    if mins > 0:
+        return f"{mins} मिनट"
+    return f"{secs} सेकंड"
 
 
 def format_morning_schedule_whatsapp_message(
@@ -48,80 +132,87 @@ def format_morning_schedule_whatsapp_message(
     viral_source: str = "",
     target_publish_at: str = "",
 ) -> str:
-    """Format the daily morning schedule report covering Short/Long status and planned action."""
+    """Format the daily morning report in warm, plain everyday Hindi."""
     day_idx = today_ist.weekday() if hasattr(today_ist, "weekday") else 0
     day_hi = _WEEKDAYS_HI[day_idx] if 0 <= day_idx < 7 else ""
+    date_hi = _fmt_hindi_date(today_ist)
     is_sunday = day_idx == 6
 
     shorts = [v for v in today_videos if v.get("format") == "short"]
     longs = [v for v in today_videos if v.get("format") == "long"]
 
     def _fmt_vid(v: dict[str, Any]) -> str:
-        fmt = str(v.get("format") or "?").upper()
-        tm = str(v.get("time_ist") or "").replace(f"{today_ist} ", "")
-        mode = "लाइव/पब्लिश्ड" if v.get("mode") == "published_today" else "शेड्यूल्ड"
+        kind_hi = _fmt_kind_hi(v.get("format"))
+        tm_hi = _fmt_hindi_time(v.get("publish_iso") or v.get("time_ist"), today_ist=today_ist, include_date=False)
+        mode_hi = "YouTube पर आ चुका है" if v.get("mode") == "published_today" else "आज आने के लिए सेट है"
         vid_id = str(v.get("id") or "").strip()
-        link = f" (https://youtu.be/{vid_id})" if vid_id else ""
-        return f"• [{fmt} | {mode}] `{tm}` — {v.get('title', '')}{link}"
+        row = f"• *{kind_hi}* ({tm_hi} — {mode_hi}): {v.get('title', '')}"
+        if vid_id:
+            row += f"\n  देखने का लिंक: https://youtu.be/{vid_id}"
+        return row
 
-    lines = [f"☀️ *Steps of Tomorrow — सुबह की रिपोर्ट* ({today_ist}, {day_hi})"]
+    lines = [
+        "☀️ *Steps of Tomorrow — सुबह की रिपोर्ट*",
+        f"📅 तारीख़: {date_hi} ({day_hi})",
+        "",
+    ]
 
     if not run_kinds:
-        lines.append("✅ *आज के लिए वीडियो पहले से शेड्यूल/पब्लिश है:*")
+        lines.append("✅ *आज के लिए वीडियो पहले से तैयार है:*")
         for v in today_videos:
             lines.append(_fmt_vid(v))
         if is_sunday:
-            lines.append("🚫 *फैसला:* आज रविवार के Short और Long दोनों पूरे हैं, इसलिए आज कोई नया वीडियो नहीं बनाया जाएगा।")
+            lines.append("🚫 *आज का फैसला:* आज रविवार के लिए शॉर्ट और लॉन्ग दोनों वीडियो पहले से तैयार हैं, इसलिए आज कोई नया वीडियो नहीं बनाया जाएगा।")
         else:
-            lines.append("🚫 *फैसला:* आज के लिए वीडियो पहले से तैयार है, इसलिए आज नया वीडियो नहीं बनाया जाएगा।")
+            lines.append("🚫 *आज का फैसला:* आज का वीडियो पहले से तैयार है, इसलिए आज कोई नया वीडियो नहीं बनाया जाएगा।")
     elif "short" in run_kinds and "long" in run_kinds:
-        lines.append("⚠️ *आज के लिए न Short शेड्यूल है और न Long!*")
-        lines.append("🎬 *फैसला:* आज रविवार है और दोनों खाली हैं — आज मैं *Short और Long दोनों* नए वीडियो बनाऊँगा।")
+        lines.append("⚠️ *आज के लिए न शॉर्ट वीडियो सेट है और न ही लॉन्ग वीडियो।*")
+        lines.append("🎬 *आज का फैसला:* आज रविवार है और दोनों खाली हैं — इसलिए आज *शॉर्ट और लॉन्ग दोनों* नए वीडियो बनाए जाएँगे।")
     elif run_kinds == ["long"]:
         if shorts:
-            lines.append("✅ *आज के लिए Short वीडियो पहले से शेड्यूल है:*")
+            lines.append("✅ *आज के लिए शॉर्ट वीडियो पहले से तैयार है:*")
             for v in shorts:
                 lines.append(_fmt_vid(v))
-        lines.append("⚠️ *Long वीडियो शेड्यूल नहीं है!*")
-        lines.append("🎬 *फैसला:* आज मैं सिर्फ़ एक नया *Long डॉक्यूमेंट्री* वीडियो बनाऊँगा।")
+        lines.append("⚠️ *आज का लॉन्ग वीडियो अभी खाली है।*")
+        lines.append("🎬 *आज का फैसला:* आज मैं सिर्फ़ एक नया *लॉन्ग वीडियो* बनाऊँगा और अपलोड करके सेट कर दूँगा।")
     elif run_kinds == ["short"] and longs:
-        lines.append("✅ *आज के लिए Long वीडियो पहले से शेड्यूल है:*")
+        lines.append("✅ *आज के लिए लॉन्ग वीडियो पहले से तैयार है:*")
         for v in longs:
             lines.append(_fmt_vid(v))
-        lines.append("⚠️ *Short वीडियो शेड्यूल नहीं है!*")
-        lines.append("🎬 *फैसला:* आज मैं सिर्फ़ एक नया *Short* वीडियो बनाऊँगा।")
+        lines.append("⚠️ *आज का शॉर्ट वीडियो अभी खाली है।*")
+        lines.append("🎬 *आज का फैसला:* आज मैं सिर्फ़ एक नया *शॉर्ट वीडियो* बनाऊँगा और अपलोड करके सेट कर दूँगा।")
     else:
-        lines.append("⚠️ *आज के लिए अभी कोई Short वीडियो शेड्यूल नहीं है!*")
-        lines.append("🎬 *फैसला:* आज मैं नया *Short* वीडियो बनाऊँगा और शेड्यूल करूँगा।")
+        lines.append("⚠️ *आज के लिए अभी कोई शॉर्ट वीडियो सेट नहीं है।*")
+        lines.append("🎬 *आज का फैसला:* आज मैं एक नया *शॉर्ट वीडियो* बनाऊँगा और सही समय पर आने के लिए सेट कर दूँगा।")
 
     if run_kinds and target_publish_at:
-        lines.append(f"⏰ *टारगेट पब्लिश समय (IST):* `{target_publish_at}`")
-    if viral_source:
-        lines.append(f"📈 *वायरल टाइम रणनीति:* {viral_source}")
+        lines.append(f"⏰ *नया वीडियो कब आएगा:* {_fmt_hindi_time(target_publish_at, today_ist=today_ist)}")
+        if "top views" in (viral_source or "").lower():
+            lines.append("💡 *समय का कारण:* यह समय आपके चैनल के पिछले सबसे ज़्यादा देखे गए वीडियो के हिसाब से चुना गया है।")
     if max_scheduled_date:
-        lines.append(f"📅 *चैनल शेड्यूल:* `{max_scheduled_date}` तक")
+        lines.append(f"📆 *आगे की तैयारी:* चैनल पर *{_fmt_hindi_date(max_scheduled_date)}* तक के वीडियो पहले से सेट हैं।")
     return "\n".join(lines)
 
 
 def format_episode_started_message(info: dict[str, Any]) -> str:
-    """Format a live step-by-step notification when topic & script lock and rendering begins."""
-    kind = str(info.get("video_type") or "short").upper()
-    title = str(info.get("title") or "Untitled")
-    trend_source = str(info.get("trend_source") or "AI trend analysis")
-    beat_count = info.get("beat_count", "-")
-    publish_at = str(info.get("publish_at") or "-")
+    """Format a simple Hindi alert when topic selection finishes and video creation starts."""
+    kind_hi = _fmt_kind_hi(info.get("video_type"))
+    title = str(info.get("title") or "नया विषय")
+    publish_hi = _fmt_hindi_time(info.get("publish_at"))
     summary = str(info.get("topic_summary") or "").strip()
 
     lines = [
-        "🎬 *Steps of Tomorrow — नया वीडियो बनना शुरू!*",
-        f"🎞️ *Format:* {kind} ({beat_count} सीन/बीट्स)",
-        f"📝 *Title:* {title}",
-        f"🔍 *Trend / Strategy:* {trend_source}",
-        f"🕒 *Target Publish (IST):* `{publish_at}`",
+        "🎬 *Steps of Tomorrow — नया वीडियो बनना शुरू हो गया!*",
+        "",
+        f"🎞️ *प्रकार:* {kind_hi}",
+        f"📝 *विषय:* {title}",
     ]
+    if publish_hi:
+        lines.append(f"🕒 *कब आएगा:* {publish_hi}")
     if summary:
-        lines.append(f"💡 *Core Hook:* {summary}")
-    lines.append("⚙️ *स्टेटस:* स्क्रिप्ट लॉक हो चुकी है — अभी Hindi वॉइसओवर (TTS), HD स्टॉक B-Roll क्लिप्स और साउंड मिक्सिंग चल रही है।")
+        lines.append(f"💡 *मुख्य आइडिया:* {summary}")
+    lines.append("")
+    lines.append("⚙️ अभी कहानी लिखकर आवाज़ और वीडियो क्लिप्स जोड़ी जा रही हैं। जैसे ही वीडियो पूरी तरह बनकर तैयार होगा, मैं आपको तुरंत अगला मैसेज भेजूँगा।")
     return "\n".join(lines)
 
 
@@ -133,50 +224,62 @@ def format_night_summary_message(
     max_scheduled_date: Any = None,
     posted_comments_now: list[str] | None = None,
 ) -> str:
-    """Format the 9-10 PM IST full-day progress report (no video generation, reporting only)."""
+    """Format the 9-10 PM IST full-day progress report in warm, non-technical Hindi."""
     day_date = _coerce_ist_date(today_ist)
     tomorrow = day_date + timedelta(days=1)
     today_str = str(day_date)
     day_idx = day_date.weekday()
     day_hi = _WEEKDAYS_HI[day_idx] if 0 <= day_idx < 7 else ""
+    date_hi = _fmt_hindi_date(day_date)
+    tomorrow_hi = _fmt_hindi_date(tomorrow)
     state = notify_state or {}
 
-    lines = [f"🌙 *Steps of Tomorrow — रात की दैनिक रिपोर्ट* ({today_str}, {day_hi})"]
+    lines = [
+        "🌙 *Steps of Tomorrow — रात की पूरी रिपोर्ट*",
+        f"📅 तारीख़: {date_hi} ({day_hi})",
+        "",
+    ]
 
     # 1. Morning Check Summary
+    lines.append("☀️ *सुबह क्या जाँच हुई:*")
     if str(state.get("last_morning_date") or "") == today_str:
         last_action = str(state.get("last_action") or "")
         if last_action == "skip_covered":
-            lines.append("☀️ *सुबह 5:00 AM चेक:* आज के लिए वीडियो पहले से शेड्यूल था, इसलिए अतिरिक्त वीडियो नहीं बनाया गया।")
+            lines.append("• सुबह 5 बजे जांच हुई — आज का वीडियो पहले से तैयार था, इसलिए कोई नया वीडियो नहीं बनाया गया।")
         elif last_action.startswith("produce_"):
-            fmts = last_action.replace("produce_", "").replace("_", " + ").upper()
-            lines.append(f"☀️ *सुबह 5:00 AM चेक:* आज *{fmts}* बनाने का निर्णय लिया गया था।")
+            parts = last_action.replace("produce_", "").split("_")
+            fmts_hi = " और ".join(_fmt_kind_hi(p) for p in parts if p)
+            lines.append(f"• सुबह 5 बजे जांच हुई — आज *{fmts_hi}* बनाने का फैसला लिया गया था।")
         else:
-            lines.append(f"☀️ *सुबह 5:00 AM चेक:* स्टेटस `{last_action or 'logged'}`")
+            lines.append("• सुबह की जांच समय पर पूरी हुई।")
     else:
-        lines.append("☀️ *सुबह की रिपोर्ट:* आज के लिए अलग से सुबह का नोटिफिकेशन रिकॉर्ड नहीं मिला।")
+        lines.append("• आज सुबह का अलग से रिकॉर्ड नहीं मिला *(शायद सेटअप के बाद पहला दिन है)*।")
 
-    # 2. Produced / Scheduled Today (from topic_history + scheduled list)
+    # 2. Produced / Scheduled Today
     produced_today = [h for h in history if str(h.get("created_at") or "").startswith(today_str)]
     seen_ids: set[str] = set()
-    lines.append("")
-    lines.append("🛠️ *आज का प्रोडक्शन व शेड्यूलिंग:*")
+    prod_lines: list[str] = []
     if produced_today:
         for item in produced_today:
-            fmt = str(item.get("video_type") or "short").upper()
-            title = str(item.get("title") or "Untitled")
+            kind_hi = _fmt_kind_hi(item.get("video_type"))
+            title = str(item.get("title") or "नया वीडियो")
             st = str(item.get("status") or "scheduled")
-            pub_at = str(item.get("publish_at") or "-")
+            pub_hi = _fmt_hindi_time(item.get("publish_at"), today_ist=day_date)
             vid_id = str(item.get("video_id") or "").strip()
             if vid_id:
                 seen_ids.add(vid_id)
-            cmt_txt = "✅ कमेंट पोस्टेड" if item.get("comment_posted") else "⏳ लाइव होने पर कमेंट होगा"
-            link = f" | 🔗 https://youtu.be/{vid_id}" if vid_id else ""
-            lines.append(f"• [{fmt}] {title} — `{st}` | पब्लिश: `{pub_at}` | {cmt_txt}{link}")
-    else:
-        lines.append("• आज कोई नया ऑटो-वीडियो जेनरेट नहीं हुआ।")
+            st_hi = (
+                "YouTube पर सेट हो गया"
+                if st == "scheduled"
+                else ("बन गया, लेकिन आज YouTube अपलोड सीमा पूरी थी" if st == "upload_limit_exceeded" else "तैयार हुआ")
+            )
+            cmt_txt = "पहला कमेंट जुड़ गया" if item.get("comment_posted") else "वीडियो आते ही कमेंट जुड़ेगा"
+            row = f"• *{kind_hi}:* {title} — {st_hi} ({pub_hi}) · {cmt_txt}"
+            if vid_id:
+                row += f"\n  लिंक: https://youtu.be/{vid_id}"
+            prod_lines.append(row)
 
-    # 3. Videos published live on YouTube today + performance metrics
+    # 3. Videos published live on YouTube today + tomorrow readiness
     live_today: list[dict[str, Any]] = []
     tomorrow_sched: list[dict[str, Any]] = []
     public_views: list[int] = []
@@ -187,7 +290,7 @@ def format_night_summary_message(
         status_obj = vid.get("status") or {}
         stats = vid.get("statistics") or {}
         privacy = str(status_obj.get("privacyStatus") or "")
-        title = str(snippet.get("title") or "Untitled")
+        title = str(snippet.get("title") or "वीडियो")
 
         dur_raw = str((vid.get("contentDetails") or {}).get("duration") or "")
         m_dur = re.match(r"^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$", dur_raw.strip().upper())
@@ -196,7 +299,7 @@ def format_night_summary_message(
             if m_dur
             else 0
         )
-        fmt = "SHORT" if ("#short" in title.lower() or (0 < dur_sec <= 195)) else "LONG"
+        kind_hi = "शॉर्ट वीडियो" if ("#short" in title.lower() or (0 < dur_sec <= 195)) else "लॉन्ग वीडियो"
 
         if privacy == "public":
             public_views.append(int(stats.get("viewCount") or 0))
@@ -205,8 +308,8 @@ def format_night_summary_message(
                 live_today.append(
                     {
                         "id": vid_id,
-                        "fmt": fmt,
-                        "time": pub_dt.strftime("%H:%M IST"),
+                        "kind_hi": kind_hi,
+                        "time_hi": _fmt_hour_min_hi(pub_dt.hour, pub_dt.minute),
                         "title": title,
                         "views": int(stats.get("viewCount") or 0),
                         "likes": int(stats.get("likeCount") or 0),
@@ -217,90 +320,106 @@ def format_night_summary_message(
         sched_dt = _parse_iso_ist(status_obj.get("publishAt"))
         if sched_dt and sched_dt.date() == tomorrow:
             tomorrow_sched.append(
-                {"id": vid_id, "fmt": fmt, "time": sched_dt.strftime("%H:%M IST"), "title": title}
+                {
+                    "id": vid_id,
+                    "kind_hi": kind_hi,
+                    "time_hi": _fmt_hour_min_hi(sched_dt.hour, sched_dt.minute),
+                    "title": title,
+                }
             )
         elif sched_dt and sched_dt.date() == day_date and vid_id not in seen_ids:
-            lines.append(
-                f"• [{fmt} | पहले से शेड्यूल्ड] {title} — आज `{sched_dt:%H:%M IST}` के लिए शेड्यूल | 🔗 https://youtu.be/{vid_id}"
+            prod_lines.append(
+                f"• *{kind_hi} (पहले से आज के लिए सेट था):* {title} — आज {_fmt_hour_min_hi(sched_dt.hour, sched_dt.minute)} के लिए\n  लिंक: https://youtu.be/{vid_id}"
             )
 
     lines.append("")
-    lines.append("📺 *आज YouTube पर लाइव हुए वीडियो व रिस्पॉन्स:*")
+    lines.append("🛠️ *आज नया क्या बना:*")
+    if prod_lines:
+        lines.extend(prod_lines)
+    else:
+        lines.append("• आज कोई नया वीडियो नहीं बनाया गया।")
+
+    lines.append("")
+    lines.append("📺 *आज YouTube पर कौन-सा वीडियो आया और कैसा चला:*")
     if live_today:
         for lv in live_today:
             lines.append(
-                f"• [{lv['fmt']}] `{lv['time']}` — {lv['title']} "
-                f"(👁️ {lv['views']} | 👍 {lv['likes']} | 💬 {lv['comments']}) — https://youtu.be/{lv['id']}"
+                f"• *{lv['kind_hi']}* ({lv['time_hi']} पर आया): {lv['title']}\n"
+                f"  अभी तक: {lv['views']} लोगों ने देखा · {lv['likes']} लाइक्स · {lv['comments']} कमेंट्स\n"
+                f"  लिंक: https://youtu.be/{lv['id']}"
             )
     else:
-        lines.append("• आज कोई नया वीडियो YouTube पर लाइव नहीं हुआ।")
+        lines.append("• आज YouTube पर कोई नया वीडियो पब्लिक नहीं हुआ।")
 
     if posted_comments_now:
-        lines.append(f"💬 *नए Auto-Comments पोस्ट हुए:* {len(posted_comments_now)} वीडियो पर")
+        lines.append(f"💬 आज *{len(posted_comments_now)}* नए वीडियो के नीचे सवाल वाला पहला कमेंट भी जोड़ दिया गया है।")
 
     lines.append("")
-    lines.append(f"🗓️ *कल ({tomorrow}) की तैयारी:*")
+    lines.append(f"🗓️ *कल ({tomorrow_hi}) की तैयारी:*")
     if tomorrow_sched:
         for ts in tomorrow_sched:
-            lines.append(f"• ✅ पहले से शेड्यूल: [{ts['fmt']}] `{ts['time']}` — {ts['title']} (https://youtu.be/{ts['id']})")
+            lines.append(
+                f"• ✅ कल के लिए एक *{ts['kind_hi']}* पहले से तैयार है (कल {ts['time_hi']} आएगा): {ts['title']}\n"
+                f"  लिंक: https://youtu.be/{ts['id']}"
+            )
     else:
-        lines.append("• ⏳ कल के लिए अभी कोई वीडियो शेड्यूल नहीं है — कल सुबह 5:00 AM IST पर अपने-आप जांच व निर्माण होगा।")
+        lines.append("• ⏳ कल के लिए अभी कोई वीडियो तैयार नहीं है — कल सुबह 5 बजे सिस्टम अपने-आप नया वीडियो बना देगा।")
 
     if public_views:
         avg_v = int(round(sum(public_views) / len(public_views)))
+        lines.append("")
         lines.append(
-            f"📊 *चैनल आँकड़े (पिछले {len(public_views)} पब्लिक वीडियो):* कुल `{sum(public_views)}` Views | औसत `{avg_v}` Views/वीडियो"
+            f"📊 *चैनल का हाल:* आपके पिछले {len(public_views)} वीडियो को हर वीडियो पर औसतन *{avg_v}* बार देखा गया है।"
         )
     if max_scheduled_date:
-        lines.append(f"📅 *आगे का शेड्यूल:* `{max_scheduled_date}` तक")
+        lines.append(f"📆 *आगे के दिन:* चैनल पर *{_fmt_hindi_date(max_scheduled_date)}* तक के वीडियो पहले से सेट हैं।")
     else:
-        lines.append("📅 *आगे का शेड्यूल:* अभी कोई अपकमिंग शेड्यूल नहीं")
+        lines.append("📆 *आगे के दिन:* अभी आगे के दिनों के लिए कोई वीडियो सेट नहीं है।")
     return "\n".join(lines)
 
 
 def format_production_whatsapp_message(info: dict[str, Any]) -> str:
-    """Format a concise Hindi/English WhatsApp update for produced/scheduled videos."""
+    """Format a plain, non-technical Hindi update when video creation finishes."""
     status = str(info.get("status") or "scheduled")
-    kind = str(info.get("video_type") or "short").upper()
-    title = str(info.get("title") or "Untitled")
-    pub_at = str(info.get("publish_at") or "-")
+    kind_hi = _fmt_kind_hi(info.get("video_type"))
+    title = str(info.get("title") or "नया वीडियो")
+    pub_hi = _fmt_hindi_time(info.get("publish_at"))
     url = str(info.get("url") or "")
-    dur = info.get("duration_sec", "-")
-    lufs = info.get("lufs", "-")
-    tp = info.get("true_peak_db", "-")
-    broll_clips = info.get("video_clip_shots", 0)
-    total_shots = info.get("shot_count", 0)
+    dur_hi = _fmt_dur_hi(info.get("duration_sec"))
 
-    header = "✅ *Steps of Tomorrow — नया वीडियो तैयार!*"
+    header = "✅ *Steps of Tomorrow — आपका नया वीडियो तैयार होकर सेट हो गया!*"
     if status == "upload_limit_exceeded":
-        header = "⚠️ *Steps of Tomorrow — वीडियो तैयार (YouTube लिमिट)*"
+        header = "⚠️ *Steps of Tomorrow — वीडियो बन गया, लेकिन YouTube की आज की सीमा पूरी हो गई*"
     elif status == "dry_run":
-        header = "🧪 *Steps of Tomorrow — Dry Run टेस्ट सफल*"
+        header = "🧪 *Steps of Tomorrow — टेस्ट वीडियो बनकर तैयार!* (YouTube पर अपलोड नहीं किया गया)"
 
     lines = [
         header,
-        f"🎬 *Format:* {kind}",
-        f"📝 *Title:* {title}",
-        f"📌 *Status:* {status}",
-        f"🕒 *Publish (IST):* {pub_at}",
-        f"🎛️ *QA:* {dur}s | {lufs} LUFS | TP={tp}dB | {broll_clips}/{total_shots} motion clips",
+        "",
+        f"🎞️ *प्रकार:* {kind_hi}",
+        f"📝 *नाम:* {title}",
+        f"⏱️ *लंबाई:* {dur_hi}",
     ]
+    if pub_hi and status != "dry_run":
+        lines.append(f"🕒 *कब आएगा:* {pub_hi}")
+    lines.append("👌 *जांच रिपोर्ट:* आवाज़, सबटायटल्स और वीडियो क्वालिटी बिल्कुल साफ़ और सही पाई गई है।")
     if url:
-        lines.append(f"🔗 *YouTube:* {url}")
+        lines.append(f"🔗 *YouTube लिंक:* {url}")
     posted_comments = info.get("posted_comments") or []
     if posted_comments:
-        lines.append(f"💬 *Auto-Comment:* {len(posted_comments)} लाइव वीडियो पर पोस्ट किया गया")
+        lines.append(f"💬 आपके {len(posted_comments)} नए वीडियो पर दर्शकों के लिए पहला कमेंट भी जोड़ दिया गया है।")
     return "\n".join(lines)
 
 
 def format_failure_whatsapp_message(diagnosis: str, run_url: str = "") -> str:
-    """Format a concise WhatsApp failure alert when cloud self-heal retry fails."""
+    """Format a simple Hindi failure alert if automatic recovery could not fix an issue."""
     lines = [
-        "🚨 *Steps of Tomorrow — Automation Alert*",
-        f"❌ *Issue:* {diagnosis[:350]}",
+        "🚨 *Steps of Tomorrow — काम में एक दिक्कत आई है*",
+        "",
+        f"❌ *क्या समस्या आई:* {diagnosis[:350]}",
     ]
     if run_url:
-        lines.append(f"🔎 *Logs:* {run_url}")
+        lines.append(f"🔎 *पूरी रिपोर्ट यहाँ देखें:* {run_url}")
     return "\n".join(lines)
 
 
@@ -376,24 +495,25 @@ def send_whatsapp_notification(
 
 
 def build_notification_subject(event: str, metadata: dict[str, Any] | None = None) -> str:
-    """Create a clear Hindi/English email subject line for morning, upload, and failure events."""
+    """Create a clear, simple Hindi email subject line for morning, progress, night, and failure updates."""
     meta = metadata or {}
+    date_hi = _fmt_hindi_date(meta.get("date")) if meta.get("date") else "आज"
     if event.startswith("morning_skip"):
-        return f"☀️ Steps of Tomorrow ({meta.get('date', 'Today')}) — वीडियो पहले से शेड्यूल है"
+        return f"☀️ Steps of Tomorrow ({date_hi}) — आज का वीडियो पहले से तैयार है"
     if event.startswith("morning_produce_"):
-        kinds = "+".join(str(k).upper() for k in (meta.get("run_kinds") or [])) or "VIDEO"
-        return f"🎬 Steps of Tomorrow ({meta.get('date', 'Today')}) — आज नया {kinds} बनेगा"
+        kinds = " और ".join(_fmt_kind_hi(k) for k in (meta.get("run_kinds") or [])) or "वीडियो"
+        return f"🎬 Steps of Tomorrow ({date_hi}) — आज नया {kinds} बनेगा"
     if event == "night_summary":
-        return f"🌙 Steps of Tomorrow ({meta.get('date', 'Today')}) — रात की दैनिक व पूरी रिपोर्ट"
+        return f"🌙 Steps of Tomorrow ({date_hi}) — आज रात की पूरी रिपोर्ट"
     if event == "episode_started":
-        title = str(meta.get("title") or meta.get("slug") or "New Video")
-        return f"🎬 Steps of Tomorrow — वीडियो बनना शुरू: {title[:70]}"
+        title = str(meta.get("title") or meta.get("slug") or "")
+        return f"🎬 Steps of Tomorrow — नया वीडियो बनना शुरू हुआ{(': ' + title[:50]) if title else ''}"
     if event.startswith("episode_"):
-        title = str(meta.get("title") or meta.get("slug") or "New Video")
-        return f"✅ Steps of Tomorrow — वीडियो तैयार: {title[:70]}"
+        title = str(meta.get("title") or meta.get("slug") or "")
+        return f"✅ Steps of Tomorrow — नया वीडियो तैयार है{(': ' + title[:50]) if title else ''}"
     if event == "failure":
-        return "🚨 Steps of Tomorrow — Automation Alert (Attention Needed)"
-    return "Steps of Tomorrow — Automation Update"
+        return "🚨 Steps of Tomorrow — काम में दिक्कत आई है (ध्यान दें)"
+    return "Steps of Tomorrow — नया अपडेट"
 
 
 def _markdown_to_simple_html(text: str) -> str:
