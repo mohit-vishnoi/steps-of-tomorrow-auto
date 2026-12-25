@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Steps of Tomorrow — AI क्रिएटर कंट्रोल पोर्टल</title>
+  <link rel="icon" type="image/png" href="./logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="bg-orb orb-1"></div>
+  <div class="bg-orb orb-2"></div>
+
+  <!-- AUTHENTICATION GATE -->
+  <section id="auth-view" class="auth-shell">
+    <div class="auth-card glass-card">
+      <div class="brand-lockup">
+        <img src="./logo.png" alt="Steps of Tomorrow" class="brand-logo" />
+        <div>
+          <h1>Steps of Tomorrow</h1>
+          <p class="muted">AI चैनल कंट्रोल और लाइव ऑटोमेशन पोर्टल</p>
+        </div>
+      </div>
+
+      <div class="auth-tabs" role="tablist">
+        <button type="button" class="tab-btn active" data-auth-tab="login">लॉगिन करें</button>
+        <button type="button" class="tab-btn" data-auth-tab="signup">पहली बार साइन अप</button>
+        <button type="button" class="tab-btn" data-auth-tab="reset">पासवर्ड रीसेट</button>
+      </div>
+
+      <div id="auth-alert" class="alert-box hidden"></div>
+
+      <!-- Login Form -->
+      <form id="login-form" class="auth-form">
+        <label>
+          <span>आपका ईमेल पता</span>
+          <input id="login-email" type="email" required placeholder="pwdmohitvishnoi@gmail.com" autocomplete="email" />
+        </label>
+        <label>
+          <span>पासवर्ड</span>
+          <input id="login-password" type="password" required placeholder="कम से कम 8 अक्षर" autocomplete="current-password" />
+        </label>
+        <button type="submit" class="btn btn-primary full-width">पोर्टल खोलें</button>
+      </form>
+
+      <!-- Signup Form -->
+      <form id="signup-form" class="auth-form hidden">
+        <label>
+          <span>चैनल मालिक का ईमेल पता</span>
+          <input id="signup-email" type="email" required placeholder="pwdmohitvishnoi@gmail.com" autocomplete="email" />
+        </label>
+        <label>
+          <span>नया पासवर्ड बनाएँ (कम से कम 8 अक्षर)</span>
+          <input id="signup-password" type="password" required minlength="8" autocomplete="new-password" />
+        </label>
+        <label>
+          <span>पासवर्ड दोबारा लिखें</span>
+          <input id="signup-confirm" type="password" required minlength="8" autocomplete="new-password" />
+        </label>
+        <button type="submit" class="btn btn-primary full-width">ईमेल पर OTP भेजें व साइन अप करें</button>
+      </form>
+
+      <!-- Verify Email OTP Form -->
+      <form id="verify-form" class="auth-form hidden">
+        <p class="otp-note">ईमेल <strong id="verify-email-label"></strong> पर भेजा गया 6-अंकीय कोड दर्ज करें:</p>
+        <label>
+          <span>6-अंकीय OTP कोड</span>
+          <input id="verify-otp" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required placeholder="123456" />
+        </label>
+        <button type="submit" class="btn btn-primary full-width">ईमेल सत्यापित करें</button>
+        <button type="button" id="resend-verify-btn" class="btn btn-ghost full-width">नया OTP दोबारा भेजें</button>
+      </form>
+
+      <!-- Forgot Password / Reset Form -->
+      <form id="reset-form" class="auth-form hidden">
+        <label>
+          <span>पंजीकृत ईमेल पता</span>
+          <input id="reset-email" type="email" required placeholder="pwdmohitvishnoi@gmail.com" />
+        </label>
+        <div id="reset-step2" class="hidden">
+          <label>
+            <span>ईमेल पर आया 6-अंकीय OTP</span>
+            <input id="reset-otp" type="text" inputmode="numeric" maxlength="6" placeholder="123456" />
+          </label>
+          <label>
+            <span>नया पासवर्ड (कम से कम 8 अक्षर)</span>
+            <input id="reset-new-password" type="password" minlength="8" />
+          </label>
+        </div>
+        <button type="submit" id="reset-submit-btn" class="btn btn-primary full-width">ईमेल पर रीसेट कोड भेजें</button>
+      </form>
+
+      <details class="backend-config">
+        <summary>बैकएंड सर्वर कनेक्शन सेटिंग (Apps Script Web App)</summary>
+        <p class="muted small">यदि आपने नया Google Apps Script Web App डिप्लॉय किया है तो उसका <code>/exec</code> लिंक यहाँ सेव करें:</p>
+        <div class="row-inline">
+          <input id="backend-url-input" type="url" placeholder="https://script.google.com/macros/s/.../exec" />
+          <button type="button" id="save-backend-btn" class="btn btn-secondary">सेव करें</button>
+        </div>
+        <p id="backend-status-hint" class="muted small"></p>
+      </details>
+    </div>
+  </section>
+
+  <!-- MAIN AUTHENTICATED PORTAL -->
+  <div id="portal-view" class="portal-shell hidden">
+    <header class="topbar glass-card">
+      <div class="brand-lockup">
+        <img src="./logo.png" alt="Steps of Tomorrow" class="brand-logo small" />
+        <div>
+          <strong id="header-channel-title">Steps of Tomorrow</strong>
+          <div class="muted tiny" id="header-sync-time">सिंक हो रहा है...</div>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <span id="today-status-pill" class="pill pill-info">स्थिति जाँची जा रही है...</span>
+        <button type="button" id="refresh-btn" class="btn btn-secondary">रिफ्रेश करें</button>
+        <button type="button" id="logout-btn" class="btn btn-ghost">लॉगआउट</button>
+      </div>
+    </header>
+
+    <!-- Live Running Job Progress Banner -->
+    <section id="live-job-banner" class="live-banner glass-card hidden">
+      <div class="live-banner-row">
+        <div>
+          <span class="pulse-dot"></span>
+          <strong id="live-job-title">वीडियो निर्माण प्रक्रिया अभी चल रही है...</strong>
+          <p id="live-job-detail" class="muted small"></p>
+        </div>
+        <div class="live-banner-actions">
+          <a id="live-job-link" href="#" target="_blank" rel="noopener" class="btn btn-secondary">GitHub रन देखें</a>
+          <button type="button" id="live-job-cancel-btn" class="btn btn-danger">रद्द करें</button>
+        </div>
+      </div>
+      <div class="progress-track">
+        <div id="live-job-bar" class="progress-fill" style="width: 25%"></div>
+      </div>
+    </section>
+
+    <!-- KPI Cards -->
+    <section class="kpi-grid">
+      <article class="kpi-card glass-card">
+        <span class="kpi-label">चैनल सब्सक्राइबर्स और कुल व्यूज़</span>
+        <div class="kpi-value" id="kpi-channel">--</div>
+        <p class="muted small" id="kpi-channel-sub">YouTube Data API v3 लाइव</p>
+      </article>
+
+      <article class="kpi-card glass-card">
+        <span class="kpi-label">आज वीडियो बनेगी या नहीं?</span>
+        <div class="kpi-value" id="kpi-today-decision">--</div>
+        <p class="muted small" id="kpi-today-sub">शेड्यूल जाँच जारी...</p>
+      </article>
+
+      <article class="kpi-card glass-card">
+        <span class="kpi-label">YouTube Analytics (पिछले 28 दिन)</span>
+        <div class="kpi-value" id="kpi-analytics">--</div>
+        <p class="muted small" id="kpi-analytics-sub">वॉच टाइम व रिटेंशन लोड हो रहा है...</p>
+      </article>
+    </section>
+
+    <!-- Portal Navigation Tabs -->
+    <nav class="main-nav">
+      <button type="button" class="nav-pill active" data-main-tab="ai-control">AI चैट और नियंत्रण</button>
+      <button type="button" class="nav-pill" data-main-tab="videos">टेस्ट वीडियो व YouTube सूची</button>
+      <button type="button" class="nav-pill" data-main-tab="updates">लाइव अपडेट्स व रन लॉग</button>
+      <button type="button" class="nav-pill" data-main-tab="analytics">YouTube Analytics विवरण</button>
+    </nav>
+
+    <!-- TAB 1: AI ASSISTANT & FULL WORKFLOW CONTROLS -->
+    <section id="tab-ai-control" class="tab-panel active grid-two">
+      <!-- AI Chat Card -->
+      <div class="glass-card panel-box chat-box">
+        <div class="panel-head">
+          <div>
+            <h2>AI चैनल सहायक (Telegram जैसा ही स्मार्ट AI)</h2>
+            <p class="muted small">YouTube Data v3, Analytics व पूरे वर्कफ़्लो को देखकर जवाब और नियंत्रण देता है</p>
+          </div>
+          <button type="button" id="chat-reset-btn" class="btn btn-ghost">चैट रीसेट</button>
+        </div>
+
+        <div class="quick-chips">
+          <button type="button" class="chip" data-prompt="क्या आज वीडियो बनेगी या नहीं? पूरा कारण बताओ।">आज वीडियो बनेगी?</button>
+          <button type="button" class="chip" data-prompt="पिछले 7 और 28 दिनों का YouTube Analytics और टॉप वीडियो प्रदर्शन बताओ।">एनालिटिक्स रिपोर्ट</button>
+          <button type="button" class="chip" data-prompt="एक टेस्टिंग शॉर्ट वीडियो बनाकर Telegram और वेबसाइट पर भेज दो।">टेस्टिंग वीडियो भेजो</button>
+          <button type="button" class="chip" data-prompt="मेरा चल रहा वर्कफ़्लो अभी कहाँ तक पहुँचा है और कितना समय लगेगा?">लाइव स्टेटस बताओ</button>
+        </div>
+
+        <div id="chat-messages" class="chat-log">
+          <div class="chat-msg assistant">
+            <div class="msg-meta">Steps of Tomorrow AI</div>
+            <div class="msg-body">नमस्ते! आप मुझसे चैनल, एनालिटिक्स या शेड्यूल का कोई भी प्रश्न पूछ सकते हैं, या सीधे *"टेस्टिंग वीडियो बनाकर भेजो"* व *"आज ज़बरदस्ती शॉर्ट वीडियो बनाकर वायरल/तुरंत टाइम पर पब्लिश करो"* जैसे आदेश दे सकते हैं।</div>
+          </div>
+        </div>
+
+        <form id="chat-form" class="chat-input-row">
+          <input id="chat-input" type="text" required placeholder="यहाँ अपना सवाल या आदेश लिखें..." />
+          <button type="submit" id="chat-send-btn" class="btn btn-primary">भेजें</button>
+        </form>
+      </div>
+
+      <!-- Direct Workflow Controls Card -->
+      <div class="glass-card panel-box">
+        <div class="panel-head">
+          <div>
+            <h2>प्रत्यक्ष वर्कफ़्लो नियंत्रण पैनल</h2>
+            <p class="muted small">एक क्लिक में वीडियो बनाएँ, टेस्ट वीडियो चलाएँ या पब्लिश समय नियंत्रित करें</p>
+          </div>
+        </div>
+
+        <form id="trigger-form" class="control-form">
+          <div class="grid-inputs">
+            <label>
+              <span>वीडियो का प्रकार</span>
+              <select id="ctrl-video-type">
+                <option value="short">Short (9:16 — 2 से 3 मिनट)</option>
+                <option value="long">Long Documentary (16:9)</option>
+                <option value="auto">Auto (रविवार Dual / अन्य दिन Short)</option>
+              </select>
+            </label>
+            <label>
+              <span>प्रकाशन विकल्प</span>
+              <select id="ctrl-publish-mode">
+                <option value="test_only">केवल टेस्टिंग वीडियो (Telegram व वेबसाइट पर देखें)</option>
+                <option value="viral">चैनल वायरल टाइम पर शेड्यूल करें</option>
+                <option value="now">अभी तुरंत पब्लिश करें (Public Now)</option>
+                <option value="custom">तय तारीख व समय (IST) पर शेड्यूल करें</option>
+              </select>
+            </label>
+          </div>
+
+          <label>
+            <span>कस्टम विषय / टॉपिक (वैकल्पिक — खाली छोड़ने पर AI ट्रेंडिंग चुनेगा)</span>
+            <input id="ctrl-topic" type="text" placeholder="जैसे: क्या ब्लैक होल के अंदर समय रुक जाता है?" />
+          </label>
+
+          <div id="ctrl-custom-time-wrap" class="grid-inputs hidden">
+            <label>
+              <span>वायरल टाइम ओवरराइड (HH:MM IST या auto)</span>
+              <input id="ctrl-viral-time" type="text" value="auto" placeholder="18:30" />
+            </label>
+            <label>
+              <span>सटीक समय (ISO IST उदाहरण: 2026-12-25T20:00:00+05:30)</span>
+              <input id="ctrl-publish-at" type="text" placeholder="2026-12-25T20:00:00+05:30" />
+            </label>
+          </div>
+
+          <div class="checkbox-row">
+            <label class="inline-check">
+              <input id="ctrl-force-run" type="checkbox" checked />
+              <span>फ़ोर्स रन (भले ही आज का वीडियो पहले से शेड्यूल हो, फिर भी नया वीडियो बनाएँ)</span>
+            </label>
+            <label class="inline-check">
+              <input id="ctrl-send-tg" type="checkbox" checked />
+              <span>तैयार वीडियो Telegram और वेबसाइट प्लेयर पर भी भेजें</span>
+            </label>
+          </div>
+
+          <div id="trigger-feedback" class="alert-box hidden"></div>
+
+          <button type="submit" id="trigger-submit-btn" class="btn btn-primary full-width">
+            निर्माण शुरू करें (अनुमानित समय: 3–5 मिनट)
+          </button>
+        </form>
+
+        <div class="divider"></div>
+        <div class="quick-actions-grid">
+          <button type="button" id="btn-night-summary" class="btn btn-secondary">रात्रि रिपोर्ट अभी भेजें</button>
+          <button type="button" id="btn-self-audit" class="btn btn-secondary">QA सेल्फ़-ऑडिट चलाएँ</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: TEST VIDEO PLAYER & YOUTUBE VIDEOS -->
+    <section id="tab-videos" class="tab-panel">
+      <div class="glass-card panel-box">
+        <div class="panel-head">
+          <div>
+            <h2>टेस्टिंग वीडियो प्लेयर (वेबसाइट पर सीधे देखें)</h2>
+            <p class="muted small">जब भी आप टेस्टिंग वीडियो माँगेंगे, तैयार होते ही वह यहीं चलेगी</p>
+          </div>
+        </div>
+        <div id="test-video-stage" class="video-stage hidden">
+          <video id="web-test-player" controls playsinline class="video-player"></video>
+          <div class="video-stage-meta">
+            <strong id="player-video-title"></strong>
+            <a id="player-download-link" href="#" download="steps-of-tomorrow-test.mp4" class="btn btn-secondary">MP4 डाउनलोड करें</a>
+          </div>
+        </div>
+        <div id="test-videos-list" class="list-stack"></div>
+      </div>
+
+      <div class="glass-card panel-box">
+        <div class="panel-head">
+          <div>
+            <h2>YouTube वीडियो और आगामी शेड्यूल प्रबंधन</h2>
+            <p class="muted small">किसी भी शेड्यूल वीडियो को तुरंत पब्लिक करें या उसका समय बदलें</p>
+          </div>
+        </div>
+        <div id="youtube-videos-list" class="table-wrap"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: UNIFIED LIVE UPDATES FEED & WORKFLOW RUNS -->
+    <section id="tab-updates" class="tab-panel grid-two">
+      <div class="glass-card panel-box">
+        <div class="panel-head">
+          <div>
+            <h2>स्वचालित अपडेट्स फ़ीड (Telegram के समान)</h2>
+            <p class="muted small">प्रातः 5 बजे की जाँच, वीडियो निर्माण व रात्रि रिपोर्ट यहीं स्वतः दिखती है</p>
+          </div>
+        </div>
+        <div id="updates-feed-list" class="list-stack"></div>
+      </div>
+
+      <div class="glass-card panel-box">
+        <div class="panel-head">
+          <div>
+            <h2>GitHub Actions लाइव वर्कफ़्लो इतिहास</h2>
+            <p class="muted small">प्रत्येक ऑटोमेशन व मैनुअल रन की रीयल-टाइम स्थिति</p>
+          </div>
+        </div>
+        <div id="workflow-runs-list" class="list-stack"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: YOUTUBE ANALYTICS -->
+    <section id="tab-analytics" class="tab-panel">
+      <div class="glass-card panel-box">
+        <div class="panel-head">
+          <div>
+            <h2>YouTube Analytics API v2 रिपोर्ट</h2>
+            <p class="muted small">व्यूज़, वॉच टाइम, औसत रिटेंशन % और सब्सक्राइबर ग्रोथ</p>
+          </div>
+        </div>
+        <div id="analytics-detail-body" class="list-stack"></div>
+      </div>
+    </section>
+  </div>
+
+  <script src="./app.js"></script>
+</body>
+</html>

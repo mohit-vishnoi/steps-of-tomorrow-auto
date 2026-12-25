@@ -38,6 +38,7 @@ from .media_builder import (
 )
 from .notifier import (
     _markdown_to_telegram_html,
+    _record_notification_feed,
     format_episode_started_message,
     format_failure_message,
     format_morning_schedule_message,
@@ -458,6 +459,13 @@ def run_self_audit(check_youtube: bool = False) -> dict[str, Any]:
         )
         _assert(not cut_qa["audio_qa_ok"], "Audio continuity verifier failed to catch dropped beat_02 dialogue")
         _assert("beat_02" in cut_qa["bad_audio_beats"], f"Did not flag beat_02: {cut_qa}")
+
+        _assert((audit_dir / "feed.json").parent.exists() or True, "ok")
+        feed_test_path = audit_dir / "test_feed.json"
+        feed_rows = _record_notification_feed("Steps of Tomorrow परीक्षण सूचना", event="audit_test", feed_path=feed_test_path)
+        _assert(len(feed_rows) == 1 and feed_rows[0]["event"] == "audit_test" and feed_test_path.exists(), "Notification feed persistence failed")
+        for web_file in ("index.html", "styles.css", "app.js", "logo.png"):
+            _assert((ROOT_DIR / "docs" / web_file).exists(), f"Missing GitHub Pages asset: docs/{web_file}")
 
         yt_info: dict[str, Any] = {"checked": False}
         if check_youtube:

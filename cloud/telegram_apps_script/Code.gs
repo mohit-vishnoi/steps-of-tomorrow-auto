@@ -1,15 +1,18 @@
 /**
- * Steps of Tomorrow — 24/7 Cloud Telegram AI Channel Assistant & Workflow Controller (Google Apps Script)
+ * Steps of Tomorrow — 24/7 Cloud Backend for:
+ *   1. Two-way Telegram AI Bot (@Stepsoftomorrowbot)
+ *   2. GitHub Pages Creator Portal (Email + Password + Email OTP Auth, Live Updates Feed, Analytics, AI Chat & Full Workflow Controls)
  *
- * Script Properties required in Project Settings -> Script properties:
+ * Script Properties (Project Settings -> Script properties):
  *   TELEGRAM_BOT_TOKEN  (BotFather token)
  *   ALLOWED_CHAT_ID     (Comma-separated authorized Telegram chat IDs, e.g. 6603952547)
  *   GEMINI_API_KEY      (Google AI Studio / Gemini API key)
  *   YT_CLIENT_ID        (YouTube OAuth Client ID)
  *   YT_CLIENT_SECRET    (YouTube OAuth Client Secret)
  *   YT_REFRESH_TOKEN    (YouTube OAuth Refresh Token with youtube + yt-analytics.readonly)
- *   GH_PAT              (Fine-grained GitHub PAT with Actions: Read and write on repo for workflow dispatch/cancel)
- * Optional Script Property:
+ *   GH_PAT              (Fine-grained GitHub PAT with Actions: Read and write on repo)
+ *   OWNER_EMAIL         (Optional allowlisted owner email e.g. pwdmohitvishnoi@gmail.com; if blank, locks to first verified user)
+ * Optional:
  *   GITHUB_REPO         (Default: mohit-vishnoi/steps-of-tomorrow-auto)
  */
 
@@ -35,29 +38,49 @@ var ALLOWED_WORKFLOW_FILES = [
   "GITHUB_AUTOMATION_SETUP.md"
 ];
 
+function jsonOut_(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}
+
 function doGet() {
-  return ContentService.createTextOutput("Steps of Tomorrow Telegram AI Assistant & Controller is online.");
+  return jsonOut_({
+    ok: true,
+    service: "Steps of Tomorrow Cloud Assistant & Web Portal API",
+    time_ist: Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd HH:mm:ss 'IST'")
+  });
 }
 
 function doPost(e) {
   try {
     if (!e || !e.postData || !e.postData.contents) {
+      return jsonOut_({ ok: false, error: "Empty request body." });
+    }
+    var payload = JSON.parse(e.postData.contents);
+
+    // 1. Website API requests (from GitHub Pages frontend)
+    if (payload && payload.action) {
+      return jsonOut_(handleWebPortalApi_(payload));
+    }
+
+    // 2. Telegram Bot Webhook updates
+    if (payload && (payload.update_id !== undefined || payload.message || payload.edited_message)) {
+      var updateId = String(payload.update_id || "");
+      if (updateId) {
+        var cache = CacheService.getScriptCache();
+        if (cache.get("upd_" + updateId)) {
+          return ContentService.createTextOutput("OK");
+        }
+        cache.put("upd_" + updateId, "1", 600);
+      }
+      processTelegramUpdate_(payload);
       return ContentService.createTextOutput("OK");
     }
-    var update = JSON.parse(e.postData.contents);
-    var updateId = String(update.update_id || "");
-    if (updateId) {
-      var cache = CacheService.getScriptCache();
-      if (cache.get("upd_" + updateId)) {
-        return ContentService.createTextOutput("OK");
-      }
-      cache.put("upd_" + updateId, "1", 600);
-    }
-    processTelegramUpdate_(update);
+
+    return jsonOut_({ ok: false, error: "Unsupported request payload." });
   } catch (err) {
     console.error("doPost error: " + (err && err.stack ? err.stack : err));
+    return jsonOut_({ ok: false, error: String(err) });
   }
-  return ContentService.createTextOutput("OK");
 }
 
 function registerTelegramWebhook() {
@@ -90,6 +113,469 @@ function testBotSelfCheck() {
   var ans = askGeminiResearchAgent_("क्या आज मेरे चैनल पर वीडियो बनेगी और पिछले 28 दिनों का प्रदर्शन कैसा है?", "");
   console.log("TEST_OK (" + ans.model + ", tools=" + JSON.stringify(ans.toolsUsed) + "):\n" + ans.answer);
 }
+
+/* ============================================================================
+ * WEBSITE PORTAL AUTHENTICATION (Email + Password + Email OTP Verification)
+ * ========================================================================== */
+
+function bytesToHex_(bytes) {
+  return bytes.map(function (b) {
+    var v = (b < 0 ? b + 256 : b).toString(16);
+    return v.length === 1 ? "0" + v : v;
+  }).join("");
+}
+
+function randomHex_(chars) {
+  var out = "";
+  while (out.length < chars) {
+    var raw = Utilities.computeDigest(
+      Utilities.DigestAlgorithm.SHA_256,
+      Utilities.getUuid() + "|" + Math.random() + "|" + Date.now()
+    );
+    out += bytesToHex_(raw);
+  }
+  return out.slice(0, chars);
+}
+
+function hashPassword_(password, salt) {
+  var acc = salt + ":" + String(password || "");
+  for (var i = 0; i < 4000; i++) {
+    acc = bytesToHex_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, acc + ":" + i, Utilities.Charset.UTF_8));
+  }
+  return acc;
+}
+
+function safeEqual_(a, b) {
+  var sa = String(a || "");
+  var sb = String(b || "");
+  if (sa.length !== sb.length) return false;
+  var diff = 0;
+  for (var i = 0; i < sa.length; i++) {
+    diff |= sa.charCodeAt(i) ^ sb.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
+function normalizeEmail_(raw) {
+  return String(raw || "").trim().toLowerCase();
+}
+
+function isValidEmail_(email) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+}
+
+function getAllowedOwnerEmails_() {
+  var raw = (PropertiesService.getScriptProperties().getProperty("OWNER_EMAIL") || "").trim();
+  if (!raw) return [];
+  return raw.split(",").map(normalizeEmail_).filter(Boolean);
+}
+
+function getStoredWebUser_() {
+  var raw = PropertiesService.getScriptProperties().getProperty("WEB_PORTAL_USER");
+  if (!raw) return null;
+  try { return JSON.parse(raw); } catch (e) { return null; }
+}
+
+function saveWebUser_(userObj) {
+  PropertiesService.getScriptProperties().setProperty("WEB_PORTAL_USER", JSON.stringify(userObj));
+}
+
+function issueSessionToken_(email) {
+  var tok = randomHex_(48);
+  var expiresAt = Date.now() + 7 * 24 * 60 * 60 * 1000;
+  var props = PropertiesService.getScriptProperties();
+  var sessions = {};
+  try {
+    sessions = JSON.parse(props.getProperty("WEB_PORTAL_SESSIONS") || "{}") || {};
+  } catch (e) {
+    sessions = {};
+  }
+  var now = Date.now();
+  var pruned = {};
+  Object.keys(sessions).forEach(function (k) {
+    if (sessions[k] && sessions[k].expires_at > now) pruned[k] = sessions[k];
+  });
+  pruned[tok] = { email: email, expires_at: expiresAt, created_at: now };
+  props.setProperty("WEB_PORTAL_SESSIONS", JSON.stringify(pruned));
+  return { token: tok, expires_at: expiresAt };
+}
+
+function requireWebSession_(payload) {
+  var tok = String((payload && payload.token) || "").trim();
+  if (!tok) return null;
+  var props = PropertiesService.getScriptProperties();
+  try {
+    var sessions = JSON.parse(props.getProperty("WEB_PORTAL_SESSIONS") || "{}") || {};
+    var rec = sessions[tok];
+    if (rec && rec.expires_at > Date.now()) {
+      return { token: tok, email: rec.email, expires_at: rec.expires_at };
+    }
+  } catch (e) {}
+  return null;
+}
+
+function revokeWebSession_(tok) {
+  if (!tok) return;
+  var props = PropertiesService.getScriptProperties();
+  try {
+    var sessions = JSON.parse(props.getProperty("WEB_PORTAL_SESSIONS") || "{}") || {};
+    delete sessions[tok];
+    props.setProperty("WEB_PORTAL_SESSIONS", JSON.stringify(sessions));
+  } catch (e) {}
+}
+
+function sendVerificationEmailOtp_(email, purpose) {
+  var code = String(Math.floor(100000 + Math.random() * 900000));
+  var cache = CacheService.getScriptCache();
+  var key = "otp_" + purpose + "_" + email;
+  cache.put(key, JSON.stringify({ code: code, attempts: 0 }), 900); // 15 min
+
+  var subject = purpose === "reset"
+    ? "Steps of Tomorrow पोर्टल — पासवर्ड रीसेट कोड (OTP)"
+    : "Steps of Tomorrow पोर्टल — ईमेल सत्यापन कोड (OTP)";
+  var actionTxt = purpose === "reset" ? "पासवर्ड रीसेट करने" : "अपना ईमेल सत्यापित करके साइन अप पूरा करने";
+  var body =
+    "नमस्ते,\n\n" +
+    "Steps of Tomorrow क्रिएटर पोर्टल पर " + actionTxt + " के लिए आपका 6-अंकीय सत्यापन कोड (OTP):\n\n" +
+    "    " + code + "\n\n" +
+    "यह कोड 15 मिनट तक मान्य है। यदि आपने यह अनुरोध नहीं किया है, तो इसे अनदेखा करें।\n\n" +
+    "— Steps of Tomorrow स्वचालित प्रणाली";
+
+  MailApp.sendEmail({
+    to: email,
+    subject: subject,
+    body: body
+  });
+}
+
+function verifyEmailOtp_(email, purpose, otpInput) {
+  var cache = CacheService.getScriptCache();
+  var key = "otp_" + purpose + "_" + email;
+  var raw = cache.get(key);
+  if (!raw) {
+    return { ok: false, error: "OTP की समय-सीमा समाप्त हो गई है। कृपया नया कोड मंगाएँ।" };
+  }
+  var data = JSON.parse(raw);
+  if (data.attempts >= 5) {
+    cache.remove(key);
+    return { ok: false, error: "बहुत अधिक गलत प्रयास हुए। कृपया नया OTP कोड भेजें।" };
+  }
+  if (!safeEqual_(String(otpInput || "").trim(), data.code)) {
+    data.attempts += 1;
+    cache.put(key, JSON.stringify(data), 900);
+    return { ok: false, error: "गलत OTP कोड। कृपया दोबारा जाँचें।" };
+  }
+  cache.remove(key);
+  return { ok: true };
+}
+
+function checkRateLimit_(bucketKey) {
+  var cache = CacheService.getScriptCache();
+  var count = Number(cache.get(bucketKey) || "0");
+  return count < 6;
+}
+
+function recordFailureRateLimit_(bucketKey) {
+  var cache = CacheService.getScriptCache();
+  var count = Number(cache.get(bucketKey) || "0") + 1;
+  cache.put(bucketKey, String(count), 900);
+}
+
+function appendWebActivityLog_(title, message, eventName) {
+  try {
+    var props = PropertiesService.getScriptProperties();
+    var raw = props.getProperty("WEB_ACTIVITY_LOG");
+    var list = raw ? JSON.parse(raw) : [];
+    if (!Array.isArray(list)) list = [];
+    list.unshift({
+      id: "web_" + Date.now(),
+      timestamp_ist: Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd'T'HH:mm:ss+05:30"),
+      event: eventName || "portal_action",
+      title: String(title || "पोर्टल गतिविधि"),
+      message: String(message || ""),
+      source: "web_portal"
+    });
+    props.setProperty("WEB_ACTIVITY_LOG", JSON.stringify(list.slice(0, 25)));
+  } catch (e) {}
+}
+
+function handleWebPortalApi_(payload) {
+  var action = String(payload.action || "").trim();
+
+  if (action === "auth_signup") {
+    var email = normalizeEmail_(payload.email);
+    var password = String(payload.password || "");
+    if (!isValidEmail_(email)) {
+      return { ok: false, error: "कृपया सही ईमेल पता दर्ज करें।" };
+    }
+    if (password.length < 8) {
+      return { ok: false, error: "पासवर्ड कम से कम 8 अक्षरों का होना चाहिए।" };
+    }
+    var allowlist = getAllowedOwnerEmails_();
+    if (allowlist.length > 0 && allowlist.indexOf(email) === -1) {
+      return { ok: false, error: "यह पोर्टल केवल चैनल मालिक के अधिकृत ईमेल के लिए सुरक्षित है।" };
+    }
+    var existing = getStoredWebUser_();
+    if (existing && existing.verified && existing.email !== email) {
+      return { ok: false, error: "इस पोर्टल पर पहले से ही एक सत्यापित मालिक खाता पंजीकृत है।" };
+    }
+    if (existing && existing.verified && existing.email === email) {
+      return { ok: false, error: "यह ईमेल पहले से पंजीकृत और सत्यापित है। कृपया लॉगिन टैब से लॉगिन करें।" };
+    }
+
+    var salt = randomHex_(24);
+    var pwHash = hashPassword_(password, salt);
+    saveWebUser_({
+      email: email,
+      salt: salt,
+      pw_hash: pwHash,
+      verified: false,
+      created_at: new Date().toISOString()
+    });
+    sendVerificationEmailOtp_(email, "verify");
+    return {
+      ok: true,
+      needs_verification: true,
+      email: email,
+      message: "आपके ईमेल पर 6-अंकीय सत्यापन कोड (OTP) भेज दिया गया है।"
+    };
+  }
+
+  if (action === "auth_verify_email") {
+    var vEmail = normalizeEmail_(payload.email);
+    var otp = String(payload.otp || "").trim();
+    var user = getStoredWebUser_();
+    if (!user || user.email !== vEmail) {
+      return { ok: false, error: "पहले इस ईमेल से साइन अप करें।" };
+    }
+    var check = verifyEmailOtp_(vEmail, "verify", otp);
+    if (!check.ok) return check;
+    user.verified = true;
+    user.verified_at = new Date().toISOString();
+    saveWebUser_(user);
+    var sess = issueSessionToken_(vEmail);
+    appendWebActivityLog_("वेबसाइट ईमेल सत्यापित", vEmail + " का खाता सफलतापूर्वक सत्यापित होकर लॉगिन हुआ।", "auth_verified");
+    return { ok: true, verified: true, email: vEmail, token: sess.token, expires_at: sess.expires_at };
+  }
+
+  if (action === "auth_resend_otp") {
+    var rEmail = normalizeEmail_(payload.email);
+    var purpose = payload.purpose === "reset" ? "reset" : "verify";
+    var userR = getStoredWebUser_();
+    if (!userR || userR.email !== rEmail) {
+      return { ok: false, error: "यह ईमेल पंजीकृत नहीं मिला।" };
+    }
+    sendVerificationEmailOtp_(rEmail, purpose);
+    return { ok: true, message: "नया सत्यापन कोड आपके ईमेल पर भेज दिया गया है।" };
+  }
+
+  if (action === "auth_login") {
+    var lEmail = normalizeEmail_(payload.email);
+    var lPass = String(payload.password || "");
+    var rlKey = "rl_login_" + lEmail;
+    if (!checkRateLimit_(rlKey)) {
+      return { ok: false, error: "लगातार कई गलत प्रयास हुए। कृपया 15 मिनट बाद प्रयास करें या पासवर्ड रीसेट करें।" };
+    }
+    var lUser = getStoredWebUser_();
+    if (!lUser || lUser.email !== lEmail) {
+      recordFailureRateLimit_(rlKey);
+      return { ok: false, error: "ईमेल या पासवर्ड गलत है, या पहले साइन अप करें।" };
+    }
+    var calcHash = hashPassword_(lPass, lUser.salt);
+    if (!safeEqual_(calcHash, lUser.pw_hash)) {
+      recordFailureRateLimit_(rlKey);
+      return { ok: false, error: "पासवर्ड गलत है।" };
+    }
+    if (!lUser.verified) {
+      sendVerificationEmailOtp_(lEmail, "verify");
+      return {
+        ok: true,
+        needs_verification: true,
+        email: lEmail,
+        message: "आपका ईमेल अभी सत्यापित नहीं है — आपके ईमेल पर नया OTP भेज दिया गया है।"
+      };
+    }
+    CacheService.getScriptCache().remove(rlKey);
+    var lSess = issueSessionToken_(lEmail);
+    return { ok: true, email: lEmail, token: lSess.token, expires_at: lSess.expires_at };
+  }
+
+  if (action === "auth_forgot_password") {
+    var fEmail = normalizeEmail_(payload.email);
+    var fUser = getStoredWebUser_();
+    if (!fUser || fUser.email !== fEmail) {
+      return { ok: false, error: "यह ईमेल पंजीकृत नहीं मिला।" };
+    }
+    sendVerificationEmailOtp_(fEmail, "reset");
+    return { ok: true, email: fEmail, message: "पासवर्ड रीसेट के लिए 6-अंकीय कोड आपके ईमेल पर भेजा गया है।" };
+  }
+
+  if (action === "auth_reset_password") {
+    var rpEmail = normalizeEmail_(payload.email);
+    var rpOtp = String(payload.otp || "").trim();
+    var newPw = String(payload.new_password || "");
+    if (newPw.length < 8) {
+      return { ok: false, error: "नया पासवर्ड कम से कम 8 अक्षरों का होना चाहिए।" };
+    }
+    var rpUser = getStoredWebUser_();
+    if (!rpUser || rpUser.email !== rpEmail) {
+      return { ok: false, error: "पंजीकृत खाता नहीं मिला।" };
+    }
+    var rpCheck = verifyEmailOtp_(rpEmail, "reset", rpOtp);
+    if (!rpCheck.ok) return rpCheck;
+    var newSalt = randomHex_(24);
+    rpUser.salt = newSalt;
+    rpUser.pw_hash = hashPassword_(newPw, newSalt);
+    rpUser.verified = true;
+    saveWebUser_(rpUser);
+    var rpSess = issueSessionToken_(rpEmail);
+    return { ok: true, email: rpEmail, token: rpSess.token, message: "पासवर्ड सफलतापूर्वक बदल गया।" };
+  }
+
+  if (action === "auth_logout") {
+    revokeWebSession_(String(payload.token || ""));
+    return { ok: true };
+  }
+
+  // All actions below require an authenticated verified session token
+  var sess = requireWebSession_(payload);
+  if (!sess) {
+    return { ok: false, auth_required: true, error: "सत्र समाप्त हो गया है। कृपया पुनः लॉगिन करें।" };
+  }
+
+  if (action === "auth_me") {
+    return { ok: true, email: sess.email, expires_at: sess.expires_at };
+  }
+
+  if (action === "dashboard_snapshot") {
+    var sched = toolChannelAndSchedule_();
+    var analytics = toolYouTubeAnalytics_({ days: 28, dimensions: "bundle" });
+    var recent = toolRecentVideos_({ limit: 20 });
+    var workflow = toolWorkflowRunsAndState_({ limit: 12 });
+    var feed = fetchUnifiedNotificationFeed_();
+    return {
+      ok: true,
+      email: sess.email,
+      synced_at_ist: Utilities.formatDate(new Date(), "Asia/Kolkata", "dd MMM yyyy, HH:mm:ss 'IST'"),
+      channel: sched.channel,
+      schedule_decision: sched.schedule_decision,
+      analytics: analytics,
+      videos: recent.videos || [],
+      workflow: workflow,
+      notifications: feed
+    };
+  }
+
+  if (action === "chat_ask") {
+    var msgTxt = String(payload.message || "").trim();
+    if (!msgTxt) return { ok: false, error: "कृपया अपना प्रश्न या आदेश लिखें।" };
+    var props = PropertiesService.getScriptProperties();
+    var key = "web_prev_int_" + sess.email;
+    var prevId = props.getProperty(key) || "";
+    var res = askGeminiResearchAgent_(msgTxt, prevId);
+    if (res.interactionId) {
+      props.setProperty(key, res.interactionId);
+    }
+    if (res.toolsUsed && (res.toolsUsed.indexOf("trigger_video_workflow") !== -1 || res.toolsUsed.indexOf("update_youtube_video_schedule") !== -1)) {
+      appendWebActivityLog_("AI वेबसाइट कमांड चलाया गया", msgTxt + "\n\n" + res.answer.slice(0, 350), "web_ai_command");
+    }
+    return { ok: true, answer: res.answer, model: res.model, tools_used: res.toolsUsed || [] };
+  }
+
+  if (action === "chat_reset") {
+    PropertiesService.getScriptProperties().deleteProperty("web_prev_int_" + sess.email);
+    return { ok: true };
+  }
+
+  if (action === "control_trigger") {
+    var trig = toolTriggerVideoWorkflow_(payload.params || {});
+    if (trig.ok) {
+      appendWebActivityLog_(
+        "वेबसाइट से वर्कफ़्लो शुरू किया गया",
+        "मोड: " + JSON.stringify(trig.inputs) + "\nरन लिंक: " + trig.run_url,
+        "web_control_trigger"
+      );
+    }
+    return trig;
+  }
+
+  if (action === "control_update_video") {
+    var upd = toolUpdateVideoSchedule_(payload.params || {});
+    if (upd.ok) {
+      appendWebActivityLog_(
+        "वीडियो स्थिति बदली गई",
+        upd.title + " -> " + upd.privacy_status + (upd.publish_at ? " (" + upd.publish_at + ")" : " (Public)"),
+        "web_update_video"
+      );
+    }
+    return upd;
+  }
+
+  if (action === "control_cancel_run") {
+    return toolCancelWorkflowRun_(payload.params || {});
+  }
+
+  if (action === "get_test_video") {
+    var fileId = String(payload.file_id || "").trim();
+    if (!fileId) return { ok: false, error: "file_id आवश्यक है।" };
+    var botTok = (PropertiesService.getScriptProperties().getProperty("TELEGRAM_BOT_TOKEN") || "").trim();
+    if (!botTok) return { ok: false, error: "TELEGRAM_BOT_TOKEN कॉन्फ़िगर नहीं है।" };
+    var infoResp = UrlFetchApp.fetch(
+      "https://api.telegram.org/bot" + botTok + "/getFile?file_id=" + encodeURIComponent(fileId),
+      { muteHttpExceptions: true }
+    );
+    var infoJson = JSON.parse(infoResp.getContentText());
+    if (!infoJson.ok || !infoJson.result || !infoJson.result.file_path) {
+      return { ok: false, error: "वीडियो फ़ाइल टेलीग्राम से प्राप्त नहीं हो सकी।" };
+    }
+    var fileUrl = "https://api.telegram.org/file/bot" + botTok + "/" + infoJson.result.file_path;
+    var binResp = UrlFetchApp.fetch(fileUrl, { muteHttpExceptions: true });
+    if (binResp.getResponseCode() !== 200) {
+      return { ok: false, error: "वीडियो डाउनलोड विफल (HTTP " + binResp.getResponseCode() + ")" };
+    }
+    var bytes = binResp.getBlob().getBytes();
+    return {
+      ok: true,
+      mime_type: "video/mp4",
+      size_bytes: bytes.length,
+      base64: Utilities.base64Encode(bytes)
+    };
+  }
+
+  return { ok: false, error: "Unknown portal action: " + action };
+}
+
+function fetchUnifiedNotificationFeed_() {
+  var repo = (PropertiesService.getScriptProperties().getProperty("GITHUB_REPO") || DEFAULT_GITHUB_REPO).trim();
+  var items = [];
+  try {
+    var resp = UrlFetchApp.fetch(
+      "https://raw.githubusercontent.com/" + repo + "/main/automation/notification_feed.json?t=" + Date.now(),
+      { muteHttpExceptions: true }
+    );
+    if (resp.getResponseCode() === 200) {
+      var ghArr = JSON.parse(resp.getContentText());
+      if (Array.isArray(ghArr)) items = items.concat(ghArr);
+    }
+  } catch (e) {}
+
+  try {
+    var rawLocal = PropertiesService.getScriptProperties().getProperty("WEB_ACTIVITY_LOG");
+    var localArr = rawLocal ? JSON.parse(rawLocal) : [];
+    if (Array.isArray(localArr)) items = items.concat(localArr);
+  } catch (e) {}
+
+  items.sort(function (a, b) {
+    var ta = String((a && a.timestamp_ist) || "");
+    var tb = String((b && b.timestamp_ist) || "");
+    return ta > tb ? -1 : ta < tb ? 1 : 0;
+  });
+  return items.slice(0, 40);
+}
+
+/* ============================================================================
+ * TELEGRAM BOT & SHARED RESEARCH/CONTROL AGENT
+ * ========================================================================== */
 
 function processTelegramUpdate_(update) {
   var props = PropertiesService.getScriptProperties();
@@ -136,6 +622,9 @@ function processTelegramUpdate_(update) {
     var result = askGeminiResearchAgent_(text, prevId);
     if (result.interactionId) {
       props.setProperty("prev_int_" + chatId, result.interactionId);
+    }
+    if (result.toolsUsed && (result.toolsUsed.indexOf("trigger_video_workflow") !== -1 || result.toolsUsed.indexOf("update_youtube_video_schedule") !== -1)) {
+      appendWebActivityLog_("Telegram AI कमांड चलाया गया", text + "\n\n" + result.answer.slice(0, 350), "telegram_ai_command");
     }
     sendTelegramMessage_(token, chatId, result.answer);
   } catch (err) {

@@ -255,7 +255,7 @@ def _produce_single_episode(
             else (args.publish_at.strip() or (datetime.now(IST) + timedelta(hours=4)).isoformat(timespec="seconds"))
         )
     )
-    if not args.dry_run:
+    if not args.dry_run or getattr(args, "send_to_telegram", False):
         start_msg = format_episode_started_message(
             {
                 "video_type": profile.kind,
@@ -445,6 +445,7 @@ def _produce_single_episode(
             video_out,
             caption=f"*{plan['title']}*\nअवधि: {qa_report.get('duration_sec', '-')} सेकंड",
             thumb_path=thumb_out,
+            title=plan["title"],
         )
 
     if upload_status in ("scheduled", "public"):

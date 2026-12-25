@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import html as html_lib
+import json
 import os
 import re
 import subprocess
@@ -12,7 +13,7 @@ from typing import Any
 
 import requests
 
-from .config import IST
+from .config import IST, NOTIFY_FEED_FILE
 
 
 def _parse_iso_ist(raw: str | None) -> datetime | None:
@@ -244,6 +245,7 @@ def format_episode_started_message(info: dict[str, Any]) -> str:
         "*चयनित वीडियो का प्रारंभिक विवरण:*",
         f"- वीडियो का प्रकार: {kind_hi}",
         f"- निर्धारित शीर्षक: {title}",
+        "- अनुमानित निर्माण समय: लगभग 3 से 5 मिनट",
     ]
     if publish_hi:
         lines.append(f"- संभावित प्रसारण समय: {publish_hi}")
@@ -568,13 +570,54 @@ def send_telegram_notification(
     return {"sent": any(r.get("ok") for r in results), "skipped": False, "providers": results}
 
 
+def _record_notification_feed(
+    message: str,
+    *,
+    event: str = "pipeline",
+    metadata: dict[str, Any] | None = None,
+    feed_path: Path = NOTIFY_FEED_FILE,
+) -> list[dict[str, Any]]:
+    """Persist recent notifications in a capped JSON log so the web portal mirrors Telegram."""
+    try:
+        existing: list[dict[str, Any]] = []
+        if feed_path.exists():
+            raw = json.loads(feed_path.read_text(encoding="utf-8"))
+            if isinstance(raw, list):
+                existing = raw
+    except Exception:
+        existing = []
+
+    clean_lines = [ln.strip().replace("*", "") for ln in str(message or "").splitlines() if ln.strip()]
+    title = (clean_lines[0] if clean_lines else "Steps of Tomorrow सूचना")[:140]
+    now_dt = datetime.now(IST)
+    entry: dict[str, Any] = {
+        "id": f"feed_{int(now_dt.timestamp() * 1000)}_{event}",
+        "timestamp_ist": now_dt.isoformat(timespec="seconds"),
+        "event": event,
+        "title": title,
+        "message": str(message or ""),
+        "source": "pipeline",
+    }
+    if metadata:
+        entry["metadata"] = metadata
+
+    updated = [entry, *existing][:40]
+    try:
+        feed_path.parent.mkdir(parents=True, exist_ok=True)
+        feed_path.write_text(json.dumps(updated, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    except Exception as exc:
+        print(f"NOTIFY_FEED_WRITE_WARN: {exc}")
+    return updated
+
+
 def send_telegram_video(
     video_path: Path,
     *,
     caption: str = "",
     thumb_path: Path | None = None,
+    title: str = "",
 ) -> dict[str, Any]:
-    """Send a rendered MP4 video directly to configured Telegram chat(s), compressing if >48 MB."""
+    """Send rendered MP4 directly to Telegram and return opaque file_id for web playback."""
     token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
     raw_chats = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
     if not token or not raw_chats or not video_path.exists():
@@ -583,7 +626,8 @@ def send_telegram_video(
 
     upload_path = video_path
     temp_preview: Path | None = None
-    max_bytes = int(48.0 * 1024 * 1024)
+    # Keep <= 11 MB so both Telegram sendVideo and Telegram getFile (20 MB cap) web streaming succeed reliably
+    max_bytes = int(11.0 * 1024 * 1024)
     if video_path.stat().st_size > max_bytes:
         temp_preview = video_path.with_name(f"{video_path.stem}_tg_preview.mp4")
         try:
@@ -600,11 +644,15 @@ def send_telegram_video(
                     "-preset",
                     "veryfast",
                     "-crf",
-                    "29",
+                    "30",
+                    "-maxrate",
+                    "550k",
+                    "-bufsize",
+                    "1100k",
                     "-c:a",
                     "aac",
                     "-b:a",
-                    "96k",
+                    "64k",
                     "-movflags",
                     "+faststart",
                     str(temp_preview),
@@ -614,7 +662,7 @@ def send_telegram_video(
                 stderr=subprocess.PIPE,
                 timeout=180,
             )
-            if temp_preview.exists() and 0 < temp_preview.stat().st_size <= max_bytes:
+            if temp_preview.exists() and 0 < temp_preview.stat().st_size <= int(48 * 1024 * 1024):
                 upload_path = temp_preview
         except Exception as exc:
             print(f"TELEGRAM_VIDEO_COMPRESS_WARN: {exc}")
@@ -622,11 +670,13 @@ def send_telegram_video(
     chat_ids = [c.strip() for c in raw_chats.split(",") if c.strip()]
     results: list[dict[str, Any]] = []
     cap_html = _markdown_to_telegram_html(caption)[:1000] if caption else ""
+    captured_file_id = ""
     try:
         for chat_id in chat_ids:
             try:
                 sent_ok = False
                 last_status = 0
+                file_id = ""
                 with upload_path.open("rb") as vf:
                     files: dict[str, Any] = {"video": (video_path.name, vf, "video/mp4")}
                     thumb_fh = thumb_path.open("rb") if (thumb_path and thumb_path.exists()) else None
@@ -646,6 +696,9 @@ def send_telegram_video(
                         )
                         last_status = resp.status_code
                         sent_ok = resp.ok
+                        if resp.ok:
+                            r_res = (resp.json().get("result") or {})
+                            file_id = str(((r_res.get("video") or r_res.get("document") or {}).get("file_id")) or "")
                     finally:
                         if thumb_fh is not None:
                             thumb_fh.close()
@@ -659,7 +712,12 @@ def send_telegram_video(
                         )
                         last_status = resp_doc.status_code
                         sent_ok = resp_doc.ok
-                results.append({"provider": "telegram_video", "ok": sent_ok, "status": last_status, "chat_id": chat_id})
+                        if resp_doc.ok:
+                            r_res = (resp_doc.json().get("result") or {})
+                            file_id = str(((r_res.get("document") or {}).get("file_id")) or "")
+                if file_id and not captured_file_id:
+                    captured_file_id = file_id
+                results.append({"provider": "telegram_video", "ok": sent_ok, "status": last_status, "chat_id": chat_id, "file_id": file_id})
                 print(f"TELEGRAM_VIDEO_{'OK' if sent_ok else 'WARN'}: status={last_status}")
             except Exception as exc:
                 results.append({"provider": "telegram_video", "ok": False, "error": str(exc), "chat_id": chat_id})
@@ -668,7 +726,14 @@ def send_telegram_video(
         if temp_preview and temp_preview.exists():
             temp_preview.unlink(missing_ok=True)
 
-    return {"sent": any(r.get("ok") for r in results), "skipped": False, "providers": results}
+    if captured_file_id and os.environ.get("SKIP_FEED_WRITE") != "1":
+        _record_notification_feed(
+            caption or f"परीक्षण वीडियो तैयार होकर Telegram व वेबसाइट पर उपलब्ध है: {title or video_path.name}",
+            event="test_video_ready",
+            metadata={"tg_file_id": captured_file_id, "filename": video_path.name, "title": title or video_path.name},
+        )
+
+    return {"sent": any(r.get("ok") for r in results), "skipped": False, "file_id": captured_file_id, "providers": results}
 
 
 def send_notifications(
@@ -678,8 +743,10 @@ def send_notifications(
     event: str = "pipeline",
     metadata: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Dispatch notifications via Telegram Bot."""
+    """Dispatch notifications via Telegram Bot and sync to the web notification feed."""
     del subject  # Email & WhatsApp intentionally unused; Telegram is the sole channel
+    if os.environ.get("SKIP_FEED_WRITE") != "1":
+        _record_notification_feed(message, event=event, metadata=metadata)
     tg_res = send_telegram_notification(message, event=event, metadata=metadata)
     return {
         "sent": bool(tg_res.get("sent")),
