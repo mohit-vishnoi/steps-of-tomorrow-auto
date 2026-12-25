@@ -493,10 +493,26 @@
     }
   }
 
+  function getItemFileId(it) {
+    return String((it && (it.tg_file_id || (it.metadata && it.metadata.tg_file_id))) || "").trim();
+  }
+
+  function getItemThumbId(it) {
+    return String((it && (it.tg_thumb_file_id || (it.metadata && it.metadata.tg_thumb_file_id))) || "").trim();
+  }
+
+  function getItemMsgId(it) {
+    return String((it && (it.tg_message_id || (it.metadata && it.metadata.tg_message_id))) || "").trim();
+  }
+
+  function getItemTime(it) {
+    return (it && (it.created_at_ist || it.timestamp_ist)) || "";
+  }
+
   function getTestFeedItems(snap) {
     const list = (snap && snap.notifications) || [];
     return list.filter(function (n) {
-      return n.tg_file_id || n.event === "test_video_ready" || (n.title && n.title.toLowerCase().indexOf("test") !== -1 && n.tg_file_id);
+      return Boolean(getItemFileId(n));
     });
   }
 
@@ -550,10 +566,11 @@
   function bindTestPreviewActions(rootEl, items) {
     if (!rootEl) return;
     items.forEach(function (it) {
-      if (it.tg_thumb_file_id) {
-        const imgEl = rootEl.querySelector('[data-thumb-id="' + it.tg_thumb_file_id + '"]');
+      const thumbId = getItemThumbId(it);
+      if (thumbId) {
+        const imgEl = rootEl.querySelector('[data-thumb-id="' + thumbId + '"]');
         if (imgEl && !imgEl.getAttribute("src")) {
-          resolveTestThumbUrl(it.tg_thumb_file_id).then(function (dataUrl) {
+          resolveTestThumbUrl(thumbId).then(function (dataUrl) {
             if (dataUrl && imgEl) {
               imgEl.src = dataUrl;
               imgEl.hidden = false;
@@ -609,7 +626,7 @@
               '<button type="button" id="modal-player-delete-btn" class="btn btn-danger btn-sm">' + ICONS.trash + '<span>Delete</span></button>' +
             '</div>' +
           '</div>' +
-          '<p class="tiny muted" style="margin:0">' + titleSafe + (item.created_at_ist ? " • " + escapeHtml(item.created_at_ist) : "") + '</p>' +
+          '<p class="tiny muted" style="margin:0">' + titleSafe + (getItemTime(item) ? " • " + escapeHtml(getItemTime(item)) : "") + '</p>' +
         '</div>',
       onMount: function (body) {
         const videoEl = $("modal-test-video");
@@ -638,7 +655,14 @@
           });
         }
 
-        fetchTestVideoBlobChunked(item.tg_file_id, function (pct, msg) {
+        const fId = getItemFileId(item);
+        if (!fId) {
+          if (progText) progText.textContent = "This notification entry does not carry a playable video file reference.";
+          if (pctLabel) pctLabel.textContent = "Unavailable";
+          return;
+        }
+
+        fetchTestVideoBlobChunked(fId, function (pct, msg) {
           if (progFill) progFill.style.width = pct + "%";
           if (progBar) progBar.setAttribute("aria-valuenow", String(pct));
           if (pctLabel) pctLabel.textContent = pct + "%";
@@ -684,13 +708,15 @@
         $("confirm-del-test-btn").addEventListener("click", async function () {
           const btn = $("confirm-del-test-btn");
           btn.disabled = true;
+          const fId = getItemFileId(item);
+          const mId = getItemMsgId(item);
           const res = await apiPost("delete_test_video", {
             id: item.id || "",
-            tg_file_id: item.tg_file_id || "",
-            tg_message_id: item.tg_message_id || ""
+            tg_file_id: fId,
+            tg_message_id: mId
           });
           if (res && res.ok) {
-            state.videoBlobCache.delete(item.tg_file_id);
+            state.videoBlobCache.delete(fId);
             closeModal();
             showGlobalAlert("Deleted test video preview cleanly.", "ok");
             refreshDashboard({ force: true });
@@ -934,17 +960,19 @@
       } else {
         testEl.innerHTML = testItems.map(function (it) {
           const titleSafe = escapeHtml(it.title || "Private Test Video");
+          const tThumb = getItemThumbId(it);
+          const tWhen = getItemTime(it) || "Ready to play";
           return (
             '<article class="card video-card">' +
               '<div class="video-thumb-wrap" aria-hidden="true">' +
-                '<img data-thumb-id="' + escapeHtml(it.tg_thumb_file_id || "") + '" alt="" aria-hidden="true" class="video-thumb" hidden />' +
+                '<img data-thumb-id="' + escapeHtml(tThumb) + '" alt="" aria-hidden="true" class="video-thumb" hidden />' +
                 '<div class="video-thumb-fallback">' + ICONS.film + '<span>MP4 Preview</span></div>' +
                 '<span class="pill pill-accent thumb-badge">Test MP4</span>' +
               '</div>' +
               '<div class="video-card-body">' +
                 '<div>' +
                   '<h3 class="video-card-title">' + titleSafe + '</h3>' +
-                  '<p class="video-meta-line">Private Test Preview • ' + escapeHtml(it.created_at_ist || "Ready to play") + '</p>' +
+                  '<p class="video-meta-line">Private Test Preview • ' + escapeHtml(tWhen) + '</p>' +
                 '</div>' +
                 '<div class="video-actions">' +
                   '<button type="button" class="btn btn-primary btn-sm" data-play-test="' + escapeHtml(it.id) + '" aria-label="Play test preview: ' + titleSafe + '">' + ICONS.play + '<span>Watch</span></button>' +
@@ -1142,7 +1170,7 @@
     const runsEl = $("workflow-runs-list");
     const allFeed = snap.notifications || [];
     const feed = allFeed.filter(function (n) {
-      if (state.feedFilter === "videos") return (n.event || "").indexOf("video") !== -1 || n.tg_file_id;
+      if (state.feedFilter === "videos") return (n.event || "").indexOf("video") !== -1 || Boolean(getItemFileId(n));
       if (state.feedFilter === "reports") return (n.event || "").indexOf("summary") !== -1 || (n.event || "").indexOf("morning") !== -1 || (n.event || "").indexOf("audit") !== -1;
       return true;
     });
@@ -1150,13 +1178,15 @@
     if (!shouldSkipDomRewrite("act_feed", timelineEl, { f: state.feedFilter, items: feed.slice(0, 20) }, opts)) {
       timelineEl.innerHTML = feed.length
         ? feed.slice(0, 20).map(function (n) {
+            const hasVideo = Boolean(getItemFileId(n));
+            const whenStr = getItemTime(n);
             return (
               '<article class="card-subtle feed-item">' +
-                '<div class="row-between"><strong class="small">' + escapeHtml(n.title || n.event || "Studio Alert") + '</strong><span class="tiny muted">' + escapeHtml(n.created_at_ist || "") + '</span></div>' +
+                '<div class="row-between"><strong class="small">' + escapeHtml(n.title || n.event || "Studio Alert") + '</strong><span class="tiny muted">' + escapeHtml(whenStr) + '</span></div>' +
                 '<p class="feed-body-preview">' + escapeHtml(n.message || "") + '</p>' +
                 '<div class="row-wrap">' +
                   '<button type="button" class="btn btn-secondary btn-sm" data-inspect-feed="' + escapeHtml(n.id || "") + '">Inspect Message</button>' +
-                  (n.tg_file_id ? '<button type="button" class="btn btn-primary btn-sm" data-play-test="' + escapeHtml(n.id) + '">' + ICONS.play + '<span>Watch MP4</span></button>' : '') +
+                  (hasVideo ? '<button type="button" class="btn btn-primary btn-sm" data-play-test="' + escapeHtml(n.id) + '">' + ICONS.play + '<span>Watch MP4</span></button>' : '') +
                 '</div>' +
               '</article>'
             );
@@ -1171,7 +1201,7 @@
             wide: true,
             html:
               '<div class="stack-form">' +
-                '<p class="tiny muted" style="margin:0">Timestamp: ' + escapeHtml(item.created_at_ist || "--") + ' • Event: ' + escapeHtml(item.event || "--") + '</p>' +
+                '<p class="tiny muted" style="margin:0">Timestamp: ' + escapeHtml(getItemTime(item) || "--") + ' • Event: ' + escapeHtml(item.event || "--") + '</p>' +
                 '<pre class="feed-detail-pre">' + escapeHtml(item.message || "No detailed body logged.") + '</pre>' +
               '</div>'
           });
@@ -1276,9 +1306,18 @@
       const sendBtn = $("chat-send-btn");
       sendBtn.disabled = true;
       announce("Sending query to Studio AI");
-      const res = await apiPost("chat_ask", { message: q });
+      let reply = "";
+      try {
+        const res = await apiPost("chat_ask", { message: q });
+        if (res && res.ok && (res.answer || res.reply)) {
+          reply = res.answer || res.reply;
+        } else {
+          reply = (res && res.error) || "Assistant could not produce a response.";
+        }
+      } catch (err) {
+        reply = "Network error while contacting AI Assistant: " + (err && err.message ? err.message : "Request failed.");
+      }
       sendBtn.disabled = false;
-      const reply = (res && res.reply) || (res && res.error) || "Could not get AI response.";
       appendChatMsg("assistant", reply);
       history.push({ role: "assistant", text: reply });
       try { sessionStorage.setItem(KEYS.chat, JSON.stringify(history.slice(-24))); } catch (e) {}
@@ -1435,8 +1474,8 @@
             for (const it of items) {
               await apiPost("delete_test_video", {
                 id: it.id || "",
-                tg_file_id: it.tg_file_id || "",
-                tg_message_id: it.tg_message_id || ""
+                tg_file_id: getItemFileId(it),
+                tg_message_id: getItemMsgId(it)
               });
             }
             state.videoBlobCache.clear();

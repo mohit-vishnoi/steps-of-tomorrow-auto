@@ -843,8 +843,8 @@ def send_telegram_video(
 
     upload_path = video_path
     temp_preview: Path | None = None
-    # Keep <= 3.8 MB so chunked Telegram Bot getFile streaming loads in 1-2 fast requests
-    max_bytes = int(3.8 * 1024 * 1024)
+    # Keep <= 8.5 MB with full 160kbps 48kHz HD stereo voice so previews never sound tinny or phone-like
+    max_bytes = int(8.5 * 1024 * 1024)
     if video_path.stat().st_size > max_bytes:
         temp_preview = video_path.with_name(f"{video_path.stem}_tg_preview.mp4")
         try:
@@ -855,21 +855,25 @@ def send_telegram_video(
                     "-i",
                     str(video_path),
                     "-vf",
-                    "scale='min(480,iw)':-2",
+                    "scale='min(540,iw)':-2",
                     "-c:v",
                     "libx264",
                     "-preset",
                     "veryfast",
                     "-crf",
-                    "32",
+                    "29",
                     "-maxrate",
-                    "200k",
+                    "280k",
                     "-bufsize",
-                    "400k",
+                    "560k",
                     "-c:a",
                     "aac",
                     "-b:a",
-                    "48k",
+                    "160k",
+                    "-ar",
+                    "48000",
+                    "-ac",
+                    "2",
                     "-movflags",
                     "+faststart",
                     str(temp_preview),

@@ -665,18 +665,22 @@ function handleWebPortalApi_(payload) {
     var props = PropertiesService.getScriptProperties();
     var key = "web_prev_int_" + sess.email;
     var prevId = props.getProperty(key) || "";
-    var res = askGeminiResearchAgent_(msgTxt, prevId);
-    if (res.interactionId) {
-      props.setProperty(key, res.interactionId);
+    try {
+      var res = askGeminiResearchAgent_(msgTxt, prevId);
+      if (res.interactionId) {
+        props.setProperty(key, res.interactionId);
+      }
+      if (res.toolsUsed && (
+        res.toolsUsed.indexOf("trigger_video_workflow") !== -1 ||
+        res.toolsUsed.indexOf("update_youtube_video_schedule") !== -1 ||
+        res.toolsUsed.indexOf("delete_test_video") !== -1
+      )) {
+        appendWebActivityLog_("AI Web Command Executed", msgTxt + "\n\n" + res.answer.slice(0, 350), "web_ai_command");
+      }
+      return { ok: true, answer: res.answer, reply: res.answer, model: res.model, tools_used: res.toolsUsed || [] };
+    } catch (chatErr) {
+      return { ok: false, error: "Assistant temporarily unavailable: " + String(chatErr && chatErr.message ? chatErr.message : chatErr).slice(0, 240) };
     }
-    if (res.toolsUsed && (
-      res.toolsUsed.indexOf("trigger_video_workflow") !== -1 ||
-      res.toolsUsed.indexOf("update_youtube_video_schedule") !== -1 ||
-      res.toolsUsed.indexOf("delete_test_video") !== -1
-    )) {
-      appendWebActivityLog_("AI Web Command Executed", msgTxt + "\n\n" + res.answer.slice(0, 350), "web_ai_command");
-    }
-    return { ok: true, answer: res.answer, model: res.model, tools_used: res.toolsUsed || [] };
   }
 
   if (action === "chat_reset") {
@@ -714,6 +718,13 @@ function handleWebPortalApi_(payload) {
 
   if (action === "get_test_video") {
     var fileId = String(payload.file_id || "").trim();
+    if (!fileId && payload.feed_id) {
+      var fdList = fetchUnifiedNotificationFeed_();
+      var fdHit = fdList.filter(function (x) { return x && String(x.id || "") === String(payload.feed_id || ""); })[0];
+      if (fdHit) {
+        fileId = String(fdHit.tg_file_id || (fdHit.metadata && fdHit.metadata.tg_file_id) || "").trim();
+      }
+    }
     if (!fileId) return { ok: false, error: "file_id is required." };
     var botTok = (PropertiesService.getScriptProperties().getProperty("TELEGRAM_BOT_TOKEN") || "").trim();
     if (!botTok) return { ok: false, error: "TELEGRAM_BOT_TOKEN is not configured." };
@@ -927,11 +938,19 @@ function fetchUnifiedNotificationFeed_() {
   });
 
   items.sort(function (a, b) {
-    var ta = String((a && a.timestamp_ist) || "");
-    var tb = String((b && b.timestamp_ist) || "");
+    var ta = String((a && (a.timestamp_ist || a.created_at_ist)) || "");
+    var tb = String((b && (b.timestamp_ist || b.created_at_ist)) || "");
     return ta > tb ? -1 : ta < tb ? 1 : 0;
   });
-  return items.slice(0, 40);
+  return items.slice(0, 40).map(function (it) {
+    var meta = (it && it.metadata) || {};
+    var copy = Object.assign({}, it);
+    if (!copy.tg_file_id && meta.tg_file_id) copy.tg_file_id = String(meta.tg_file_id);
+    if (!copy.tg_thumb_file_id && meta.tg_thumb_file_id) copy.tg_thumb_file_id = String(meta.tg_thumb_file_id);
+    if (!copy.tg_message_id && meta.tg_message_id) copy.tg_message_id = String(meta.tg_message_id);
+    if (!copy.created_at_ist && copy.timestamp_ist) copy.created_at_ist = copy.timestamp_ist;
+    return copy;
+  });
 }
 
 /* ============================================================================

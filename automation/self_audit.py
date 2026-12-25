@@ -480,9 +480,11 @@ def run_self_audit(check_youtube: bool = False) -> dict[str, Any]:
         for gs_marker in ("notify_lang", "LANGUAGE MIRRORING", "setup_sync_config", "DEFAULT_WEB_APP_URL", "delete_test_video", "save_portal_prefs", "thumbnail_url", "video_details", "analytics_breakdown", "webhook_health"):
             _assert(gs_marker in code_gs, f"Apps Script Code.gs missing {gs_marker}")
         app_js = (ROOT_DIR / "docs" / "app.js").read_text(encoding="utf-8")
-        _assert('https://script.google.com/macros/s/' in app_js and '/exec";' in app_js and 'aria-modal' in app_js and 'fetchTestVideoBlobChunked' in app_js and 'shouldSkipDomRewrite' in app_js and 'CONCURRENCY = 3' in app_js, "docs/app.js missing endpoint / aria-modal / fast parallel chunked video / TalkBack stability")
+        _assert('https://script.google.com/macros/s/' in app_js and '/exec";' in app_js and 'aria-modal' in app_js and 'fetchTestVideoBlobChunked' in app_js and 'shouldSkipDomRewrite' in app_js and 'CONCURRENCY = 3' in app_js and 'getItemFileId' in app_js and 'res.answer || res.reply' in app_js, "docs/app.js missing endpoint / aria-modal / fast parallel chunked video / metadata & answer normalization")
         for removed_js in ("backend-url-input", "save-backend-btn", "STORAGE_API_KEY", "updateBackendStatusHint"):
             _assert(removed_js not in app_js, f"Found removed backend config JS marker in docs/app.js: {removed_js}")
+        notifier_py = (ROOT_DIR / "automation" / "notifier.py").read_text(encoding="utf-8")
+        _assert('"160k"' in notifier_py and '"48000"' in notifier_py, "notifier.py must preserve HD 160k/48kHz audio on previews")
         en_morning = format_morning_schedule_message(monday, [{"format": "short", "time_ist": "2027-01-04 17:00 IST", "title": "S"}], [], lang="en")
         en_prod = format_production_message({"status": "public", "video_type": "short", "title": "Space Fact", "duration_sec": 135}, lang="en")
         en_night = format_night_summary_message(today_ist=monday, recent_videos=[], history=[], analytics=sample_analytics, lang="en")

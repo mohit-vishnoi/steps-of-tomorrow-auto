@@ -1538,7 +1538,7 @@ def mix_master_audio(
             f"aformat=sample_fmts=fltp:channel_layouts=stereo,volume=0.18,"
             f"afade=t=in:st=0:d=1.2,afade=t=out:st={fade_start:.3f}:d=2.5[bgm]"
         ),
-        "[0:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,highpass=f=75,equalizer=f=3200:width_type=h:width=1800:g=2.0,asplit=2[dlg_main][dlg_sc]",
+        "[0:a]aresample=48000:filter_size=32:phase_shift=10,aformat=sample_fmts=fltp:channel_layouts=stereo,equalizer=f=145:width_type=h:width=130:g=1.4,equalizer=f=2800:width_type=h:width=1600:g=1.0,treble=g=2.2:f=7500,asplit=2[dlg_main][dlg_sc]",
         "[bgm][dlg_sc]sidechaincompress=threshold=0.025:ratio=6:attack=35:release=350:makeup=1[bgm_ducked]",
     ]
 
@@ -2154,9 +2154,11 @@ def render_final_video(
             "-c:a",
             "aac",
             "-b:a",
-            "192k",
+            "256k",
             "-ar",
             "48000",
+            "-ac",
+            "2",
             "-shortest",
             "-movflags",
             "+faststart",

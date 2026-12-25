@@ -632,7 +632,7 @@ async def _edge_tts_synthesize(text: str, raw_wav: Path, voice: str = "hi-IN-Mad
     comm = edge_tts.Communicate(text, voice)
     try:
         await comm.save(str(raw_mp3))
-        run_ffmpeg(["-i", str(raw_mp3), "-ar", "24000", "-ac", "1", str(raw_wav)])
+        run_ffmpeg(["-i", str(raw_mp3), "-ar", "48000", "-ac", "1", str(raw_wav)])
     finally:
         raw_mp3.unlink(missing_ok=True)
 
@@ -695,7 +695,7 @@ def _condition_beat_wav(raw_wav: Path, trim_wav: Path, cond_wav: Path) -> float:
             "-i",
             str(trim_wav),
             "-af",
-            "aresample=48000,pan=stereo|c0=c0|c1=c0,highpass=f=75,loudnorm=I=-14:TP=-1.5:LRA=11",
+            "aresample=48000:filter_size=32:phase_shift=10,pan=stereo|c0=c0|c1=c0,highpass=f=55,loudnorm=I=-14:TP=-1.5:LRA=11",
             "-ar",
             "48000",
             "-ac",
