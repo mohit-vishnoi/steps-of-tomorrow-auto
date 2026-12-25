@@ -37,6 +37,8 @@ from .media_builder import (
     verify_rendered_video,
 )
 from .notifier import (
+    _build_meta_whatsapp_attempts,
+    _format_whatsapp_template_param,
     _markdown_to_telegram_html,
     format_episode_started_message,
     format_failure_whatsapp_message,
@@ -171,6 +173,25 @@ def run_self_audit(check_youtube: bool = False) -> dict[str, Any]:
         ("m_short", m_short),
     ]:
         _assert(not _has_emoji(sample_txt), f"Unexpected emoji in {sample_name}: {sample_txt}")
+
+    tpl_param = _format_whatsapp_template_param("*सूचना*\n\n    अतिरिक्त   स्पेस\tहटाएँ\n" + ("कदम " * 300), max_len=950)
+    _assert(
+        0 < len(tpl_param) <= 950
+        and "\n" not in tpl_param
+        and "\r" not in tpl_param
+        and "\t" not in tpl_param
+        and "  " not in tpl_param
+        and not _has_emoji(tpl_param),
+        f"Meta template param invalid: {tpl_param[:120]}",
+    )
+    _assert(_format_whatsapp_template_param("   \n\t ") == "Steps of Tomorrow सूचना", "Empty template fallback invalid")
+    meta_attempts = _build_meta_whatsapp_attempts("919887791459", wa_preview)
+    _assert(
+        [m for m, _ in meta_attempts] == ["template:steps_tomorrow_update_hi", "text", "template:hello_world"],
+        f"Meta attempts order invalid: {[m for m, _ in meta_attempts]}",
+    )
+    meta_no_tpl = _build_meta_whatsapp_attempts("919887791459", wa_preview, template_name="")
+    _assert([m for m, _ in meta_no_tpl] == ["text", "template:hello_world"], "Meta empty-template fallback invalid")
 
     # Verify non-monotonic / out-of-order ASR fallback stays strictly monotonic and rejects invalid audio files
     aligned_spans = _align_script_words(

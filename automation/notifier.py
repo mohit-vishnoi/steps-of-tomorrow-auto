@@ -492,6 +492,130 @@ def format_failure_whatsapp_message(diagnosis: str, run_url: str = "") -> str:
     return "\n".join(lines)
 
 
+def _format_whatsapp_template_param(message: str, max_len: int = 950) -> str:
+    """Compact multiline Hindi alerts into a single Meta-compliant template parameter."""
+    safe_max = max(20, max_len)
+    lines = [
+        re.sub(r"[ \t]+", " ", ln).strip()
+        for ln in str(message).replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    ]
+    joined = " | ".join(ln for ln in lines if ln)
+    joined = re.sub(r" {2,}", " ", joined).strip()
+    if not joined:
+        return "Steps of Tomorrow सूचना"
+    if len(joined) <= safe_max:
+        return joined
+    cut = joined[: safe_max - 3].rsplit(" ", 1)[0].rstrip(" |*")
+    if not cut:
+        cut = joined[: safe_max - 3]
+    compact = f"{cut}..."
+    if compact.count("*") % 2 == 1:
+        last_star = compact.rfind("*")
+        compact = compact[:last_star] + compact[last_star + 1 :]
+    return compact
+
+
+def _build_meta_whatsapp_attempts(
+    to_phone: str,
+    message: str,
+    *,
+    template_name: str = "steps_tomorrow_update_hi",
+    template_lang: str = "hi",
+) -> list[tuple[str, dict[str, Any]]]:
+    """Build ordered Meta Cloud API payloads (custom Hindi template -> full text -> hello_world)."""
+    attempts: list[tuple[str, dict[str, Any]]] = []
+    clean_tpl = template_name.strip()
+    clean_lang = template_lang.strip() or "hi"
+    if clean_tpl and clean_tpl != "hello_world":
+        attempts.append(
+            (
+                f"template:{clean_tpl}",
+                {
+                    "messaging_product": "whatsapp",
+                    "to": to_phone,
+                    "type": "template",
+                    "template": {
+                        "name": clean_tpl,
+                        "language": {"code": clean_lang},
+                        "components": [
+                            {
+                                "type": "body",
+                                "parameters": [
+                                    {"type": "text", "text": _format_whatsapp_template_param(message)}
+                                ],
+                            }
+                        ],
+                    },
+                },
+            )
+        )
+    attempts.append(
+        (
+            "text",
+            {
+                "messaging_product": "whatsapp",
+                "to": to_phone,
+                "type": "text",
+                "text": {"preview_url": False, "body": message[:4000]},
+            },
+        )
+    )
+    attempts.append(
+        (
+            "template:hello_world",
+            {
+                "messaging_product": "whatsapp",
+                "to": to_phone,
+                "type": "template",
+                "template": {"name": "hello_world", "language": {"code": "en_US"}},
+            },
+        )
+    )
+    return attempts
+
+
+def _send_meta_cloud_whatsapp(
+    token: str,
+    phone_id: str,
+    to_phone: str,
+    message: str,
+) -> dict[str, Any]:
+    """Send WhatsApp alert via Meta Cloud API with automatic template/text fallback."""
+    tpl_name = os.environ.get("WHATSAPP_CLOUD_TEMPLATE", "steps_tomorrow_update_hi")
+    tpl_lang = os.environ.get("WHATSAPP_CLOUD_TEMPLATE_LANG", "hi")
+    url = f"https://graph.facebook.com/v21.0/{phone_id}/messages"
+    headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
+    attempts = _build_meta_whatsapp_attempts(
+        to_phone,
+        message,
+        template_name=tpl_name,
+        template_lang=tpl_lang,
+    )
+    last_status = 0
+    last_error = ""
+    for mode, payload in attempts:
+        try:
+            resp = requests.post(url, headers=headers, json=payload, timeout=20)
+            last_status = resp.status_code
+            if resp.ok:
+                print(f"WHATSAPP_NOTIFY_OK [meta_cloud]: status={resp.status_code} mode={mode}")
+                return {"provider": "meta_cloud", "ok": True, "status": resp.status_code, "mode": mode}
+            try:
+                err_obj = resp.json().get("error", {})
+                err_code = err_obj.get("code", "")
+                err_msg = str(err_obj.get("message", ""))[:140]
+                last_error = f"code={err_code} {err_msg}".strip()
+            except ValueError:
+                last_error = resp.text[:140]
+            print(f"WHATSAPP_NOTIFY_FALLBACK [meta_cloud]: mode={mode} status={resp.status_code} ({last_error})")
+        except Exception as exc:
+            print(f"WHATSAPP_NOTIFY_WARN [meta_cloud]: mode={mode} error={exc}")
+            return {"provider": "meta_cloud", "ok": False, "error": str(exc), "mode": mode}
+
+    print(f"WHATSAPP_NOTIFY_WARN [meta_cloud]: status={last_status} error={last_error}")
+    return {"provider": "meta_cloud", "ok": False, "status": last_status, "error": last_error}
+
+
 def send_whatsapp_notification(
     message: str,
     *,
@@ -523,23 +647,7 @@ def send_whatsapp_notification(
     meta_phone_id = os.environ.get("WHATSAPP_PHONE_NUMBER_ID", "").strip()
     meta_to = _clean_phone(os.environ.get("WHATSAPP_TO", "")) or cb_phone
     if meta_token and meta_phone_id and meta_to:
-        try:
-            resp = requests.post(
-                f"https://graph.facebook.com/v21.0/{meta_phone_id}/messages",
-                headers={"Authorization": f"Bearer {meta_token}", "Content-Type": "application/json"},
-                json={
-                    "messaging_product": "whatsapp",
-                    "to": meta_to,
-                    "type": "text",
-                    "text": {"preview_url": False, "body": message[:4000]},
-                },
-                timeout=20,
-            )
-            results.append({"provider": "meta_cloud", "ok": resp.ok, "status": resp.status_code})
-            print(f"WHATSAPP_NOTIFY_{'OK' if resp.ok else 'WARN'} [meta_cloud]: status={resp.status_code}")
-        except Exception as exc:
-            results.append({"provider": "meta_cloud", "ok": False, "error": str(exc)})
-            print(f"WHATSAPP_NOTIFY_WARN [meta_cloud]: {exc}")
+        results.append(_send_meta_cloud_whatsapp(meta_token, meta_phone_id, meta_to, message))
 
     # 3. Generic Webhook (Make / n8n / Twilio bridge)
     webhook_url = os.environ.get("WHATSAPP_WEBHOOK_URL", "").strip()

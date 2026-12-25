@@ -98,8 +98,9 @@ GitHub के फ्री क्रॉन शेड्यूल में क�
    - Telegram में `@BotFather` से `/newbot` द्वारा बॉट बनाएँ, बॉट को एक बार **Start** / `Hi` भेजें, और GitHub Repo की **Settings → Secrets → Actions** में दो Secrets जोड़ें:
      - `TELEGRAM_BOT_TOKEN`: BotFather से मिला HTTP API Token
      - `TELEGRAM_CHAT_ID`: आपकी Telegram Chat ID (`getUpdates` से प्राप्त)
-3. **WhatsApp पर अपने-आप वीडियो अपलोड व QA रिपोर्ट पाना (फ्री CallMeBot / Cloud API):**
-   - अपने WhatsApp से CallMeBot के नंबर पर `"I allow callmebot to send me messages"` भेजकर फ्री `apikey` प्राप्त करें ([CallMeBot WhatsApp गाइड](https://www.callmebot.com/blog/free-api-whatsapp-messages/))।
-   - फिर GitHub Repo की **Settings → Secrets → Actions** में दो Secrets जोड़ें:
-     - `WHATSAPP_PHONE`: आपका नंबर देश कोड के साथ बिना `+` के (जैसे `9198XXXXXXXX`)
-     - `WHATSAPP_CALLMEBOT_KEY`: CallMeBot से मिली API Key
+3. **WhatsApp पर अपने-आप हिंदी अपडेट पाना (Official Meta WhatsApp Cloud API):**
+   - Meta Developer Portal पर Business App बनाकर System User (`Never`-expiring token) के साथ GitHub Repo की **Settings → Secrets → Actions** में ये Secrets जोड़ें:
+     - `WHATSAPP_CLOUD_TOKEN`: Meta System User Permanent Token
+     - `WHATSAPP_PHONE_NUMBER_ID`: WhatsApp Business Cloud API Phone Number ID
+     - `WHATSAPP_TO`: आपका सत्यापित WhatsApp नंबर देश कोड के साथ बिना `+` के (जैसे `9198XXXXXXXX`)
+   - पाइपलाइन स्वतः पहले स्वीकृत शुद्ध हिंदी यूटिलिटी टेम्पलेट (`steps_tomorrow_update_hi`) से संदेश भेजती है, और टेम्पलेट उपलब्ध न होने पर सीधे टेक्स्ट (`type=text`) व `hello_world` फ़ॉलबैक का उपयोग करती है। (वैकल्पिक: `WHATSAPP_CLOUD_TEMPLATE` से कस्टम टेम्पलेट नाम बदला जा सकता है या CallMeBot के लिए `WHATSAPP_PHONE` + `WHATSAPP_CALLMEBOT_KEY` जोड़ा जा सकता है।)
