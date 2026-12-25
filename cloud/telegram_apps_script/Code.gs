@@ -135,6 +135,32 @@ function clearPendingWebhookQueueAndReset() {
   return res;
 }
 
+function getTelegramWebhookSnapshot_() {
+  var props = PropertiesService.getScriptProperties();
+  var token = (props.getProperty("TELEGRAM_BOT_TOKEN") || "").trim();
+  if (!token) return { ok: false, error: "TELEGRAM_BOT_TOKEN missing" };
+  var meJson = {};
+  var whJson = {};
+  try {
+    var meResp = UrlFetchApp.fetch("https://api.telegram.org/bot" + token + "/getMe", { muteHttpExceptions: true });
+    meJson = JSON.parse(meResp.getContentText()).result || {};
+  } catch (e) {}
+  try {
+    var whResp = UrlFetchApp.fetch("https://api.telegram.org/bot" + token + "/getWebhookInfo", { muteHttpExceptions: true });
+    whJson = JSON.parse(whResp.getContentText()).result || {};
+  } catch (e) {}
+  var whUrl = String(whJson.url || "");
+  return {
+    ok: true,
+    bot_username: meJson.username ? "@" + meJson.username : "",
+    url_tail: whUrl.slice(-36),
+    is_exec: whUrl.slice(-5) === "/exec",
+    pending_update_count: Number(whJson.pending_update_count || 0),
+    last_error_date_ist: whJson.last_error_date ? fmtIst_(new Date(whJson.last_error_date * 1000).toISOString()) : "",
+    last_error_message: whJson.last_error_message || ""
+  };
+}
+
 function debugTelegramWebhook() {
   var props = PropertiesService.getScriptProperties();
   var token = (props.getProperty("TELEGRAM_BOT_TOKEN") || "").trim();
@@ -579,8 +605,8 @@ function handleWebPortalApi_(payload) {
   if (action === "dashboard_snapshot") {
     var sched = toolChannelAndSchedule_();
     var analytics = toolYouTubeAnalytics_({ days: 28, dimensions: "bundle" });
-    var recent = toolRecentVideos_({ limit: 24 });
-    var workflow = toolWorkflowRunsAndState_({ limit: 12 });
+    var recent = toolRecentVideos_({ limit: 30 });
+    var workflow = toolWorkflowRunsAndState_({ limit: 15 });
     var feed = fetchUnifiedNotificationFeed_();
     return {
       ok: true,
@@ -595,6 +621,33 @@ function handleWebPortalApi_(payload) {
       config_status: getConfigStatusMap_(),
       portal_prefs: loadPortalPrefs_(sess.email)
     };
+  }
+
+  if (action === "video_details") {
+    return toolVideoCommentsAndDetails_({ video_id: payload.video_id });
+  }
+
+  if (action === "analytics_breakdown") {
+    var bdDays = Math.min(Math.max(Number(payload.days || 28), 7), 365);
+    var bundle = toolYouTubeAnalytics_({ days: bdDays, dimensions: "bundle" });
+    var traffic = toolYouTubeAnalytics_({ days: bdDays, dimensions: "insightTrafficSourceType", max_results: 10 });
+    var subSplit = toolYouTubeAnalytics_({ days: bdDays, dimensions: "subscribedStatus", max_results: 5 });
+    return {
+      ok: true,
+      period_days: bdDays,
+      analytics: bundle,
+      traffic_sources: traffic.available ? (traffic.rows || []) : [],
+      audience_split: subSplit.available ? (subSplit.rows || []) : []
+    };
+  }
+
+  if (action === "webhook_health") {
+    if (payload.repair) {
+      var repRes = syncTelegramWebhookInternal_(Boolean(payload.drop_pending));
+      appendWebActivityLog_("Telegram Webhook Repaired", "Synced webhook to /exec endpoint" + (payload.drop_pending ? " (dropped stale queue)" : ""), "webhook_repair");
+      return { ok: Boolean(repRes.ok), repair_result: repRes, info: getTelegramWebhookSnapshot_() };
+    }
+    return { ok: true, info: getTelegramWebhookSnapshot_() };
   }
 
   if (action === "save_portal_prefs") {
@@ -666,7 +719,7 @@ function handleWebPortalApi_(payload) {
     if (!botTok) return { ok: false, error: "TELEGRAM_BOT_TOKEN is not configured." };
 
     var reqOffset = Math.max(0, Number(payload.offset || 0));
-    var reqChunkSize = Math.min(Math.max(Number(payload.chunk_size || 1800000), 262144), 2400000);
+    var reqChunkSize = Math.min(Math.max(Number(payload.chunk_size || 2621440), 262144), 3670016);
     var cache = CacheService.getScriptCache();
     var metaKey = "tg_fmeta_" + fileId.slice(0, 48);
     var filePath = "";
@@ -692,7 +745,7 @@ function handleWebPortalApi_(payload) {
         if (desc.toLowerCase().indexOf("too big") !== -1) {
           return {
             ok: false,
-            error: "This preview video exceeds Telegram's 20 MB bot download limit. Delete it and create a fresh test video (now auto-compressed <= 6.5 MB for web playback)."
+            error: "This preview video exceeds Telegram's 20 MB bot download limit. Delete it and create a fresh test video (now auto-compressed <= 3.8 MB for fast playback)."
           };
         }
         return { ok: false, error: desc || "Could not locate video file from Telegram storage." };
@@ -700,8 +753,13 @@ function handleWebPortalApi_(payload) {
       filePath = infoJson.result.file_path;
       reportedSize = Number(infoJson.result.file_size || 0);
       try {
-        cache.put(metaKey, JSON.stringify({ file_path: filePath, file_size: reportedSize }), 300);
+        cache.put(metaKey, JSON.stringify({ file_path: filePath, file_size: reportedSize }), 600);
       } catch (e) {}
+    }
+
+    // Single-request fast path when full preview fits safely inside <= 4.2 MB
+    if (reqOffset === 0 && reportedSize > 0 && reportedSize <= 4200000) {
+      reqChunkSize = reportedSize;
     }
 
     var fileUrl = "https://api.telegram.org/file/bot" + botTok + "/" + filePath;
@@ -720,7 +778,11 @@ function handleWebPortalApi_(payload) {
     var sliceBytes = rawBytes;
     if (code === 200) {
       totalBytes = rawBytes.length;
-      sliceBytes = rawBytes.slice(reqOffset, Math.min(totalBytes, reqOffset + reqChunkSize));
+      if (reqOffset === 0 && totalBytes <= 4200000) {
+        sliceBytes = rawBytes;
+      } else {
+        sliceBytes = rawBytes.slice(reqOffset, Math.min(totalBytes, reqOffset + reqChunkSize));
+      }
     } else if (totalBytes <= 0) {
       var crHeader = String((binResp.getHeaders() || {})["Content-Range"] || (binResp.getHeaders() || {})["content-range"] || "");
       var m = crHeader.match(/\/(\d+)/);
@@ -743,13 +805,23 @@ function handleWebPortalApi_(payload) {
   if (action === "get_test_thumb") {
     var tId = String(payload.thumb_file_id || "").trim();
     if (!tId) return { ok: false, error: "thumb_file_id required." };
+    var tCache = CacheService.getScriptCache();
+    var tCacheKey = "tg_thumb_" + tId.slice(0, 48);
+    try {
+      var hitThumb = tCache.get(tCacheKey);
+      if (hitThumb) return { ok: true, data_url: hitThumb };
+    } catch (e) {}
     var tTok = (PropertiesService.getScriptProperties().getProperty("TELEGRAM_BOT_TOKEN") || "").trim();
     if (!tTok) return { ok: false, error: "TELEGRAM_BOT_TOKEN missing." };
     var tInfo = JSON.parse(UrlFetchApp.fetch("https://api.telegram.org/bot" + tTok + "/getFile?file_id=" + encodeURIComponent(tId), { muteHttpExceptions: true }).getContentText());
     if (!tInfo.ok || !tInfo.result || !tInfo.result.file_path) return { ok: false, error: "Thumbnail not found." };
     var tBin = UrlFetchApp.fetch("https://api.telegram.org/file/bot" + tTok + "/" + tInfo.result.file_path, { muteHttpExceptions: true });
     if (tBin.getResponseCode() !== 200) return { ok: false, error: "Thumbnail fetch failed." };
-    return { ok: true, data_url: "data:image/jpeg;base64," + Utilities.base64Encode(tBin.getBlob().getBytes()) };
+    var dataUrl = "data:image/jpeg;base64," + Utilities.base64Encode(tBin.getBlob().getBytes());
+    try {
+      if (dataUrl.length < 95000) tCache.put(tCacheKey, dataUrl, 21600);
+    } catch (e) {}
+    return { ok: true, data_url: dataUrl };
   }
 
   return { ok: false, error: "Unknown portal action: " + action };

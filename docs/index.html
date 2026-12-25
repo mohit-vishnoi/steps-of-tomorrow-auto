@@ -16,18 +16,21 @@
   <div id="sr-announcer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
   <div id="sr-alert" class="sr-only" role="alert" aria-live="assertive" aria-atomic="true"></div>
 
-  <!-- AUTHENTICATION SCREEN (outside portal-view, no extra main tag) -->
+  <!-- AUTHENTICATION SCREEN -->
   <div id="auth-view" class="auth-shell">
     <div class="auth-top-switch">
-      <button type="button" id="auth-theme-btn" class="btn btn-secondary btn-sm" data-theme-toggle aria-pressed="false">Switch Theme</button>
+      <button type="button" id="auth-theme-btn" class="btn btn-secondary btn-sm" data-theme-toggle aria-pressed="false" aria-label="Switch color theme">
+        <span class="theme-icon" aria-hidden="true"></span>
+        <span class="btn-label">Theme</span>
+      </button>
     </div>
 
     <div class="card auth-card">
       <div class="brand-lockup">
-        <img src="./logo.png" alt="Steps of Tomorrow channel logo" class="brand-logo" />
+        <img src="./logo.png" alt="" aria-hidden="true" class="brand-logo" />
         <div>
           <h1 id="auth-heading" class="brand-title" tabindex="-1">Steps of Tomorrow</h1>
-          <p class="brand-sub">Creator Control Studio</p>
+          <span class="brand-sub">Creator Automation Control Panel</span>
         </div>
       </div>
 
@@ -47,8 +50,10 @@
         <div class="field-group">
           <label for="login-password">Password</label>
           <div class="input-row">
-            <input id="login-password" type="password" required placeholder="At least 8 characters" autocomplete="current-password" />
-            <button type="button" class="btn btn-secondary btn-sm" data-toggle-pw="login-password" aria-pressed="false" aria-label="Show login password">Show</button>
+            <input id="login-password" type="password" required placeholder="Minimum 8 characters" autocomplete="current-password" />
+            <button type="button" class="btn btn-secondary btn-icon btn-sm" data-toggle-pw="login-password" aria-pressed="false" aria-label="Show password">
+              <svg class="svg-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
           </div>
         </div>
         <button type="submit" id="login-submit-btn" class="btn btn-primary full-width">Sign In to Studio</button>
@@ -58,13 +63,15 @@
         <div class="field-group">
           <label for="signup-email">Channel Owner Email</label>
           <input id="signup-email" type="email" required placeholder="you@example.com" autocomplete="email" aria-describedby="signup-email-hint" />
-          <p id="signup-email-hint" class="muted tiny" style="margin:0">We will send a 6-digit verification code once.</p>
+          <p id="signup-email-hint" class="muted tiny" style="margin:0">We will send a 6-digit verification code to confirm ownership.</p>
         </div>
         <div class="field-group">
           <label for="signup-password">Create Password (min 8 chars)</label>
           <div class="input-row">
             <input id="signup-password" type="password" required minlength="8" autocomplete="new-password" />
-            <button type="button" class="btn btn-secondary btn-sm" data-toggle-pw="signup-password" aria-pressed="false" aria-label="Show signup password">Show</button>
+            <button type="button" class="btn btn-secondary btn-icon btn-sm" data-toggle-pw="signup-password" aria-pressed="false" aria-label="Show password">
+              <svg class="svg-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
           </div>
         </div>
         <div class="field-group">
@@ -104,58 +111,119 @@
     </div>
   </div>
 
-  <!-- STUDIO PORTAL -->
+  <!-- STUDIO PORTAL SHELL -->
   <div id="portal-view" class="app-layout hidden" hidden>
+    <div id="sidebar-backdrop" class="sidebar-backdrop hidden" hidden></div>
     <aside id="studio-sidebar" class="studio-sidebar">
-      <div class="brand-lockup">
-        <img src="./logo.png" alt="Steps of Tomorrow" class="brand-logo sm" />
-        <div>
-          <span class="brand-title" style="font-size:0.98rem;display:block" id="sidebar-channel-name">Steps of Tomorrow</span>
-          <span class="brand-sub" id="sidebar-user-email">Creator Studio</span>
+      <div class="sidebar-top">
+        <div class="sidebar-head-row">
+          <div class="brand-lockup">
+            <img src="./logo.png" alt="" aria-hidden="true" class="brand-logo sm" />
+            <div style="min-width:0">
+              <span class="brand-title" id="sidebar-channel-name">Steps of Tomorrow</span>
+              <span class="brand-sub" id="sidebar-user-email">Creator Studio</span>
+            </div>
+          </div>
+          <button type="button" id="sidebar-close-btn" class="btn btn-ghost btn-icon btn-sm sidebar-close-btn" aria-label="Close navigation menu">
+            <svg class="svg-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+          </button>
         </div>
-      </div>
 
-      <nav aria-label="Studio navigation">
-        <ul class="sidebar-nav-list">
-          <li><a href="./index.html" class="nav-link" aria-current="page">Overview</a></li>
-          <li><a href="./assistant.html" class="nav-link">AI Assistant</a></li>
-          <li><a href="./create.html" class="nav-link">Create Video</a></li>
-          <li><a href="./videos.html" class="nav-link">Videos &amp; Player</a></li>
-          <li><a href="./analytics.html" class="nav-link">Analytics</a></li>
-          <li><a href="./activity.html" class="nav-link">Activity &amp; Runs</a></li>
-          <li><a href="./settings.html" class="nav-link">Settings</a></li>
-        </ul>
-      </nav>
+        <nav aria-label="Studio navigation">
+          <ul class="sidebar-nav-list">
+            <li>
+              <a href="./index.html" class="nav-link" aria-current="page">
+                <svg class="svg-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>
+                <span>Overview</span>
+              </a>
+            </li>
+            <li>
+              <a href="./assistant.html" class="nav-link">
+                <svg class="svg-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/><path d="M19 3v4"/><path d="M21 5h-4"/></svg>
+                <span>AI Assistant</span>
+              </a>
+            </li>
+            <li>
+              <a href="./create.html" class="nav-link">
+                <svg class="svg-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 12h8"/><path d="M12 8v8"/></svg>
+                <span>Create Video</span>
+              </a>
+            </li>
+            <li>
+              <a href="./videos.html" class="nav-link">
+                <svg class="svg-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 8-6 4 6 4V8Z"/><rect width="14" height="12" x="2" y="6" rx="2"/></svg>
+                <span>Videos &amp; Player</span>
+              </a>
+            </li>
+            <li>
+              <a href="./analytics.html" class="nav-link">
+                <svg class="svg-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>
+                <span>Analytics</span>
+              </a>
+            </li>
+            <li>
+              <a href="./activity.html" class="nav-link">
+                <svg class="svg-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+                <span>Activity &amp; Runs</span>
+              </a>
+            </li>
+            <li>
+              <a href="./settings.html" class="nav-link">
+                <svg class="svg-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/></svg>
+                <span>Settings</span>
+              </a>
+            </li>
+          </ul>
+        </nav>
+      </div>
 
       <div class="sidebar-footer">
         <span id="today-status-pill" class="pill pill-info">Checking schedule...</span>
-        <button type="button" id="logout-btn" class="btn btn-ghost btn-sm full-width">Sign Out</button>
+        <button type="button" id="logout-btn" class="btn btn-secondary btn-sm full-width">
+          <svg class="svg-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
+          <span>Sign Out</span>
+        </button>
       </div>
     </aside>
 
     <div class="main-column">
-      <header class="studio-topbar">
+      <header class="studio-topbar" id="studio-topbar">
         <div class="topbar-left">
-          <button type="button" id="mobile-menu-btn" class="btn btn-secondary btn-sm mobile-menu-btn" aria-expanded="false" aria-controls="studio-sidebar">Menu</button>
-          <h1 id="workspace-heading" class="page-h1" tabindex="-1">Overview</h1>
+          <button type="button" id="mobile-menu-btn" class="btn btn-secondary btn-icon btn-sm mobile-menu-btn" aria-expanded="false" aria-controls="studio-sidebar" aria-label="Open navigation menu">
+            <svg class="svg-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="18" y2="18"/></svg>
+          </button>
+          <h1 id="workspace-heading" class="page-h1" tabindex="-1">Channel Overview</h1>
         </div>
         <div class="topbar-right">
-          <button type="button" class="btn btn-ghost btn-sm" data-theme-toggle aria-pressed="false">Light Mode</button>
-          <button type="button" id="refresh-btn" class="btn btn-secondary btn-sm">Refresh</button>
-          <a href="./create.html" class="btn btn-primary btn-sm">New Video</a>
+          <button type="button" class="btn btn-secondary btn-sm" data-theme-toggle aria-pressed="false" aria-label="Switch color theme">
+            <span class="theme-icon" aria-hidden="true"></span>
+            <span class="btn-label btn-label-hide-sm">Theme</span>
+          </button>
+          <button type="button" id="refresh-btn" class="btn btn-secondary btn-icon btn-sm" aria-label="Refresh dashboard data" title="Sync channel and workflow data">
+            <svg class="svg-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M3 21v-5h5"/></svg>
+          </button>
+          <a href="./create.html" class="btn btn-primary btn-sm" aria-label="Create new video">
+            <svg class="svg-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+            <span class="btn-label-hide-sm">Create</span>
+          </a>
         </div>
       </header>
 
-      <main class="page-content">
+      <main id="studio-main" class="page-content">
+        <div id="global-alert" class="alert-box hidden" hidden role="status" aria-live="polite"></div>
+
         <div id="live-job-banner" class="card live-banner hidden" hidden>
           <div class="live-banner-row">
             <div>
-              <h2 id="live-job-title-text" class="section-heading">Workflow run in progress</h2>
+              <h2 id="live-job-title-text" class="section-heading">Automation workflow running</h2>
               <p id="live-job-detail" class="muted small" style="margin:2px 0 0"></p>
             </div>
             <div class="row-wrap">
-              <a id="live-job-link" href="#" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">View Logs</a>
-              <button type="button" id="live-job-cancel-btn" class="btn btn-danger btn-sm">Cancel</button>
+              <a id="live-job-link" href="#" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">
+                <svg class="svg-icon svg-icon-sm" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" x2="21" y1="14" y2="3"/></svg>
+                <span>Logs</span>
+              </a>
+              <button type="button" id="live-job-cancel-btn" class="btn btn-danger btn-sm">Stop Run</button>
             </div>
           </div>
           <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" id="live-job-progressbar" aria-label="Estimated workflow progress">
@@ -163,71 +231,77 @@
           </div>
         </div>
 
-        <div class="card hero-strip">
-          <div>
-            <h2 class="section-heading" id="overview-hero-title">Today's AI Production Status</h2>
-            <p class="muted small" id="overview-hero-desc" style="margin:3px 0 0">Checking YouTube schedule...</p>
-          </div>
-          <div class="row-wrap">
-            <a href="./assistant.html" class="btn btn-primary btn-sm">Open AI Assistant</a>
-            <a href="./videos.html" class="btn btn-secondary btn-sm">Videos &amp; Previews</a>
-          </div>
-        </div>
-
-        <div class="kpi-grid">
-          <div class="card card-pad">
-            <h2 class="kpi-label">Channel Reach</h2>
-            <div class="kpi-value" id="kpi-channel">--</div>
-            <p class="muted tiny" id="kpi-channel-sub" style="margin:0">YouTube Data API v3</p>
-          </div>
-          <div class="card card-pad">
-            <h2 class="kpi-label">Today's Video Decision</h2>
-            <div class="kpi-value" id="kpi-today-decision">--</div>
-            <p class="muted tiny" id="kpi-today-sub" style="margin:0">Checking IST schedule...</p>
-          </div>
-          <div class="card card-pad">
-            <h2 class="kpi-label">Analytics (28 Days)</h2>
-            <div class="kpi-value" id="kpi-analytics">--</div>
-            <p class="muted tiny" id="kpi-analytics-sub" style="margin:0">Watch time &amp; retention</p>
-          </div>
-        </div>
-
-        <div>
+        <section aria-labelledby="kpi-heading">
           <div class="section-head-row">
-            <h2 class="section-heading">Recent &amp; Scheduled Videos</h2>
-            <a href="./videos.html" class="btn btn-ghost btn-sm">View All Videos</a>
+            <h2 id="kpi-heading" class="section-heading">Channel Performance (Last 28 Days)</h2>
+            <span id="last-synced-label" class="muted tiny">Syncing live data...</span>
           </div>
-          <div id="overview-videos-grid" class="video-grid">
-            <p class="muted small">Loading channel videos...</p>
+          <div id="kpi-row" class="kpi-grid">
+            <div class="card kpi-card"><span class="kpi-label">28-Day Views</span><span class="kpi-value">--</span></div>
+            <div class="card kpi-card"><span class="kpi-label">Watch Time</span><span class="kpi-value">--</span></div>
+            <div class="card kpi-card"><span class="kpi-label">Avg View Duration</span><span class="kpi-value">--</span></div>
+            <div class="card kpi-card"><span class="kpi-label">Subscribers</span><span class="kpi-value">--</span></div>
           </div>
-        </div>
+        </section>
 
-        <div>
-          <h2 class="section-heading" style="margin-bottom:12px">Quick Navigation</h2>
-          <div class="quick-grid">
-            <a href="./assistant.html" class="card-link">
-              <strong>AI Assistant</strong>
-              <span class="muted tiny">Ask metrics questions or command your bot.</span>
-            </a>
-            <a href="./create.html" class="card-link">
-              <strong>Create Video</strong>
-              <span class="muted tiny">Produce forced Shorts, Long videos, or previews.</span>
-            </a>
-            <a href="./analytics.html" class="card-link">
-              <strong>Analytics</strong>
-              <span class="muted tiny">Daily trend charts and top retention breakdowns.</span>
-            </a>
-            <a href="./settings.html" class="card-link">
-              <strong>Settings</strong>
-              <span class="muted tiny">Theme mode, language defaults, and API keys.</span>
-            </a>
+        <section class="card" aria-labelledby="schedule-heading">
+          <div class="row-between">
+            <div>
+              <h2 id="schedule-heading" class="section-heading">Daily Automation Control</h2>
+              <p id="schedule-summary-text" class="muted small" style="margin:4px 0 0">Checking YouTube scheduled queue and cron pipeline state...</p>
+            </div>
+            <div class="row-wrap">
+              <button type="button" id="overview-run-check-btn" class="btn btn-secondary btn-sm">
+                <svg class="svg-icon svg-icon-sm" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 3 20 12 6 21 6 3"/></svg>
+                <span>Run Auto Check</span>
+              </button>
+              <button type="button" id="overview-night-summary-btn" class="btn btn-secondary btn-sm">
+                <svg class="svg-icon svg-icon-sm" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" x2="11" y1="2" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+                <span>Send Daily Recap</span>
+              </button>
+              <a href="./assistant.html" class="btn btn-primary btn-sm">
+                <svg class="svg-icon svg-icon-sm" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+                <span>Ask AI</span>
+              </a>
+            </div>
           </div>
-        </div>
+          <div id="schedule-decision-card" class="grid-3" style="margin-top:14px">
+            <div class="card-subtle"><span class="kpi-label">Today Status</span><p class="small" style="margin:4px 0 0">--</p></div>
+            <div class="card-subtle"><span class="kpi-label">Scheduled Queue Until</span><p class="small" style="margin:4px 0 0">--</p></div>
+            <div class="card-subtle"><span class="kpi-label">Optimal Viral Window</span><p class="small" style="margin:4px 0 0">--</p></div>
+          </div>
+        </section>
+
+        <section aria-labelledby="recent-videos-heading">
+          <div class="section-head-row">
+            <div>
+              <h2 id="recent-videos-heading" class="section-heading">Recent Previews &amp; Channel Uploads</h2>
+              <p class="muted tiny" style="margin:2px 0 0">Open any video to inspect comments, adjust schedule, or stream test renders.</p>
+            </div>
+            <a href="./videos.html" class="btn btn-secondary btn-sm">Manage Library</a>
+          </div>
+          <div id="overview-recent-grid" class="video-grid">
+            <p class="muted small">Loading recent videos...</p>
+          </div>
+        </section>
       </main>
     </div>
   </div>
 
-  <div id="modal-root"></div>
+  <!-- ACCESSIBLE MODAL ENGINE -->
+  <div id="modal-root" class="modal-root hidden" hidden>
+    <div id="modal-backdrop" class="modal-backdrop" aria-hidden="true"></div>
+    <div id="modal-dialog" class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="modal-title" tabindex="-1">
+      <div class="modal-head">
+        <h2 id="modal-title" class="modal-title">Dialog</h2>
+        <button type="button" id="modal-close-btn" class="btn btn-ghost btn-icon btn-sm" aria-label="Close dialog">
+          <svg class="svg-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+      <div id="modal-body"></div>
+    </div>
+  </div>
+
   <script src="./app.js"></script>
 </body>
 </html>

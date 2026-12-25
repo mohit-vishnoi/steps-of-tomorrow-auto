@@ -17,55 +17,79 @@
   <div id="sr-alert" class="sr-only" role="alert" aria-live="assertive" aria-atomic="true"></div>
 
   <div id="portal-view" class="app-layout hidden" hidden>
+    <div id="sidebar-backdrop" class="sidebar-backdrop hidden" hidden></div>
     <aside id="studio-sidebar" class="studio-sidebar">
-      <div class="brand-lockup">
-        <img src="./logo.png" alt="Steps of Tomorrow" class="brand-logo sm" />
-        <div>
-          <span class="brand-title" style="font-size:0.98rem;display:block" id="sidebar-channel-name">Steps of Tomorrow</span>
-          <span class="brand-sub" id="sidebar-user-email">Creator Studio</span>
+      <div class="sidebar-top">
+        <div class="sidebar-head-row">
+          <div class="brand-lockup">
+            <img src="./logo.png" alt="" aria-hidden="true" class="brand-logo sm" />
+            <div style="min-width:0">
+              <span class="brand-title" id="sidebar-channel-name">Steps of Tomorrow</span>
+              <span class="brand-sub" id="sidebar-user-email">Creator Studio</span>
+            </div>
+          </div>
+          <button type="button" id="sidebar-close-btn" class="btn btn-ghost btn-icon btn-sm sidebar-close-btn" aria-label="Close navigation menu">
+            <svg class="svg-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+          </button>
         </div>
-      </div>
 
-      <nav aria-label="Studio navigation">
-        <ul class="sidebar-nav-list">
-          <li><a href="./index.html" class="nav-link">Overview</a></li>
-          <li><a href="./assistant.html" class="nav-link">AI Assistant</a></li>
-          <li><a href="./create.html" class="nav-link" aria-current="page">Create Video</a></li>
-          <li><a href="./videos.html" class="nav-link">Videos &amp; Player</a></li>
-          <li><a href="./analytics.html" class="nav-link">Analytics</a></li>
-          <li><a href="./activity.html" class="nav-link">Activity &amp; Runs</a></li>
-          <li><a href="./settings.html" class="nav-link">Settings</a></li>
-        </ul>
-      </nav>
+        <nav aria-label="Studio navigation">
+          <ul class="sidebar-nav-list">
+            <li><a href="./index.html" class="nav-link"><svg class="svg-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg><span>Overview</span></a></li>
+            <li><a href="./assistant.html" class="nav-link"><svg class="svg-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/><path d="M19 3v4"/><path d="M21 5h-4"/></svg><span>AI Assistant</span></a></li>
+            <li><a href="./create.html" class="nav-link" aria-current="page"><svg class="svg-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 12h8"/><path d="M12 8v8"/></svg><span>Create Video</span></a></li>
+            <li><a href="./videos.html" class="nav-link"><svg class="svg-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 8-6 4 6 4V8Z"/><rect width="14" height="12" x="2" y="6" rx="2"/></svg><span>Videos &amp; Player</span></a></li>
+            <li><a href="./analytics.html" class="nav-link"><svg class="svg-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg><span>Analytics</span></a></li>
+            <li><a href="./activity.html" class="nav-link"><svg class="svg-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg><span>Activity &amp; Runs</span></a></li>
+            <li><a href="./settings.html" class="nav-link"><svg class="svg-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/></svg><span>Settings</span></a></li>
+          </ul>
+        </nav>
+      </div>
 
       <div class="sidebar-footer">
         <span id="today-status-pill" class="pill pill-info">Checking schedule...</span>
-        <button type="button" id="logout-btn" class="btn btn-ghost btn-sm full-width">Sign Out</button>
+        <button type="button" id="logout-btn" class="btn btn-secondary btn-sm full-width">
+          <svg class="svg-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
+          <span>Sign Out</span>
+        </button>
       </div>
     </aside>
 
     <div class="main-column">
-      <header class="studio-topbar">
+      <header class="studio-topbar" id="studio-topbar">
         <div class="topbar-left">
-          <button type="button" id="mobile-menu-btn" class="btn btn-secondary btn-sm mobile-menu-btn" aria-expanded="false" aria-controls="studio-sidebar">Menu</button>
-          <h1 id="workspace-heading" class="page-h1" tabindex="-1">Create Video</h1>
+          <button type="button" id="mobile-menu-btn" class="btn btn-secondary btn-icon btn-sm mobile-menu-btn" aria-expanded="false" aria-controls="studio-sidebar" aria-label="Open navigation menu">
+            <svg class="svg-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="18" y2="18"/></svg>
+          </button>
+          <h1 id="workspace-heading" class="page-h1" tabindex="-1">Create &amp; Schedule Video</h1>
         </div>
         <div class="topbar-right">
-          <button type="button" class="btn btn-ghost btn-sm" data-theme-toggle aria-pressed="false">Light Mode</button>
-          <button type="button" id="refresh-btn" class="btn btn-secondary btn-sm">Refresh</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-theme-toggle aria-pressed="false" aria-label="Switch color theme">
+            <span class="theme-icon" aria-hidden="true"></span>
+            <span class="btn-label btn-label-hide-sm">Theme</span>
+          </button>
+          <button type="button" id="refresh-btn" class="btn btn-secondary btn-icon btn-sm" aria-label="Refresh channel and workflow data" title="Sync latest data">
+            <svg class="svg-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M3 21v-5h5"/></svg>
+          </button>
+          <a href="./videos.html" class="btn btn-secondary btn-sm" aria-label="Open video library">
+            <svg class="svg-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 8-6 4 6 4V8Z"/><rect width="14" height="12" x="2" y="6" rx="2"/></svg>
+            <span class="btn-label-hide-sm">Library</span>
+          </a>
         </div>
       </header>
 
-      <main class="page-content">
+      <main id="studio-main" class="page-content">
+        <div id="global-alert" class="alert-box hidden" hidden role="status" aria-live="polite"></div>
+
         <div id="live-job-banner" class="card live-banner hidden" hidden>
           <div class="live-banner-row">
             <div>
-              <h2 id="live-job-title-text" class="section-heading">Workflow run in progress</h2>
+              <h2 id="live-job-title-text" class="section-heading">Automation workflow running</h2>
               <p id="live-job-detail" class="muted small" style="margin:2px 0 0"></p>
             </div>
             <div class="row-wrap">
-              <a id="live-job-link" href="#" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">View Logs</a>
-              <button type="button" id="live-job-cancel-btn" class="btn btn-danger btn-sm">Cancel</button>
+              <a id="live-job-link" href="#" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">Logs</a>
+              <button type="button" id="live-job-cancel-btn" class="btn btn-danger btn-sm">Stop Run</button>
             </div>
           </div>
           <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" id="live-job-progressbar" aria-label="Estimated workflow progress">
@@ -73,88 +97,128 @@
           </div>
         </div>
 
-        <form id="trigger-form" class="card card-pad stack-form">
-          <h2 class="section-heading">New Automated Production</h2>
+        <div class="grid-2" style="align-items:start">
+          <section class="card" aria-labelledby="create-form-heading">
+            <h2 id="create-form-heading" class="section-heading">Production Parameters</h2>
+            <p class="muted tiny" style="margin:3px 0 14px">Configure format, custom topic, background music, and YouTube release schedule.</p>
 
-          <div class="grid-2">
-            <div class="field-group">
-              <label for="ctrl-video-type">Video Format</label>
-              <select id="ctrl-video-type">
-                <option value="short">Short (9:16 Vertical — 2 to 3m)</option>
-                <option value="long">Long Documentary (16:9 Landscape)</option>
-                <option value="auto">Auto (Sunday Dual / Weekday Short)</option>
-              </select>
+            <form id="create-video-form" class="stack-form">
+              <div class="grid-2">
+                <div class="field-group">
+                  <label for="create-type">Video Format</label>
+                  <select id="create-type">
+                    <option value="short">YouTube Short (9:16 Vertical)</option>
+                    <option value="long">Long Documentary (16:9)</option>
+                    <option value="auto">Auto (Daily Schedule Rule)</option>
+                  </select>
+                </div>
+
+                <div class="field-group">
+                  <label for="create-mode">Publish Mode</label>
+                  <select id="create-mode">
+                    <option value="test_only">Test Preview Only (Private MP4)</option>
+                    <option value="auto_viral">Auto-Schedule Optimal Viral Time</option>
+                    <option value="custom_ist">Schedule Exact Date &amp; Time (IST)</option>
+                    <option value="publish_now">Publish Public Immediately</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="field-group">
+                <label for="create-topic">Custom Topic (Leave blank for AI discovery)</label>
+                <input id="create-topic" type="text" maxlength="160" placeholder="e.g., How Europa's subsurface ocean could harbor alien life" />
+                <div class="row-wrap" role="group" aria-label="Topic genre presets" style="margin-top:4px">
+                  <button type="button" class="btn btn-secondary btn-sm" data-topic-preset="Voyager 1 Interstellar Space Mysteries in 2027">Space Discovery</button>
+                  <button type="button" class="btn btn-secondary btn-sm" data-topic-preset="Mariana Trench Deepest Creatures Science Explained">Ocean Science</button>
+                  <button type="button" class="btn btn-secondary btn-sm" data-topic-preset="Fusion Energy Breakthrough That Could Change Earth">Future Tech</button>
+                </div>
+              </div>
+
+              <div id="custom-ist-group" class="field-group hidden" hidden>
+                <label for="create-custom-ist">Exact Schedule Time (IST)</label>
+                <input id="create-custom-ist" type="datetime-local" />
+              </div>
+
+              <div class="grid-2">
+                <div class="field-group">
+                  <label for="create-notify-lang">Alert Language</label>
+                  <select id="create-notify-lang">
+                    <option value="auto">Auto (Match User Language)</option>
+                    <option value="en">English</option>
+                    <option value="hi">Hindi (Simple Devanagari)</option>
+                  </select>
+                </div>
+
+                <div class="field-group">
+                  <label for="create-viral-time">Target Viral Hour (Optional HH:MM)</label>
+                  <input id="create-viral-time" type="text" value="auto" placeholder="auto or 17:00" />
+                </div>
+              </div>
+
+              <label class="check-row" for="create-auto-bgm">
+                <input id="create-auto-bgm" type="checkbox" />
+                <div>
+                  <strong class="small" style="display:block">Download Fresh Royalty-Free Music</strong>
+                  <span class="muted tiny">Fetch a fresh background music track instead of local studio BGM tracks.</span>
+                </div>
+              </label>
+
+              <label class="check-row" for="create-force-run">
+                <input id="create-force-run" type="checkbox" checked />
+                <div>
+                  <strong class="small" style="display:block">Override Daily Coverage Check</strong>
+                  <span class="muted tiny">Produce even if YouTube already has a video scheduled for today.</span>
+                </div>
+              </label>
+
+              <button type="submit" id="create-submit-btn" class="btn btn-primary full-width">
+                <svg class="svg-icon svg-icon-sm" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 3 20 12 6 21 6 3"/></svg>
+                <span>Start Video Production Workflow</span>
+              </button>
+            </form>
+          </section>
+
+          <section class="card" aria-labelledby="pipeline-preview-heading">
+            <h2 id="pipeline-preview-heading" class="section-heading">Automated Pipeline Stages</h2>
+            <p class="muted tiny" style="margin:3px 0 14px">Every run validates script naturalness, audio continuity, and frame visual brightness before delivery.</p>
+            <div class="stack-form">
+              <div class="card-subtle">
+                <strong class="small">1. Research &amp; Natural Hinglish/Hindi Script</strong>
+                <p class="muted tiny" style="margin:3px 0 0">Gemini crafts a hook-driven visual storyboard avoiding repeated topics.</p>
+              </div>
+              <div class="card-subtle">
+                <strong class="small">2. Expressive Voiceover &amp; Synced Subtitles</strong>
+                <p class="muted tiny" style="margin:3px 0 0">Sarvam Bulbul voice synthesis aligned beat-by-beat with word timing.</p>
+              </div>
+              <div class="card-subtle">
+                <strong class="small">3. HD Footage Assembly &amp; Pre-Flight QA</strong>
+                <p class="muted tiny" style="margin:3px 0 0">ffmpeg renders video with automated blackout &amp; loudness verification (-16 LUFS).</p>
+              </div>
+              <div class="card-subtle">
+                <strong class="small">4. Fast Web Preview &amp; YouTube Upload</strong>
+                <p class="muted tiny" style="margin:3px 0 0">Compresses private preview (&lt;= 3.8 MB) for instant modal playback or schedules YouTube SEO release.</p>
+              </div>
             </div>
-            <div class="field-group">
-              <label for="ctrl-publish-mode">Publish Mode</label>
-              <select id="ctrl-publish-mode">
-                <option value="test_only">Test Preview Only (Website &amp; Telegram)</option>
-                <option value="viral">Schedule at Auto Viral Time</option>
-                <option value="now">Publish Public Immediately</option>
-                <option value="custom">Schedule at Custom IST Time</option>
-              </select>
-            </div>
-          </div>
-
-          <div class="grid-2">
-            <div class="field-group">
-              <label for="ctrl-topic">Custom Topic (Optional)</label>
-              <input id="ctrl-topic" type="text" placeholder="Leave blank for AI trending topic" />
-            </div>
-            <div class="field-group">
-              <label for="ctrl-notify-lang">Report Language</label>
-              <select id="ctrl-notify-lang">
-                <option value="en">English</option>
-                <option value="hi">Hindi</option>
-                <option value="auto">Auto (Keep Last Preference)</option>
-              </select>
-            </div>
-          </div>
-
-          <div id="ctrl-custom-time-wrap" class="grid-2 hidden" hidden>
-            <div class="field-group">
-              <label for="ctrl-viral-time">Viral Time (HH:MM IST or auto)</label>
-              <input id="ctrl-viral-time" type="text" value="auto" placeholder="18:30" />
-            </div>
-            <div class="field-group">
-              <label for="ctrl-publish-at">Exact Schedule (ISO-8601 IST)</label>
-              <input id="ctrl-publish-at" type="text" placeholder="2026-12-26T18:30:00+05:30" />
-            </div>
-          </div>
-
-          <div class="stack-form" style="gap:10px">
-            <label class="inline-check" for="ctrl-force-run">
-              <input id="ctrl-force-run" type="checkbox" checked />
-              <span>Force creation even if today is already covered on YouTube</span>
-            </label>
-            <label class="inline-check" for="ctrl-send-tg">
-              <input id="ctrl-send-tg" type="checkbox" checked />
-              <span>Deliver MP4 preview to Telegram &amp; Website Player</span>
-            </label>
-          </div>
-
-          <div id="trigger-feedback" class="alert-box hidden" hidden role="status"></div>
-
-          <button type="submit" id="trigger-submit-btn" class="btn btn-primary full-width">
-            Start Workflow Run (3 to 5 Minutes)
-          </button>
-        </form>
-
-        <div class="card card-pad row-wrap" style="justify-content:space-between">
-          <div>
-            <h2 class="section-heading">Maintenance Actions</h2>
-            <p class="muted tiny" style="margin:2px 0 0">Send a progress report or verify system health without rendering a video.</p>
-          </div>
-          <div class="row-wrap">
-            <button type="button" id="btn-night-summary" class="btn btn-secondary btn-sm">Send Daily Summary</button>
-            <button type="button" id="btn-self-audit" class="btn btn-secondary btn-sm">Run QA Audit</button>
-          </div>
+            <div id="create-feedback" class="alert-box hidden" hidden role="status" style="margin-top:14px"></div>
+          </section>
         </div>
       </main>
     </div>
   </div>
 
-  <div id="modal-root"></div>
+  <div id="modal-root" class="modal-root hidden" hidden>
+    <div id="modal-backdrop" class="modal-backdrop" aria-hidden="true"></div>
+    <div id="modal-dialog" class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="modal-title" tabindex="-1">
+      <div class="modal-head">
+        <h2 id="modal-title" class="modal-title">Dialog</h2>
+        <button type="button" id="modal-close-btn" class="btn btn-ghost btn-icon btn-sm" aria-label="Close dialog">
+          <svg class="svg-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+      <div id="modal-body"></div>
+    </div>
+  </div>
+
   <script src="./app.js"></script>
 </body>
 </html>
