@@ -88,7 +88,7 @@ body {
 .small { font-size: 0.9rem; }
 .tiny { font-size: 0.82rem; }
 
-/* Cards & Surfaces (no backdrop-filter to prevent Android Chrome TalkBack layer bounds bugs) */
+/* Cards & Surfaces (solid surfaces for clean Android Chrome TalkBack bounds) */
 .card {
   background: var(--surface);
   border: 1px solid var(--border);

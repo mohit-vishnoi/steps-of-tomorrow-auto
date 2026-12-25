@@ -475,7 +475,7 @@ def run_self_audit(check_youtube: bool = False) -> dict[str, Any]:
             tbl_html = (ROOT_DIR / "docs" / table_page).read_text(encoding="utf-8")
             _assert('scope="col"' in tbl_html, f"Missing table scope=col in docs/{table_page}")
         styles_css = (ROOT_DIR / "docs" / "styles.css").read_text(encoding="utf-8")
-        _assert("backdrop-filter" not in styles_css and ".bg-orb" not in styles_css, "Found Android WebView backdrop-filter or orb overlay in docs/styles.css")
+        _assert("backdrop-filter:" not in styles_css and ".bg-orb" not in styles_css, "Found Android WebView blur filter or orb overlay in docs/styles.css")
         code_gs = (ROOT_DIR / "cloud" / "telegram_apps_script" / "Code.gs").read_text(encoding="utf-8")
         _assert("notify_lang" in code_gs and "LANGUAGE MIRRORING" in code_gs and "setup_sync_config" in code_gs and "DEFAULT_WEB_APP_URL" in code_gs, "Apps Script Code.gs missing notify_lang / sync / DEFAULT_WEB_APP_URL")
         app_js = (ROOT_DIR / "docs" / "app.js").read_text(encoding="utf-8")
