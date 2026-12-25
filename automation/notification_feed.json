@@ -1,5 +1,17 @@
 [
   {
+    "id": "feed_1798226946622_morning_skip_covered",
+    "timestamp_ist": "2026-12-26T00:59:06+05:30",
+    "event": "morning_skip_covered",
+    "title": "Steps of Tomorrow — Morning Schedule Report",
+    "message": "*Steps of Tomorrow — Morning Schedule Report*\nDate: 26 Dec 2026 (Saturday)\n\n*Today's Schedule Status:*\nAll required videos for today are already covered on YouTube:\n- *Short Video* (already published today at 12:16 AM IST)\n  Title: क्या AI अंतरिक्ष का अगला पायलट होगा? #Shorts\n  Link: https://youtu.be/LnQ2h32FTQ0\n- *Short Video* (already scheduled for today at 6:00 PM IST)\n  Title: क्या White Hole सच में होते हैं? ब्लैक होल का उल्टा दानव! #Shorts #WhiteHole #SpaceHindi\n  Link: https://youtu.be/GQeZ-J7ZFjo\n\n*Decision:*\nNo new video will be produced today because today's schedule is already complete.\n\n*Schedule Horizon:* Videos are currently lined up through *03 Jan 2027*.",
+    "source": "pipeline",
+    "metadata": {
+      "date": "2026-12-26",
+      "run_kinds": []
+    }
+  },
+  {
     "id": "feed_1798226543134_episode_dry_run",
     "timestamp_ist": "2026-12-26T00:52:23+05:30",
     "event": "episode_dry_run",
