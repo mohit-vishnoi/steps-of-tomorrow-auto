@@ -699,7 +699,7 @@ def _validate_and_save_image(
     dest: Path,
     min_w: int = 600,
     min_h: int = 420,
-    min_luma: float = 16.0,
+    min_luma: float = 21.0,
 ) -> bool:
     if len(raw_bytes) < 25_000:
         return False
@@ -741,7 +741,7 @@ def _try_download_url(
         return False
     run_key = str(dest.parent.resolve())
     used = _RUN_USED_URLS.setdefault(run_key, set())
-    min_luma = _RUN_MIN_LUMA.get(run_key, 16.0)
+    min_luma = _RUN_MIN_LUMA.get(run_key, 21.0)
     norm_url = url.split("#", 1)[0].strip()
     if skip_used and norm_url in used:
         return False
@@ -904,7 +904,7 @@ def _try_pexels_or_pixabay_api(query: str, dest: Path) -> bool:
     return False
 
 
-def _validate_and_save_video(url: str, dest_mp4: Path, min_luma: float = 16.0) -> bool:
+def _validate_and_save_video(url: str, dest_mp4: Path, min_luma: float = 21.0) -> bool:
     """Download, size/duration-check, and brightness-verify an MP4 stock video clip."""
     run_key = str(dest_mp4.parent.resolve())
     used = _RUN_USED_URLS.setdefault(run_key, set())
@@ -962,11 +962,11 @@ def _validate_and_save_video(url: str, dest_mp4: Path, min_luma: float = 16.0) -
         if vw < 480 or vh < 480:
             return False
 
-        sample_t = min(1.5, max(0.3, dur * 0.35))
-        run_ffmpeg(["-ss", f"{sample_t:.2f}", "-i", str(tmp_mp4), "-frames:v", "1", "-q:v", "4", str(thumb_chk)])
-        mean_luma, std_luma = _measure_image_luma(thumb_chk)
-        if mean_luma < min_luma or std_luma < 11.0:
-            return False
+        for sample_t in (0.45, max(0.6, dur * 0.45), max(0.8, min(dur - 0.4, dur * 0.85))):
+            run_ffmpeg(["-ss", f"{sample_t:.2f}", "-i", str(tmp_mp4), "-frames:v", "1", "-q:v", "4", str(thumb_chk)])
+            mean_luma, std_luma = _measure_image_luma(thumb_chk)
+            if mean_luma < min_luma or std_luma < 11.0:
+                return False
 
         tmp_mp4.replace(dest_mp4)
         used.add(norm_url)

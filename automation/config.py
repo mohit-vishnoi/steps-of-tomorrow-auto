@@ -14,6 +14,7 @@ AUDIO_SFX_DIR = AUDIO_DIR / "sfx"
 DEFAULT_TRANSITION_SFX_PATH = AUDIO_SFX_DIR / "transition_whoosh.mp3"
 LOGO_PATH = ROOT_DIR / "steps-of-tomorrow-logo.png"
 STATE_FILE = ROOT_DIR / "automation" / "topic_history.json"
+NOTIFY_STATE_FILE = ROOT_DIR / "automation" / "daily_notify_state.json"
 
 IST = timezone(timedelta(hours=5, minutes=30))
 

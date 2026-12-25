@@ -29,9 +29,13 @@ from .gemini_pipeline import (
     run_ffmpeg,
 )
 from .media_builder import _build_mood_sfx_bank, mix_master_audio, render_final_video, verify_rendered_video
-from .notifier import format_production_whatsapp_message, send_whatsapp_notification
+from .notifier import (
+    format_morning_schedule_whatsapp_message,
+    format_production_whatsapp_message,
+    send_whatsapp_notification,
+)
 from .run_pipeline import _decide_run_kinds, _pick_sunday_long_publish_at
-from .youtube_client import YouTubeClient
+from .youtube_client import YouTubeClient, YouTubeCredentials
 
 
 def _assert(cond: bool, msg: str) -> None:
@@ -70,15 +74,15 @@ def run_self_audit(check_youtube: bool = False) -> dict[str, Any]:
     )
     _assert(_decide_run_kinds("auto", monday, "") == ["short"], "Monday auto did not return short only")
     _assert(_decide_run_kinds("auto", monday, "", today_videos=[{"format": "short"}]) == [], "Monday covered should skip")
+    _assert(_decide_run_kinds("auto", monday, "", today_videos=[{"format": "long"}]) == ["short"], "Monday long-only should produce short")
     _assert(_decide_run_kinds("auto", sunday, "custom topic") == ["short"], "Custom topic auto should stay single")
     _assert(_decide_run_kinds("long", monday, "") == ["long"], "Explicit long override failed")
     sun_long_time = _pick_sunday_long_publish_at(sunday, "2027-01-03T18:15:00+05:30")
     _assert("T" in sun_long_time and "+05:30" in sun_long_time, f"Invalid Sunday long schedule: {sun_long_time}")
 
-    # 2b. Trending RSS XML parser + Channel performance brief + Karaoke ASS + WhatsApp formatting
+    # 2b. Trending RSS XML parser + Channel performance brief + Karaoke ASS + All Morning WhatsApp scenarios
     sample_rss = "<rss><channel><item><title>Daily Search Trends</title></item><item><title>NASA Webb Exoplanet</title></item></channel></rss>"
     _assert(_parse_rss_titles(sample_rss) == ["NASA Webb Exoplanet"], "RSS trending parser failed")
-    from automation.youtube_client import YouTubeClient
     perf = YouTubeClient.build_channel_performance_brief(
         [
             {
@@ -101,6 +105,12 @@ def run_self_audit(check_youtube: bool = False) -> dict[str, Any]:
         {"status": "scheduled", "video_type": "short", "title": "Test", "publish_at": "2026-12-26T17:00:00+05:30"}
     )
     _assert("Steps of Tomorrow" in wa_preview and callable(send_whatsapp_notification), "WhatsApp formatter invalid")
+    m_skip = format_morning_schedule_whatsapp_message(monday, [{"format": "short", "time_ist": "2027-01-04 17:00 IST", "title": "S"}], [])
+    m_both = format_morning_schedule_whatsapp_message(sunday, [], ["short", "long"])
+    m_long = format_morning_schedule_whatsapp_message(sunday, [{"format": "short", "time_ist": "2027-01-03 18:15 IST", "title": "S"}], ["long"])
+    m_short = format_morning_schedule_whatsapp_message(sunday, [{"format": "long", "time_ist": "2027-01-03 11:00 IST", "title": "L"}], ["short"])
+    _assert("नहीं बनाया जाएगा" in m_skip and "Short और Long दोनों" in m_both, "Morning WhatsApp skip/both failed")
+    _assert("सिर्फ़ एक नया *Long" in m_long and "सिर्फ़ एक नया *Short" in m_short, "Morning WhatsApp single-gap failed")
 
     # 3. Audio conditioning no-cut preservation + broadcast mix + QA positive/negative verification
     audit_dir = ROOT_DIR / "build_tmp" / "_self_audit"
@@ -316,8 +326,6 @@ def run_self_audit(check_youtube: bool = False) -> dict[str, Any]:
 
         yt_info: dict[str, Any] = {"checked": False}
         if check_youtube:
-            from .youtube_client import YouTubeClient, YouTubeCredentials
-
             yt = YouTubeClient(YouTubeCredentials.from_env())
             vids = yt.list_recent_videos(max_results=15)
             st = yt.analyze_channel_schedule(vids)

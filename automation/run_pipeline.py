@@ -11,7 +11,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from .config import IST, ROOT_DIR, STATE_FILE
+from .config import IST, NOTIFY_STATE_FILE, ROOT_DIR, STATE_FILE
 from .gemini_pipeline import (
     build_dialogue_and_subtitles,
     generate_episode_plan,
@@ -26,7 +26,11 @@ from .media_builder import (
     repair_bad_beat_visuals,
     verify_rendered_video,
 )
-from .notifier import format_production_whatsapp_message, send_whatsapp_notification
+from .notifier import (
+    format_morning_schedule_whatsapp_message,
+    format_production_whatsapp_message,
+    send_whatsapp_notification,
+)
 from .youtube_client import (
     ScheduleStatus,
     UploadLimitExceededError,
@@ -48,6 +52,24 @@ def _load_topic_history() -> list[dict[str, Any]]:
 def _save_topic_history(entries: list[dict[str, Any]]) -> None:
     STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
     STATE_FILE.write_text(json.dumps(entries[-100:], ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def _load_notify_state() -> dict[str, str]:
+    if not NOTIFY_STATE_FILE.exists():
+        return {"last_morning_date": "", "last_action": ""}
+    try:
+        data = json.loads(NOTIFY_STATE_FILE.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {"last_morning_date": "", "last_action": ""}
+    except Exception:
+        return {"last_morning_date": "", "last_action": ""}
+
+
+def _save_notify_state(today_str: str, action: str) -> None:
+    NOTIFY_STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
+    NOTIFY_STATE_FILE.write_text(
+        json.dumps({"last_morning_date": today_str, "last_action": action}, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
 
 
 def _format_chapter_ts(seconds: float) -> str:
@@ -106,9 +128,9 @@ def _decide_run_kinds(
 
     vids = today_videos or []
     is_sunday = today_ist.weekday() == 6
+    has_short = any(v.get("format") == "short" for v in vids)
+    has_long = any(v.get("format") == "long" for v in vids)
     if is_sunday:
-        has_short = any(v.get("format") == "short" for v in vids)
-        has_long = any(v.get("format") == "long" for v in vids)
         if force and has_short and has_long:
             return ["short", "long"]
         missing: list[str] = []
@@ -118,7 +140,7 @@ def _decide_run_kinds(
             missing.append("long")
         return missing
 
-    if vids and not force:
+    if has_short and not force:
         return []
     return ["short"]
 
@@ -515,6 +537,29 @@ def main() -> int:
     today_ist = sched_status.today_ist if sched_status is not None else datetime.now(IST).date()
     today_vids = sched_status.today_videos if sched_status is not None else []
     run_kinds = _decide_run_kinds(args.type, today_ist, args.topic, today_videos=today_vids, force=args.force)
+
+    # Send daily morning WhatsApp schedule report once per IST day across all scenarios
+    notify_state = _load_notify_state()
+    today_key = str(today_ist)
+    if not args.dry_run and not args.force and not args.topic.strip():
+        if notify_state.get("last_morning_date") != today_key:
+            morning_msg = format_morning_schedule_whatsapp_message(
+                today_ist=today_ist,
+                today_videos=today_vids,
+                run_kinds=run_kinds,
+                max_scheduled_date=sched_status.max_scheduled_date if sched_status else None,
+            )
+            action_tag = "skip_covered" if not run_kinds else f"produce_{'_'.join(run_kinds)}"
+            print(f"MORNING_REPORT_DISPATCH ({action_tag}):\n{morning_msg}")
+            wa_morning = send_whatsapp_notification(
+                morning_msg,
+                event=f"morning_{action_tag}",
+                metadata={"date": today_key, "run_kinds": run_kinds},
+            )
+            if wa_morning.get("sent"):
+                _save_notify_state(today_key, action_tag)
+        else:
+            print(f"MORNING_REPORT_ALREADY_SENT: {today_key} ({notify_state.get('last_action', '')})")
 
     if not run_kinds:
         covered_list = "\n".join(

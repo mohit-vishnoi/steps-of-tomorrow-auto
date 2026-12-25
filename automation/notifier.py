@@ -13,6 +13,63 @@ def _clean_phone(raw: str) -> str:
     return re.sub(r"[^\d]", "", raw or "")
 
 
+_WEEKDAYS_HI = ("सोमवार", "मंगलवार", "बुधवार", "गुरुवार", "शुक्रवार", "शनिवार", "रविवार")
+
+
+def format_morning_schedule_whatsapp_message(
+    today_ist: Any,
+    today_videos: list[dict[str, Any]],
+    run_kinds: list[str],
+    max_scheduled_date: Any = None,
+) -> str:
+    """Format the daily morning WhatsApp status covering Short/Long schedule availability and planned action."""
+    day_idx = today_ist.weekday() if hasattr(today_ist, "weekday") else 0
+    day_hi = _WEEKDAYS_HI[day_idx] if 0 <= day_idx < 7 else ""
+    is_sunday = day_idx == 6
+
+    shorts = [v for v in today_videos if v.get("format") == "short"]
+    longs = [v for v in today_videos if v.get("format") == "long"]
+
+    def _fmt_vid(v: dict[str, Any]) -> str:
+        fmt = str(v.get("format") or "?").upper()
+        tm = str(v.get("time_ist") or "").replace(f"{today_ist} ", "")
+        return f"• [{fmt}] `{tm}` — {v.get('title', '')}"
+
+    lines = [f"☀️ *Steps of Tomorrow — सुबह की रिपोर्ट* ({today_ist}, {day_hi})"]
+
+    if not run_kinds:
+        lines.append("✅ *आज के लिए वीडियो पहले से शेड्यूल/पब्लिश है:*")
+        for v in today_videos:
+            lines.append(_fmt_vid(v))
+        if is_sunday:
+            lines.append("🚫 *फैसला:* आज रविवार के Short और Long दोनों पूरे हैं, इसलिए आज कोई नया वीडियो नहीं बनाया जाएगा।")
+        else:
+            lines.append("🚫 *फैसला:* आज के लिए वीडियो पहले से तैयार है, इसलिए आज नया वीडियो नहीं बनाया जाएगा।")
+    elif "short" in run_kinds and "long" in run_kinds:
+        lines.append("⚠️ *आज के लिए न Short शेड्यूल है और न Long!*")
+        lines.append("🎬 *फैसला:* आज रविवार है और दोनों खाली हैं — आज मैं *Short और Long दोनों* नए वीडियो बनाऊँगा।")
+    elif run_kinds == ["long"]:
+        if shorts:
+            lines.append("✅ *आज के लिए Short वीडियो पहले से शेड्यूल है:*")
+            for v in shorts:
+                lines.append(_fmt_vid(v))
+        lines.append("⚠️ *Long वीडियो शेड्यूल नहीं है!*")
+        lines.append("🎬 *फैसला:* आज मैं सिर्फ़ एक नया *Long डॉक्यूमेंट्री* वीडियो बनाऊँगा।")
+    elif run_kinds == ["short"] and longs:
+        lines.append("✅ *आज के लिए Long वीडियो पहले से शेड्यूल है:*")
+        for v in longs:
+            lines.append(_fmt_vid(v))
+        lines.append("⚠️ *Short वीडियो शेड्यूल नहीं है!*")
+        lines.append("🎬 *फैसला:* आज मैं सिर्फ़ एक नया *Short* वीडियो बनाऊँगा।")
+    else:
+        lines.append("⚠️ *आज के लिए अभी कोई Short वीडियो शेड्यूल नहीं है!*")
+        lines.append("🎬 *फैसला:* आज मैं नया *Short* वीडियो बनाऊँगा और शेड्यूल करूँगा।")
+
+    if max_scheduled_date:
+        lines.append(f"📅 *चैनल शेड्यूल:* `{max_scheduled_date}` तक")
+    return "\n".join(lines)
+
+
 def format_production_whatsapp_message(info: dict[str, Any]) -> str:
     """Format a concise Hindi/English WhatsApp update for produced/scheduled videos."""
     status = str(info.get("status") or "scheduled")
