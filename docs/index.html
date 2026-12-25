@@ -3,403 +3,231 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Steps of Tomorrow — AI Creator Control Portal</title>
+  <title>Steps of Tomorrow — Creator Studio</title>
   <link rel="icon" type="image/png" href="./logo.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
-<body>
-  <a href="#main-content" class="skip-link">Skip to main content</a>
+<body data-page="overview">
+  <a href="#page-heading" class="skip-link">Skip to main heading</a>
   <div id="sr-announcer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
   <div id="sr-alert" class="sr-only" role="alert" aria-live="assertive" aria-atomic="true"></div>
 
-  <div class="bg-orb orb-1" aria-hidden="true"></div>
-  <div class="bg-orb orb-2" aria-hidden="true"></div>
-
-  <main id="main-content" tabindex="-1">
-    <!-- AUTHENTICATION VIEW -->
-    <section id="auth-view" class="auth-shell" aria-labelledby="auth-heading">
-      <div class="auth-card glass-card">
-        <div class="brand-lockup">
-          <img src="./logo.png" alt="Steps of Tomorrow channel logo" class="brand-logo" />
-          <div>
-            <h1 id="auth-heading">Steps of Tomorrow</h1>
-            <p class="muted">AI Creator Control Portal</p>
-          </div>
+  <!-- AUTHENTICATION VIEW (Shown when signed out) -->
+  <main id="auth-view" class="auth-shell">
+    <div class="card auth-card">
+      <div class="brand-lockup">
+        <img src="./logo.png" alt="Steps of Tomorrow channel logo" class="brand-logo" />
+        <div>
+          <h1 id="auth-heading" class="brand-title" tabindex="-1">Steps of Tomorrow</h1>
+          <p class="brand-sub">AI Creator Control Studio</p>
         </div>
-
-        <div class="auth-tabs" role="tablist" aria-label="Authentication options">
-          <button type="button" id="auth-tab-login" class="tab-btn active" role="tab" aria-selected="true" aria-controls="login-form" tabindex="0" data-auth-tab="login">Sign In</button>
-          <button type="button" id="auth-tab-signup" class="tab-btn" role="tab" aria-selected="false" aria-controls="signup-form" tabindex="-1" data-auth-tab="signup">Sign Up</button>
-          <button type="button" id="auth-tab-reset" class="tab-btn" role="tab" aria-selected="false" aria-controls="reset-form" tabindex="-1" data-auth-tab="reset">Reset Password</button>
-        </div>
-
-        <div id="auth-alert" class="alert-box hidden" role="alert" aria-live="assertive"></div>
-
-        <!-- Sign In Form -->
-        <form id="login-form" class="auth-form" role="tabpanel" aria-labelledby="auth-tab-login" novalidate>
-          <div class="field-group">
-            <label for="login-email">Email Address</label>
-            <input id="login-email" type="email" required placeholder="you@example.com" autocomplete="email" />
-          </div>
-          <div class="field-group">
-            <label for="login-password">Password</label>
-            <div class="input-with-toggle">
-              <input id="login-password" type="password" required placeholder="At least 8 characters" autocomplete="current-password" />
-              <button type="button" class="btn btn-ghost toggle-pw-btn" data-toggle-pw="login-password" aria-pressed="false" aria-label="Show password">Show</button>
-            </div>
-          </div>
-          <button type="submit" id="login-submit-btn" class="btn btn-primary full-width">Sign In to Portal</button>
-        </form>
-
-        <!-- Sign Up Form -->
-        <form id="signup-form" class="auth-form hidden" role="tabpanel" aria-labelledby="auth-tab-signup" hidden novalidate>
-          <div class="field-group">
-            <label for="signup-email">Channel Owner Email Address</label>
-            <input id="signup-email" type="email" required placeholder="you@example.com" autocomplete="email" aria-describedby="signup-email-hint" />
-            <p id="signup-email-hint" class="muted tiny">A 6-digit verification code will be sent to verify this email once.</p>
-          </div>
-          <div class="field-group">
-            <label for="signup-password">Create Password (minimum 8 characters)</label>
-            <div class="input-with-toggle">
-              <input id="signup-password" type="password" required minlength="8" autocomplete="new-password" />
-              <button type="button" class="btn btn-ghost toggle-pw-btn" data-toggle-pw="signup-password" aria-pressed="false" aria-label="Show password">Show</button>
-            </div>
-          </div>
-          <div class="field-group">
-            <label for="signup-confirm">Confirm Password</label>
-            <input id="signup-confirm" type="password" required minlength="8" autocomplete="new-password" />
-          </div>
-          <button type="submit" id="signup-submit-btn" class="btn btn-primary full-width">Send Verification Code &amp; Sign Up</button>
-        </form>
-
-        <!-- Verify Email OTP Form -->
-        <form id="verify-form" class="auth-form hidden" hidden novalidate>
-          <p class="otp-note">Enter the 6-digit verification code sent to <strong id="verify-email-label">your email</strong>:</p>
-          <div class="field-group">
-            <label for="verify-otp">6-Digit Verification Code</label>
-            <input id="verify-otp" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required placeholder="123456" autocomplete="one-time-code" />
-          </div>
-          <button type="submit" id="verify-submit-btn" class="btn btn-primary full-width">Verify Email &amp; Continue</button>
-          <button type="button" id="resend-verify-btn" class="btn btn-ghost full-width">Resend Verification Code</button>
-        </form>
-
-        <!-- Reset Password Form -->
-        <form id="reset-form" class="auth-form hidden" role="tabpanel" aria-labelledby="auth-tab-reset" hidden novalidate>
-          <div class="field-group">
-            <label for="reset-email">Registered Email Address</label>
-            <input id="reset-email" type="email" required placeholder="you@example.com" autocomplete="email" />
-          </div>
-          <div id="reset-step2" class="hidden" hidden>
-            <div class="field-group">
-              <label for="reset-otp">6-Digit Reset OTP Code</label>
-              <input id="reset-otp" type="text" inputmode="numeric" maxlength="6" placeholder="123456" autocomplete="one-time-code" />
-            </div>
-            <div class="field-group">
-              <label for="reset-new-password">New Password (minimum 8 characters)</label>
-              <input id="reset-new-password" type="password" minlength="8" autocomplete="new-password" />
-            </div>
-          </div>
-          <button type="submit" id="reset-submit-btn" class="btn btn-primary full-width">Send Password Reset Code</button>
-        </form>
       </div>
-    </section>
 
-    <!-- AUTHENTICATED PORTAL DASHBOARD -->
-    <div id="portal-view" class="portal-shell hidden" hidden>
-      <header class="topbar glass-card" role="banner">
-        <div class="brand-lockup">
-          <img src="./logo.png" alt="Steps of Tomorrow channel logo" class="brand-logo small" />
-          <div>
-            <h1 id="header-channel-title" class="header-title">Steps of Tomorrow</h1>
-            <p class="muted tiny" id="header-sync-time">Syncing live status...</p>
+      <div class="mode-switch">
+        <button type="button" id="auth-tab-login" class="mode-btn active" aria-pressed="true" data-auth-tab="login">Sign In</button>
+        <button type="button" id="auth-tab-signup" class="mode-btn" aria-pressed="false" data-auth-tab="signup">Sign Up</button>
+        <button type="button" id="auth-tab-reset" class="mode-btn" aria-pressed="false" data-auth-tab="reset">Reset Password</button>
+      </div>
+
+      <div id="auth-alert" class="alert-box hidden" hidden role="alert"></div>
+
+      <!-- Sign In Form -->
+      <form id="login-form" class="stack-form" novalidate>
+        <div class="field-group">
+          <label for="login-email">Email Address</label>
+          <input id="login-email" type="email" required placeholder="you@example.com" autocomplete="email" />
+        </div>
+        <div class="field-group">
+          <label for="login-password">Password</label>
+          <div class="input-row">
+            <input id="login-password" type="password" required placeholder="At least 8 characters" autocomplete="current-password" />
+            <button type="button" class="btn btn-secondary" data-toggle-pw="login-password" aria-pressed="false" aria-label="Show login password">Show</button>
           </div>
         </div>
+        <button type="submit" id="login-submit-btn" class="btn btn-primary full-width">Sign In to Studio</button>
+      </form>
 
-        <div class="topbar-actions">
-          <span id="today-status-pill" class="pill pill-info" role="status">Checking today's schedule...</span>
+      <!-- Sign Up Form -->
+      <form id="signup-form" class="stack-form hidden" hidden novalidate>
+        <div class="field-group">
+          <label for="signup-email">Channel Owner Email Address</label>
+          <input id="signup-email" type="email" required placeholder="you@example.com" autocomplete="email" aria-describedby="signup-email-hint" />
+          <p id="signup-email-hint" class="muted tiny">A 6-digit verification code will be sent to verify your email once.</p>
+        </div>
+        <div class="field-group">
+          <label for="signup-password">Create Password (minimum 8 characters)</label>
+          <div class="input-row">
+            <input id="signup-password" type="password" required minlength="8" autocomplete="new-password" />
+            <button type="button" class="btn btn-secondary" data-toggle-pw="signup-password" aria-pressed="false" aria-label="Show signup password">Show</button>
+          </div>
+        </div>
+        <div class="field-group">
+          <label for="signup-confirm">Confirm Password</label>
+          <input id="signup-confirm" type="password" required minlength="8" autocomplete="new-password" />
+        </div>
+        <button type="submit" id="signup-submit-btn" class="btn btn-primary full-width">Send Verification Code &amp; Sign Up</button>
+      </form>
+
+      <!-- Verify Email OTP Form -->
+      <form id="verify-form" class="stack-form hidden" hidden novalidate>
+        <p class="small">Enter the 6-digit verification code sent to <strong id="verify-email-label">your email</strong>:</p>
+        <div class="field-group">
+          <label for="verify-otp">6-Digit Verification Code</label>
+          <input id="verify-otp" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required placeholder="123456" autocomplete="one-time-code" />
+        </div>
+        <button type="submit" id="verify-submit-btn" class="btn btn-primary full-width">Verify Email &amp; Continue</button>
+        <button type="button" id="resend-verify-btn" class="btn btn-ghost full-width">Resend Verification Code</button>
+      </form>
+
+      <!-- Reset Password Form -->
+      <form id="reset-form" class="stack-form hidden" hidden novalidate>
+        <div class="field-group">
+          <label for="reset-email">Registered Email Address</label>
+          <input id="reset-email" type="email" required placeholder="you@example.com" autocomplete="email" />
+        </div>
+        <div id="reset-step2" class="stack-form hidden" hidden>
+          <div class="field-group">
+            <label for="reset-otp">6-Digit Reset OTP Code</label>
+            <input id="reset-otp" type="text" inputmode="numeric" maxlength="6" placeholder="123456" autocomplete="one-time-code" />
+          </div>
+          <div class="field-group">
+            <label for="reset-new-password">New Password (minimum 8 characters)</label>
+            <input id="reset-new-password" type="password" minlength="8" autocomplete="new-password" />
+          </div>
+        </div>
+        <button type="submit" id="reset-submit-btn" class="btn btn-primary full-width">Send Password Reset Code</button>
+      </form>
+    </div>
+  </main>
+
+  <!-- STUDIO OVERVIEW VIEW (Shown when authenticated) -->
+  <div id="portal-view" class="app-layout hidden" hidden>
+    <aside id="studio-sidebar" class="studio-sidebar">
+      <div class="brand-lockup">
+        <img src="./logo.png" alt="Steps of Tomorrow logo" class="brand-logo sm" />
+        <div>
+          <span class="brand-title" style="font-size:1.05rem;display:block" id="sidebar-channel-name">Steps of Tomorrow</span>
+          <span class="brand-sub" id="sidebar-user-email">Creator Studio</span>
+        </div>
+      </div>
+
+      <nav aria-label="Studio pages">
+        <ul class="sidebar-nav-list">
+          <li><a href="./index.html" class="nav-link" aria-current="page">Overview</a></li>
+          <li><a href="./assistant.html" class="nav-link">AI Assistant</a></li>
+          <li><a href="./create.html" class="nav-link">Create &amp; Schedule</a></li>
+          <li><a href="./videos.html" class="nav-link">Videos &amp; Player</a></li>
+          <li><a href="./analytics.html" class="nav-link">Analytics Studio</a></li>
+          <li><a href="./activity.html" class="nav-link">Activity &amp; Runs</a></li>
+        </ul>
+      </nav>
+
+      <div class="sidebar-footer">
+        <span id="today-status-pill" class="pill pill-info">Checking schedule...</span>
+        <button type="button" id="logout-btn" class="btn btn-ghost full-width">Sign Out</button>
+      </div>
+    </aside>
+
+    <div class="main-column">
+      <header class="studio-topbar">
+        <div class="topbar-left">
+          <button type="button" id="mobile-menu-btn" class="btn btn-secondary mobile-menu-btn" aria-expanded="false" aria-controls="studio-sidebar">Menu</button>
+          <div>
+            <h1 id="page-heading" class="page-h1" tabindex="-1">Studio Overview</h1>
+            <p class="muted tiny" id="header-sync-time" style="margin:2px 0 0">Syncing live studio metrics...</p>
+          </div>
+        </div>
+        <div class="topbar-right">
           <button type="button" id="refresh-btn" class="btn btn-secondary">Refresh Data</button>
-          <button type="button" id="logout-btn" class="btn btn-ghost">Sign Out</button>
+          <a href="./create.html" class="btn btn-primary">New Video</a>
         </div>
       </header>
 
-      <!-- Live Workflow Progress Banner -->
-      <section id="live-job-banner" class="live-banner glass-card hidden" hidden aria-live="polite" aria-labelledby="live-job-title">
-        <div class="live-banner-row">
+      <main class="page-content">
+        <div id="live-job-banner" class="card live-banner hidden" hidden>
+          <div class="live-banner-row">
+            <div>
+              <h2 id="live-job-title-text" class="section-heading">Workflow run in progress...</h2>
+              <p id="live-job-detail" class="muted small" style="margin:0"></p>
+            </div>
+            <div class="row-wrap">
+              <a id="live-job-link" href="#" target="_blank" rel="noopener" class="btn btn-secondary">View GitHub Run</a>
+              <button type="button" id="live-job-cancel-btn" class="btn btn-danger">Cancel Run</button>
+            </div>
+          </div>
+          <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" id="live-job-progressbar" aria-label="Estimated workflow progress">
+            <div id="live-job-bar" class="progress-fill" style="width: 50%"></div>
+          </div>
+        </div>
+
+        <div class="card hero-card">
           <div>
-            <h2 id="live-job-title" class="banner-heading">
-              <span class="pulse-dot" aria-hidden="true"></span>
-              <span id="live-job-title-text">Workflow run in progress...</span>
-            </h2>
-            <p id="live-job-detail" class="muted small"></p>
+            <h2 class="section-heading" id="overview-hero-title">Today's AI Production Status</h2>
+            <p class="muted small" id="overview-hero-desc" style="margin:0">Checking today's IST schedule and YouTube queue...</p>
           </div>
-          <div class="live-banner-actions">
-            <a id="live-job-link" href="#" target="_blank" rel="noopener" class="btn btn-secondary">View GitHub Run</a>
-            <button type="button" id="live-job-cancel-btn" class="btn btn-danger">Cancel Run</button>
+          <div class="row-wrap">
+            <a href="./assistant.html" class="btn btn-primary">Ask AI Assistant</a>
+            <a href="./create.html" class="btn btn-secondary">Create or Test Video</a>
           </div>
         </div>
-        <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" id="live-job-progressbar" aria-label="Estimated workflow progress">
-          <div id="live-job-bar" class="progress-fill" style="width: 50%"></div>
+
+        <div class="kpi-grid">
+          <div class="card card-pad">
+            <h2 class="kpi-label">Channel Subscribers &amp; Views</h2>
+            <div class="kpi-value" id="kpi-channel">--</div>
+            <p class="muted small" id="kpi-channel-sub" style="margin:0">Live via YouTube Data API v3</p>
+          </div>
+          <div class="card card-pad">
+            <h2 class="kpi-label">Will a Video Be Made Today?</h2>
+            <div class="kpi-value" id="kpi-today-decision">--</div>
+            <p class="muted small" id="kpi-today-sub" style="margin:0">Checking YouTube schedule...</p>
+          </div>
+          <div class="card card-pad">
+            <h2 class="kpi-label">YouTube Analytics (28 Days)</h2>
+            <div class="kpi-value" id="kpi-analytics">--</div>
+            <p class="muted small" id="kpi-analytics-sub" style="margin:0">Loading watch time and retention...</p>
+          </div>
         </div>
-      </section>
 
-      <!-- KPI Summary Cards -->
-      <section class="kpi-grid" aria-label="Channel Key Metrics">
-        <article class="kpi-card glass-card">
-          <h2 class="kpi-label">Channel Subscribers &amp; Views</h2>
-          <div class="kpi-value" id="kpi-channel">--</div>
-          <p class="muted small" id="kpi-channel-sub">Live via YouTube Data API v3</p>
-        </article>
-
-        <article class="kpi-card glass-card">
-          <h2 class="kpi-label">Will a Video Be Made Today?</h2>
-          <div class="kpi-value" id="kpi-today-decision">--</div>
-          <p class="muted small" id="kpi-today-sub">Inspecting YouTube schedule...</p>
-        </article>
-
-        <article class="kpi-card glass-card">
-          <h2 class="kpi-label">YouTube Analytics (Last 28 Days)</h2>
-          <div class="kpi-value" id="kpi-analytics">--</div>
-          <p class="muted small" id="kpi-analytics-sub">Loading watch time and retention...</p>
-        </article>
-      </section>
-
-      <!-- Main Section Tabs -->
-      <nav aria-label="Dashboard sections">
-        <div class="main-nav" role="tablist" aria-label="Creator portal tabs">
-          <button type="button" id="nav-tab-ai-control" class="nav-pill active" role="tab" aria-selected="true" aria-controls="tab-ai-control" tabindex="0" data-main-tab="ai-control">AI Chat &amp; Controls</button>
-          <button type="button" id="nav-tab-videos" class="nav-pill" role="tab" aria-selected="false" aria-controls="tab-videos" tabindex="-1" data-main-tab="videos">Test Player &amp; Videos</button>
-          <button type="button" id="nav-tab-updates" class="nav-pill" role="tab" aria-selected="false" aria-controls="tab-updates" tabindex="-1" data-main-tab="updates">Live Updates &amp; Runs</button>
-          <button type="button" id="nav-tab-analytics" class="nav-pill" role="tab" aria-selected="false" aria-controls="tab-analytics" tabindex="-1" data-main-tab="analytics">YouTube Analytics</button>
+        <div>
+          <h2 class="section-heading">Open Studio Workspace</h2>
+          <p class="muted small" style="margin:0 0 14px">Each feature now lives on its own clean, dedicated page.</p>
+          <div class="quick-grid">
+            <a href="./assistant.html" class="card-interactive">
+              <strong style="display:block;font-size:1.02rem;margin-bottom:4px">AI Assistant</strong>
+              <span class="muted small">Chat in English or Hindi, inspect live metrics, and command your workflow.</span>
+            </a>
+            <a href="./create.html" class="card-interactive">
+              <strong style="display:block;font-size:1.02rem;margin-bottom:4px">Create &amp; Schedule</strong>
+              <span class="muted small">Launch forced Shorts/Long videos, custom IST times, or test MP4 previews.</span>
+            </a>
+            <a href="./videos.html" class="card-interactive">
+              <strong style="display:block;font-size:1.02rem;margin-bottom:4px">Videos &amp; Test Player</strong>
+              <span class="muted small">Play generated test MP4 previews directly here or reschedule YouTube uploads.</span>
+            </a>
+            <a href="./analytics.html" class="card-interactive">
+              <strong style="display:block;font-size:1.02rem;margin-bottom:4px">Analytics Studio</strong>
+              <span class="muted small">Explore daily views charts, 7d vs 28d watch time, and top retention videos.</span>
+            </a>
+            <a href="./activity.html" class="card-interactive">
+              <strong style="display:block;font-size:1.02rem;margin-bottom:4px">Activity &amp; Runs</strong>
+              <span class="muted small">Read automated schedule alerts, GitHub Actions runs, and system health.</span>
+            </a>
+          </div>
         </div>
-      </nav>
 
-      <!-- TAB 1: AI CHAT & DIRECT WORKFLOW CONTROLS -->
-      <section id="tab-ai-control" class="tab-panel active grid-two" role="tabpanel" aria-labelledby="nav-tab-ai-control">
-        <article class="glass-card panel-box chat-box" aria-labelledby="chat-heading">
-          <div class="panel-head">
-            <div>
-              <h2 id="chat-heading">AI Channel Assistant</h2>
-              <p class="muted small">Ask in English or Hindi — replies automatically in your language and mirrors Telegram</p>
-            </div>
-            <button type="button" id="chat-reset-btn" class="btn btn-ghost">Reset Chat</button>
+        <div id="overview-upcoming-card" class="card card-pad">
+          <h2 class="section-heading">Next Scheduled Releases</h2>
+          <div id="overview-upcoming-list" class="list-stack" style="margin-top:12px">
+            <p class="muted small">Loading upcoming scheduled releases...</p>
           </div>
-
-          <div class="quick-chips" role="group" aria-label="Quick AI prompts">
-            <button type="button" class="chip" data-prompt="Will a video be produced today or is today already covered? Explain why.">Will a video run today?</button>
-            <button type="button" class="chip" data-prompt="Summarize my 7-day and 28-day YouTube Analytics, retention, and top performing videos.">Analytics summary</button>
-            <button type="button" class="chip" data-prompt="Create a test short video right now and send it to my Telegram and website player.">Create &amp; send test video</button>
-            <button type="button" class="chip" data-prompt="Check the status of my latest workflow run and tell me how much time remains.">Live workflow status</button>
-          </div>
-
-          <div id="chat-messages" class="chat-log" role="log" aria-live="polite" aria-relevant="additions" aria-label="AI assistant conversation history">
-            <article class="chat-msg assistant">
-              <h3 class="msg-meta">Steps of Tomorrow AI</h3>
-              <div class="msg-body">Hello! Ask any question about your channel, YouTube Analytics, or automation workflow, or give direct commands like "Make a test short and send it here" or "Force publish a Short immediately." I always reply in the language you write in.</div>
-            </article>
-          </div>
-
-          <form id="chat-form" class="chat-input-row">
-            <label for="chat-input" class="sr-only">Message AI assistant</label>
-            <input id="chat-input" type="text" required placeholder="Type a question or command in English or Hindi..." />
-            <button type="submit" id="chat-send-btn" class="btn btn-primary">Send</button>
-          </form>
-        </article>
-
-        <article class="glass-card panel-box" aria-labelledby="controls-heading">
-          <div class="panel-head">
-            <div>
-              <h2 id="controls-heading">Direct Workflow Controls</h2>
-              <p class="muted small">Force video production, send test previews, or publish immediately</p>
-            </div>
-          </div>
-
-          <form id="trigger-form" class="control-form">
-            <div class="grid-inputs">
-              <div class="field-group">
-                <label for="ctrl-video-type">Video Format</label>
-                <select id="ctrl-video-type">
-                  <option value="short">Short (9:16 Vertical — 2 to 3m)</option>
-                  <option value="long">Long Documentary (16:9)</option>
-                  <option value="auto">Auto (Sunday Dual / Weekday Short)</option>
-                </select>
-              </div>
-              <div class="field-group">
-                <label for="ctrl-publish-mode">Publish Mode</label>
-                <select id="ctrl-publish-mode">
-                  <option value="test_only">Test Video Only (Send to Website &amp; Telegram)</option>
-                  <option value="viral">Schedule at Auto Viral Time</option>
-                  <option value="now">Publish Public Immediately (Now)</option>
-                  <option value="custom">Schedule at Custom IST Time</option>
-                </select>
-              </div>
-            </div>
-
-            <div class="grid-inputs">
-              <div class="field-group">
-                <label for="ctrl-topic">Custom Topic (Optional)</label>
-                <input id="ctrl-topic" type="text" placeholder="Leave blank for AI trending topic selection" />
-              </div>
-              <div class="field-group">
-                <label for="ctrl-notify-lang">Automated Report Language</label>
-                <select id="ctrl-notify-lang">
-                  <option value="en">English (Match Website)</option>
-                  <option value="hi">Hindi (Pure Hindi)</option>
-                  <option value="auto">Auto (Keep Last Preference)</option>
-                </select>
-              </div>
-            </div>
-
-            <div id="ctrl-custom-time-wrap" class="grid-inputs hidden" hidden>
-              <div class="field-group">
-                <label for="ctrl-viral-time">Viral Time Override (HH:MM IST or auto)</label>
-                <input id="ctrl-viral-time" type="text" value="auto" placeholder="18:30" />
-              </div>
-              <div class="field-group">
-                <label for="ctrl-publish-at">Exact Schedule Time (ISO IST)</label>
-                <input id="ctrl-publish-at" type="text" placeholder="2026-12-26T18:30:00+05:30" />
-              </div>
-            </div>
-
-            <div class="checkbox-row">
-              <label class="inline-check" for="ctrl-force-run">
-                <input id="ctrl-force-run" type="checkbox" checked />
-                <span>Force creation even if today is already covered on YouTube</span>
-              </label>
-              <label class="inline-check" for="ctrl-send-tg">
-                <input id="ctrl-send-tg" type="checkbox" checked />
-                <span>Send rendered MP4 preview to Telegram and Website Player</span>
-              </label>
-            </div>
-
-            <div id="trigger-feedback" class="alert-box hidden" role="status" aria-live="polite"></div>
-
-            <button type="submit" id="trigger-submit-btn" class="btn btn-primary full-width">
-              Start Workflow Run (Estimated Time: 3 to 5 Minutes)
-            </button>
-          </form>
-
-          <div class="divider" aria-hidden="true"></div>
-          <div class="quick-actions-grid" role="group" aria-label="Quick maintenance actions">
-            <button type="button" id="btn-night-summary" class="btn btn-secondary">Send Daily Progress Report Now</button>
-            <button type="button" id="btn-self-audit" class="btn btn-secondary">Run Full QA Self-Audit</button>
-          </div>
-        </article>
-      </section>
-
-      <!-- TAB 2: TEST VIDEO PLAYER & YOUTUBE SCHEDULE MANAGEMENT -->
-      <section id="tab-videos" class="tab-panel hidden" hidden role="tabpanel" aria-labelledby="nav-tab-videos">
-        <article class="glass-card panel-box" aria-labelledby="test-player-heading">
-          <div class="panel-head">
-            <div>
-              <h2 id="test-player-heading" tabindex="-1">Test Video Preview Player</h2>
-              <p class="muted small">Watch generated test videos directly inside this page or download the MP4</p>
-            </div>
-          </div>
-          <div id="test-video-stage" class="video-stage hidden" hidden>
-            <video id="web-test-player" controls playsinline class="video-player" aria-label="Test video preview player"></video>
-            <div class="video-stage-meta">
-              <strong id="player-video-title"></strong>
-              <a id="player-download-link" href="#" download="steps-of-tomorrow-test.mp4" class="btn btn-secondary">Download MP4</a>
-            </div>
-          </div>
-          <div id="test-videos-list" class="list-stack" role="region" aria-label="Available test videos"></div>
-        </article>
-
-        <article class="glass-card panel-box" aria-labelledby="yt-videos-heading">
-          <div class="panel-head">
-            <div>
-              <h2 id="yt-videos-heading">YouTube Videos &amp; Schedule Controls</h2>
-              <p class="muted small">Publish scheduled private videos immediately or adjust scheduled release times</p>
-            </div>
-          </div>
-          <div class="table-wrap">
-            <table class="data-table" aria-describedby="yt-videos-heading">
-              <caption class="sr-only">Recent and scheduled YouTube videos with visibility status, publish time, metrics, and schedule controls</caption>
-              <thead>
-                <tr>
-                  <th scope="col">Title</th>
-                  <th scope="col">Status</th>
-                  <th scope="col">Time (IST)</th>
-                  <th scope="col">Views / Likes</th>
-                  <th scope="col">Actions</th>
-                </tr>
-              </thead>
-              <tbody id="youtube-videos-tbody">
-                <tr><td colspan="5" class="muted">Loading YouTube videos...</td></tr>
-              </tbody>
-            </table>
-          </div>
-        </article>
-      </section>
-
-      <!-- TAB 3: LIVE UPDATES FEED & WORKFLOW RUNS -->
-      <section id="tab-updates" class="tab-panel hidden grid-two" hidden role="tabpanel" aria-labelledby="nav-tab-updates">
-        <article class="glass-card panel-box" aria-labelledby="feed-heading">
-          <div class="panel-head">
-            <div>
-              <h2 id="feed-heading">Automated Updates Feed</h2>
-              <p class="muted small">Mirrors morning checks, production updates, night reports, and portal commands</p>
-            </div>
-          </div>
-          <div id="updates-feed-list" class="list-stack" role="feed" aria-label="Automated channel updates"></div>
-        </article>
-
-        <article class="glass-card panel-box" aria-labelledby="runs-heading">
-          <div class="panel-head">
-            <div>
-              <h2 id="runs-heading">GitHub Actions Workflow History</h2>
-              <p class="muted small">Live step tracking and run cancellation</p>
-            </div>
-          </div>
-          <div id="workflow-runs-list" class="list-stack" role="region" aria-label="Workflow run history"></div>
-
-          <div class="divider" aria-hidden="true"></div>
-          <div aria-labelledby="config-status-heading">
-            <h3 id="config-status-heading" class="kpi-label">Cloud Integration Health</h3>
-            <p class="muted tiny">Shows which backend services are connected (secret values are never exposed).</p>
-            <div id="config-status-pills" class="quick-chips" role="status" aria-live="polite" style="margin-top:8px"></div>
-            <details class="backend-config">
-              <summary>Update Missing Cloud Credentials Manually (Optional)</summary>
-              <form id="manual-secrets-form" class="control-form" style="margin-top:10px">
-                <div class="grid-inputs">
-                  <div class="field-group">
-                    <label for="sec-tg-tok">Telegram Bot Token (Optional)</label>
-                    <input id="sec-tg-tok" type="password" placeholder="Leave blank to keep existing" autocomplete="off" />
-                  </div>
-                  <div class="field-group">
-                    <label for="sec-gh-pat">GitHub Actions PAT (Optional)</label>
-                    <input id="sec-gh-pat" type="password" placeholder="Leave blank to keep existing" autocomplete="off" />
-                  </div>
-                  <div class="field-group">
-                    <label for="sec-gemini">Gemini API Key (Optional)</label>
-                    <input id="sec-gemini" type="password" placeholder="Leave blank to keep existing" autocomplete="off" />
-                  </div>
-                </div>
-                <div id="manual-secrets-alert" class="alert-box hidden" role="status" aria-live="polite"></div>
-                <button type="submit" id="manual-secrets-btn" class="btn btn-secondary">Save Entered Credentials</button>
-              </form>
-            </details>
-          </div>
-        </article>
-      </section>
-
-      <!-- TAB 4: YOUTUBE ANALYTICS DETAILS -->
-      <section id="tab-analytics" class="tab-panel hidden" hidden role="tabpanel" aria-labelledby="nav-tab-analytics">
-        <article class="glass-card panel-box" aria-labelledby="analytics-heading">
-          <div class="panel-head">
-            <div>
-              <h2 id="analytics-heading">YouTube Analytics API v2 Report</h2>
-              <p class="muted small">Views, watch time minutes, average view duration, retention percentage, and subscriber growth</p>
-            </div>
-          </div>
-          <div id="analytics-detail-body" class="list-stack"></div>
-        </article>
-      </section>
+        </div>
+      </main>
     </div>
-  </main>
+  </div>
 
   <script src="./app.js"></script>
 </body>

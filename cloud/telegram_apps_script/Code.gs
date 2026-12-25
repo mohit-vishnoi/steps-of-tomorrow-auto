@@ -17,6 +17,7 @@
  */
 
 var DEFAULT_GITHUB_REPO = "mohit-vishnoi/steps-of-tomorrow-auto";
+var DEFAULT_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbwzEZjWLDEgq_Yu5knX8-CsQPbpY7PCkaR1fCKvsQHkv7Qjgnc-FGgqee80wVeuwys1/exec";
 var WORKFLOW_FILENAME = "auto-video.yml";
 var GEMINI_TEXT_MODELS = [
   "gemini-3.5-flash-lite",
@@ -51,6 +52,7 @@ function doGet() {
 }
 
 function doPost(e) {
+  var isTelegram = false;
   try {
     if (!e || !e.postData || !e.postData.contents) {
       return jsonOut_({ ok: false, error: "Empty request body." });
@@ -63,22 +65,29 @@ function doPost(e) {
     }
 
     // 2. Telegram Bot Webhook updates
-    if (payload && (payload.update_id !== undefined || payload.message || payload.edited_message)) {
-      var updateId = String(payload.update_id || "");
-      if (updateId) {
-        var cache = CacheService.getScriptCache();
-        if (cache.get("upd_" + updateId)) {
-          return ContentService.createTextOutput("OK");
-        }
-        cache.put("upd_" + updateId, "1", 600);
-      }
+    if (payload && (payload.update_id !== undefined || payload.message || payload.edited_message || payload.callback_query)) {
+      isTelegram = true;
       processTelegramUpdate_(payload);
-      return ContentService.createTextOutput("OK");
+      return;
     }
 
+    recordTgDebug_({
+      ts_ist: Utilities.formatDate(new Date(), "Asia/Kolkata", "HH:mm:ss"),
+      status: "unsupported_payload",
+      keys: payload ? Object.keys(payload).slice(0, 6) : []
+    });
     return jsonOut_({ ok: false, error: "Unsupported request payload." });
   } catch (err) {
-    console.error("doPost error: " + (err && err.stack ? err.stack : err));
+    var msgErr = String(err && err.stack ? err.stack : err).slice(0, 240);
+    console.error("doPost error: " + msgErr);
+    if (isTelegram) {
+      recordTgDebug_({
+        ts_ist: Utilities.formatDate(new Date(), "Asia/Kolkata", "HH:mm:ss"),
+        status: "dopost_tg_exception",
+        err: msgErr
+      });
+      return;
+    }
     return jsonOut_({ ok: false, error: String(err) });
   }
 }
@@ -89,26 +98,68 @@ function registerTelegramWebhook() {
   return result;
 }
 
-function syncTelegramWebhookInternal_() {
+function syncTelegramWebhookInternal_(dropPending) {
   var props = PropertiesService.getScriptProperties();
   var token = (props.getProperty("TELEGRAM_BOT_TOKEN") || "").trim();
   if (!token) return { ok: false, error: "TELEGRAM_BOT_TOKEN missing" };
-  var webUrl = "";
-  try {
-    webUrl = ScriptApp.getService().getUrl() || "";
-  } catch (e) {}
-  if (!webUrl) {
-    webUrl = (props.getProperty("WEB_APP_URL") || "").trim();
+  var webUrl = (props.getProperty("WEB_APP_URL") || "").trim();
+  if (!webUrl || webUrl.slice(-5) !== "/exec") {
+    try {
+      var svcUrl = ScriptApp.getService().getUrl() || "";
+      if (svcUrl.slice(-5) === "/exec") webUrl = svcUrl;
+    } catch (e) {}
   }
-  if (!webUrl) return { ok: false, error: "Web App URL unavailable" };
+  if (!webUrl || webUrl.slice(-5) !== "/exec") {
+    webUrl = DEFAULT_WEB_APP_URL;
+  }
 
+  var body = { url: webUrl, allowed_updates: ["message", "edited_message", "callback_query"] };
+  if (dropPending) body.drop_pending_updates = true;
   var resp = UrlFetchApp.fetch("https://api.telegram.org/bot" + token + "/setWebhook", {
     method: "post",
     contentType: "application/json",
-    payload: JSON.stringify({ url: webUrl, allowed_updates: ["message"] }),
+    payload: JSON.stringify(body),
     muteHttpExceptions: true
   });
-  return { ok: resp.getResponseCode() === 200, status: resp.getResponseCode(), body: resp.getContentText().slice(0, 260) };
+  return {
+    ok: resp.getResponseCode() === 200,
+    url_tail: webUrl.slice(-32),
+    status: resp.getResponseCode(),
+    body: resp.getContentText().slice(0, 260)
+  };
+}
+
+function clearPendingWebhookQueueAndReset() {
+  var res = syncTelegramWebhookInternal_(true);
+  console.log("WEBHOOK_RESET_DROP_PENDING: " + JSON.stringify(res));
+  return res;
+}
+
+function debugTelegramWebhook() {
+  var props = PropertiesService.getScriptProperties();
+  var token = (props.getProperty("TELEGRAM_BOT_TOKEN") || "").trim();
+  var allowed = (props.getProperty("ALLOWED_CHAT_ID") || "").trim();
+  if (!token) {
+    console.log("DEBUG_ERR: TELEGRAM_BOT_TOKEN missing");
+    return;
+  }
+  var meResp = UrlFetchApp.fetch("https://api.telegram.org/bot" + token + "/getMe", { muteHttpExceptions: true });
+  var whResp = UrlFetchApp.fetch("https://api.telegram.org/bot" + token + "/getWebhookInfo", { muteHttpExceptions: true });
+  var meJson = {};
+  var whJson = {};
+  try { meJson = JSON.parse(meResp.getContentText()).result || {}; } catch (e) {}
+  try { whJson = JSON.parse(whResp.getContentText()).result || {}; } catch (e) {}
+  console.log("BOT_ME: id=" + (meJson.id || "") + " username=@" + (meJson.username || "") + " me_http=" + meResp.getResponseCode());
+  console.log("ALLOWED_CHAT_ID: " + allowed);
+  console.log("WEBHOOK_INFO: " + JSON.stringify({
+    url_tail: String(whJson.url || "").slice(-32),
+    pending_update_count: whJson.pending_update_count || 0,
+    last_error_date_ist: whJson.last_error_date ? fmtIst_(new Date(whJson.last_error_date * 1000).toISOString()) : "",
+    last_error_message: whJson.last_error_message || "",
+    max_connections: whJson.max_connections || 0,
+    allowed_updates: whJson.allowed_updates || []
+  }));
+  console.log("TG_LAST_DEBUG: " + (props.getProperty("TG_LAST_DEBUG") || "[]"));
 }
 
 function clearTelegramWebhook() {
@@ -675,59 +726,194 @@ function fetchUnifiedNotificationFeed_() {
  * TELEGRAM BOT & SHARED RESEARCH/CONTROL AGENT
  * ========================================================================== */
 
+function recordTgDebug_(entry) {
+  try {
+    var props = PropertiesService.getScriptProperties();
+    var arr = [];
+    try {
+      arr = JSON.parse(props.getProperty("TG_LAST_DEBUG") || "[]") || [];
+      if (!Array.isArray(arr)) arr = [];
+    } catch (e) { arr = []; }
+    arr.unshift(entry);
+    props.setProperty("TG_LAST_DEBUG", JSON.stringify(arr.slice(0, 8)));
+  } catch (e) {}
+}
+
+function transcribeTelegramAudio_(token, fileId, mimeType) {
+  try {
+    var props = PropertiesService.getScriptProperties();
+    var apiKey = (props.getProperty("GEMINI_API_KEY") || "").trim();
+    if (!apiKey || !fileId) return "";
+    var infoResp = UrlFetchApp.fetch(
+      "https://api.telegram.org/bot" + token + "/getFile?file_id=" + encodeURIComponent(fileId),
+      { muteHttpExceptions: true }
+    );
+    var infoJson = JSON.parse(infoResp.getContentText());
+    if (!infoJson.ok || !infoJson.result || !infoJson.result.file_path) return "";
+    var binResp = UrlFetchApp.fetch(
+      "https://api.telegram.org/file/bot" + token + "/" + infoJson.result.file_path,
+      { muteHttpExceptions: true }
+    );
+    if (binResp.getResponseCode() !== 200) return "";
+    var b64 = Utilities.base64Encode(binResp.getBlob().getBytes());
+    for (var i = 0; i < GEMINI_TEXT_MODELS.length; i++) {
+      try {
+        var gResp = UrlFetchApp.fetch(
+          "https://generativelanguage.googleapis.com/v1beta/models/" + GEMINI_TEXT_MODELS[i] + ":generateContent",
+          {
+            method: "post",
+            headers: { "x-goog-api-key": apiKey },
+            contentType: "application/json",
+            payload: JSON.stringify({
+              contents: [{
+                parts: [
+                  { inlineData: { mimeType: mimeType || "audio/ogg", data: b64 } },
+                  { text: "Transcribe this Hindi/English/Hinglish voice message accurately word for word. Return only the spoken words." }
+                ]
+              }]
+            }),
+            muteHttpExceptions: true
+          }
+        );
+        if (gResp.getResponseCode() >= 200 && gResp.getResponseCode() < 300) {
+          var gJson = JSON.parse(gResp.getContentText());
+          var cand = (gJson.candidates && gJson.candidates[0] && gJson.candidates[0].content && gJson.candidates[0].content.parts) || [];
+          var txt = cand.map(function (p) { return p.text || ""; }).join(" ").trim();
+          if (txt) return txt;
+        }
+      } catch (e) {}
+    }
+  } catch (err) {
+    console.error("transcribeTelegramAudio_ err: " + err);
+  }
+  return "";
+}
+
 function processTelegramUpdate_(update) {
+  var startedMs = Date.now();
   var props = PropertiesService.getScriptProperties();
   var token = (props.getProperty("TELEGRAM_BOT_TOKEN") || "").trim();
   var allowedRaw = (props.getProperty("ALLOWED_CHAT_ID") || "").trim();
-  var msg = update.message || update.edited_message;
-  if (!token || !msg || !msg.chat || !msg.text) return;
+  var updateId = String((update && update.update_id) || "");
+  var msg = update.message || update.edited_message || (update.callback_query && update.callback_query.message);
+  var msgType = msg ? (msg.text ? "text" : (msg.voice ? "voice" : (msg.audio ? "audio" : (msg.caption ? "caption" : "other")))) : "none";
+  var chatId = msg && msg.chat ? String(msg.chat.id || "").trim() : "";
 
-  var chatId = String(msg.chat.id || "").trim();
-  var allowed = allowedRaw.split(",").map(function (s) { return s.trim(); }).filter(Boolean);
-  if (allowed.length > 0 && allowed.indexOf(chatId) === -1) {
-    return;
-  }
+  var dbg = {
+    ts_ist: Utilities.formatDate(new Date(), "Asia/Kolkata", "HH:mm:ss"),
+    update_id: updateId,
+    chat_id: chatId,
+    allowed: allowedRaw,
+    msg_type: msgType,
+    status: "init"
+  };
 
-  var text = String(msg.text || "").trim();
-  if (!text) return;
-
-  if (text.toLowerCase() === "/reset" || text.toLowerCase() === "/new") {
-    props.deleteProperty("prev_int_" + chatId);
-    sendTelegramMessage_(token, chatId, "पिछली बातचीत रीसेट हो गई है। अब आप चैनल के बारे में नया सवाल पूछ सकते हैं या वीडियो बनाने का निर्देश दे सकते हैं।");
-    return;
-  }
-
-  if (text.toLowerCase() === "/start") {
-    sendTelegramMessage_(
-      token,
-      chatId,
-      "नमस्ते! मैं आपके 'Steps of Tomorrow' चैनल का AI सहायक हूँ। आप मुझसे व्यूज़, वॉच टाइम, एनालिटिक्स व 'क्या आज वीडियो बनेगी?' पूछ सकते हैं, और 'टेस्टिंग वीडियो बनाकर भेजो' या 'आज ज़बरदस्ती शॉर्ट वीडियो बनाकर वायरल/तुरंत टाइम पर पब्लिश करो' जैसे आदेश भी दे सकते हैं।"
-    );
-    return;
-  }
-
+  var lock = null;
+  var gotLock = false;
   try {
-    UrlFetchApp.fetch("https://api.telegram.org/bot" + token + "/sendChatAction", {
-      method: "post",
-      contentType: "application/json",
-      payload: JSON.stringify({ chat_id: chatId, action: "typing" }),
-      muteHttpExceptions: true
-    });
-  } catch (e) {}
+    if (!token || !msg || !chatId) {
+      dbg.status = !token ? "no_token" : "no_msg_or_chat";
+      return;
+    }
 
-  try {
-    var prevId = props.getProperty("prev_int_" + chatId) || "";
-    var result = askGeminiResearchAgent_(text, prevId);
-    if (result.interactionId) {
-      props.setProperty("prev_int_" + chatId, result.interactionId);
+    var allowed = allowedRaw.split(",").map(function (s) { return s.trim(); }).filter(Boolean);
+    if (allowed.length > 0 && allowed.indexOf(chatId) === -1) {
+      dbg.status = "unauthorized_chat";
+      console.log("TG_UNAUTHORIZED chat_id=" + chatId + " allowed=" + allowedRaw);
+      return;
     }
-    if (result.toolsUsed && (result.toolsUsed.indexOf("trigger_video_workflow") !== -1 || result.toolsUsed.indexOf("update_youtube_video_schedule") !== -1)) {
-      appendWebActivityLog_("Telegram AI कमांड चलाया गया", text + "\n\n" + result.answer.slice(0, 350), "telegram_ai_command");
+
+    lock = LockService.getScriptLock();
+    gotLock = lock.tryLock(5000);
+    dbg.got_lock = gotLock;
+    var cache = CacheService.getScriptCache();
+    if (updateId && cache.get("tg_done_" + updateId)) {
+      dbg.status = "cache_hit_done";
+      return;
     }
-    sendTelegramMessage_(token, chatId, result.answer);
-  } catch (err) {
-    console.error("Agent error: " + err);
-    sendTelegramMessage_(token, chatId, "क्षमा करें, अभी चैनल डेटा या कमांड चलाने में अस्थायी समस्या आई: " + String(err).slice(0, 180));
+
+    var text = String(msg.text || msg.caption || (update.callback_query && update.callback_query.data) || "").trim();
+    if (!text && (msg.voice || msg.audio)) {
+      var mediaObj = msg.voice || msg.audio;
+      try {
+        UrlFetchApp.fetch("https://api.telegram.org/bot" + token + "/sendChatAction", {
+          method: "post",
+          contentType: "application/json",
+          payload: JSON.stringify({ chat_id: chatId, action: "typing" }),
+          muteHttpExceptions: true
+        });
+      } catch (e) {}
+      text = transcribeTelegramAudio_(token, mediaObj.file_id, mediaObj.mime_type || "audio/ogg");
+      dbg.voice_transcribed = Boolean(text);
+    }
+
+    if (!text) {
+      var sNon = sendTelegramMessage_(token, chatId, "कृपया अपना सवाल टेक्स्ट या वॉइस मैसेज में भेजें।");
+      if (updateId && sNon.ok) cache.put("tg_done_" + updateId, "1", 600);
+      dbg.status = "non_text_prompted";
+      dbg.send = sNon;
+      return;
+    }
+
+    if (text.toLowerCase() === "/reset" || text.toLowerCase() === "/new") {
+      props.deleteProperty("prev_int_" + chatId);
+      var sReset = sendTelegramMessage_(token, chatId, "पिछली बातचीत रीसेट हो गई है। अब आप चैनल के बारे में नया सवाल पूछ सकते हैं या वीडियो बनाने का निर्देश दे सकते हैं।");
+      if (updateId && sReset.ok) cache.put("tg_done_" + updateId, "1", 600);
+      dbg.status = "reset_ok";
+      dbg.send = sReset;
+      return;
+    }
+
+    if (text.toLowerCase() === "/start") {
+      var sStart = sendTelegramMessage_(
+        token,
+        chatId,
+        "नमस्ते! मैं आपके 'Steps of Tomorrow' चैनल का AI सहायक हूँ। आप मुझसे व्यूज़, वॉच टाइम, एनालिटिक्स व 'क्या आज वीडियो बनेगी?' पूछ सकते हैं, और 'टेस्टिंग वीडियो बनाकर भेजो' या 'आज ज़बरदस्ती शॉर्ट वीडियो बनाकर वायरल/तुरंत टाइम पर पब्लिश करो' जैसे आदेश भी दे सकते हैं।"
+      );
+      if (updateId && sStart.ok) cache.put("tg_done_" + updateId, "1", 600);
+      dbg.status = "start_ok";
+      dbg.send = sStart;
+      return;
+    }
+
+    try {
+      UrlFetchApp.fetch("https://api.telegram.org/bot" + token + "/sendChatAction", {
+        method: "post",
+        contentType: "application/json",
+        payload: JSON.stringify({ chat_id: chatId, action: "typing" }),
+        muteHttpExceptions: true
+      });
+    } catch (e) {}
+
+    try {
+      var prevId = props.getProperty("prev_int_" + chatId) || "";
+      var result = askGeminiResearchAgent_(text, prevId);
+      if (result.interactionId) {
+        props.setProperty("prev_int_" + chatId, result.interactionId);
+      }
+      if (result.toolsUsed && (result.toolsUsed.indexOf("trigger_video_workflow") !== -1 || result.toolsUsed.indexOf("update_youtube_video_schedule") !== -1)) {
+        appendWebActivityLog_("Telegram AI कमांड चलाया गया", text + "\n\n" + result.answer.slice(0, 350), "telegram_ai_command");
+      }
+      var sAns = sendTelegramMessage_(token, chatId, result.answer);
+      if (updateId && sAns.ok) cache.put("tg_done_" + updateId, "1", 600);
+      dbg.status = sAns.ok ? "replied_ok" : "send_failed";
+      dbg.model = result.model;
+      dbg.tools = result.toolsUsed;
+      dbg.send = sAns;
+    } catch (err) {
+      console.error("Agent error: " + err);
+      var sErr = sendTelegramMessage_(token, chatId, "क्षमा करें, अभी चैनल डेटा या कमांड चलाने में अस्थायी समस्या आई: " + String(err).slice(0, 180));
+      if (updateId && sErr.ok) cache.put("tg_done_" + updateId, "1", 600);
+      dbg.status = "agent_err";
+      dbg.err = String(err).slice(0, 200);
+      dbg.send = sErr;
+    }
+  } finally {
+    dbg.dur_ms = Date.now() - startedMs;
+    recordTgDebug_(dbg);
+    if (gotLock && lock) {
+      try { lock.releaseLock(); } catch (e) {}
+    }
   }
 }
 
@@ -1561,6 +1747,9 @@ function markdownToTelegramHtml_(text) {
 function sendTelegramMessage_(token, chatId, text) {
   var url = "https://api.telegram.org/bot" + token + "/sendMessage";
   var htmlBody = markdownToTelegramHtml_(text);
+  var lastOk = false;
+  var lastCode = 0;
+  var lastErr = "";
   for (var i = 0; i < htmlBody.length; i += 3900) {
     var chunk = htmlBody.slice(i, i + 3900);
     var resp = UrlFetchApp.fetch(url, {
@@ -1569,14 +1758,26 @@ function sendTelegramMessage_(token, chatId, text) {
       payload: JSON.stringify({ chat_id: chatId, text: chunk, parse_mode: "HTML", disable_web_page_preview: true }),
       muteHttpExceptions: true
     });
-    if (resp.getResponseCode() < 200 || resp.getResponseCode() >= 300) {
-      UrlFetchApp.fetch(url, {
+    lastCode = resp.getResponseCode();
+    if (lastCode >= 200 && lastCode < 300) {
+      lastOk = true;
+    } else {
+      lastErr = resp.getContentText().slice(0, 160);
+      console.error("TG_SEND_HTML_ERR " + lastCode + " " + lastErr);
+      var r2 = UrlFetchApp.fetch(url, {
         method: "post",
         contentType: "application/json",
         payload: JSON.stringify({ chat_id: chatId, text: String(text).slice(0, 4000), disable_web_page_preview: true }),
         muteHttpExceptions: true
       });
+      lastCode = r2.getResponseCode();
+      lastOk = lastCode >= 200 && lastCode < 300;
+      if (!lastOk) {
+        lastErr = r2.getContentText().slice(0, 160);
+        console.error("TG_SEND_PLAIN_ERR " + lastCode + " " + lastErr);
+      }
       break;
     }
   }
+  return { ok: lastOk, code: lastCode, err: lastErr };
 }

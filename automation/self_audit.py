@@ -463,17 +463,23 @@ def run_self_audit(check_youtube: bool = False) -> dict[str, Any]:
         feed_test_path = audit_dir / "test_feed.json"
         feed_rows = _record_notification_feed("Steps of Tomorrow परीक्षण सूचना", event="audit_test", feed_path=feed_test_path)
         _assert(len(feed_rows) == 1 and feed_rows[0]["event"] == "audit_test" and feed_test_path.exists(), "Notification feed persistence failed")
-        for web_file in ("index.html", "styles.css", "app.js", "logo.png"):
+        for web_file in ("index.html", "assistant.html", "create.html", "videos.html", "analytics.html", "activity.html", "styles.css", "app.js", "logo.png"):
             _assert((ROOT_DIR / "docs" / web_file).exists(), f"Missing GitHub Pages asset: docs/{web_file}")
-        index_html = (ROOT_DIR / "docs" / "index.html").read_text(encoding="utf-8")
-        for req_marker in ('lang="en"', 'class="skip-link"', 'role="tablist"', 'role="tabpanel"', 'role="log"', 'aria-live="polite"', 'scope="col"'):
-            _assert(req_marker in index_html, f"Missing accessibility marker {req_marker} in docs/index.html")
+        for page_name in ("index.html", "assistant.html", "create.html", "videos.html", "analytics.html", "activity.html"):
+            pg_html = (ROOT_DIR / "docs" / page_name).read_text(encoding="utf-8")
+            for req_marker in ('lang="en"', 'class="skip-link"', 'aria-live="polite"', 'aria-current="page"', 'id="page-heading"'):
+                _assert(req_marker in pg_html, f"Missing multi-page accessibility marker {req_marker} in docs/{page_name}")
+            for bad_trap in ('id="main-content" tabindex="-1"', 'role="tabpanel"', 'role="log"', 'role="feed"', 'backend-url-input', 'save-backend-btn', 'Backend Connection Settings'):
+                _assert(bad_trap not in pg_html, f"Found TalkBack container trap or removed backend UI {bad_trap} in docs/{page_name}")
+        for table_page in ("videos.html", "analytics.html"):
+            tbl_html = (ROOT_DIR / "docs" / table_page).read_text(encoding="utf-8")
+            _assert('scope="col"' in tbl_html, f"Missing table scope=col in docs/{table_page}")
+        styles_css = (ROOT_DIR / "docs" / "styles.css").read_text(encoding="utf-8")
+        _assert("backdrop-filter" not in styles_css and ".bg-orb" not in styles_css, "Found Android WebView backdrop-filter or orb overlay in docs/styles.css")
         code_gs = (ROOT_DIR / "cloud" / "telegram_apps_script" / "Code.gs").read_text(encoding="utf-8")
-        _assert("notify_lang" in code_gs and "LANGUAGE MIRRORING" in code_gs and "setup_sync_config" in code_gs, "Apps Script Code.gs missing notify_lang / language mirroring / sync")
+        _assert("notify_lang" in code_gs and "LANGUAGE MIRRORING" in code_gs and "setup_sync_config" in code_gs and "DEFAULT_WEB_APP_URL" in code_gs, "Apps Script Code.gs missing notify_lang / sync / DEFAULT_WEB_APP_URL")
         app_js = (ROOT_DIR / "docs" / "app.js").read_text(encoding="utf-8")
         _assert('https://script.google.com/macros/s/' in app_js and '/exec";' in app_js, "docs/app.js missing pre-configured Apps Script /exec endpoint")
-        for removed_marker in ("backend-url-input", "save-backend-btn", "Backend Connection Settings"):
-            _assert(removed_marker not in index_html, f"Found removed backend config UI marker in docs/index.html: {removed_marker}")
         for removed_js in ("backend-url-input", "save-backend-btn", "STORAGE_API_KEY", "updateBackendStatusHint"):
             _assert(removed_js not in app_js, f"Found removed backend config JS marker in docs/app.js: {removed_js}")
         en_morning = format_morning_schedule_message(monday, [{"format": "short", "time_ist": "2027-01-04 17:00 IST", "title": "S"}], [], lang="en")

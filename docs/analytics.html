@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Analytics Studio — Steps of Tomorrow Studio</title>
+  <link rel="icon" type="image/png" href="./logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body data-page="analytics">
+  <a href="#page-heading" class="skip-link">Skip to main heading</a>
+  <div id="sr-announcer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+  <div id="sr-alert" class="sr-only" role="alert" aria-live="assertive" aria-atomic="true"></div>
+
+  <div id="portal-view" class="app-layout hidden" hidden>
+    <aside id="studio-sidebar" class="studio-sidebar">
+      <div class="brand-lockup">
+        <img src="./logo.png" alt="Steps of Tomorrow logo" class="brand-logo sm" />
+        <div>
+          <span class="brand-title" style="font-size:1.05rem;display:block" id="sidebar-channel-name">Steps of Tomorrow</span>
+          <span class="brand-sub" id="sidebar-user-email">Creator Studio</span>
+        </div>
+      </div>
+
+      <nav aria-label="Studio pages">
+        <ul class="sidebar-nav-list">
+          <li><a href="./index.html" class="nav-link">Overview</a></li>
+          <li><a href="./assistant.html" class="nav-link">AI Assistant</a></li>
+          <li><a href="./create.html" class="nav-link">Create &amp; Schedule</a></li>
+          <li><a href="./videos.html" class="nav-link">Videos &amp; Player</a></li>
+          <li><a href="./analytics.html" class="nav-link" aria-current="page">Analytics Studio</a></li>
+          <li><a href="./activity.html" class="nav-link">Activity &amp; Runs</a></li>
+        </ul>
+      </nav>
+
+      <div class="sidebar-footer">
+        <span id="today-status-pill" class="pill pill-info">Checking schedule...</span>
+        <button type="button" id="logout-btn" class="btn btn-ghost full-width">Sign Out</button>
+      </div>
+    </aside>
+
+    <div class="main-column">
+      <header class="studio-topbar">
+        <div class="topbar-left">
+          <button type="button" id="mobile-menu-btn" class="btn btn-secondary mobile-menu-btn" aria-expanded="false" aria-controls="studio-sidebar">Menu</button>
+          <div>
+            <h1 id="page-heading" class="page-h1" tabindex="-1">YouTube Analytics Studio</h1>
+            <p class="muted tiny" id="header-sync-time" style="margin:2px 0 0">YouTube Analytics API v2 performance, retention, and daily trends</p>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <button type="button" id="refresh-btn" class="btn btn-secondary">Refresh Analytics</button>
+        </div>
+      </header>
+
+      <main class="page-content">
+        <div id="live-job-banner" class="card live-banner hidden" hidden>
+          <div class="live-banner-row">
+            <div>
+              <h2 id="live-job-title-text" class="section-heading">Workflow run in progress...</h2>
+              <p id="live-job-detail" class="muted small" style="margin:0"></p>
+            </div>
+            <div class="row-wrap">
+              <a id="live-job-link" href="#" target="_blank" rel="noopener" class="btn btn-secondary">View GitHub Run</a>
+              <button type="button" id="live-job-cancel-btn" class="btn btn-danger">Cancel Run</button>
+            </div>
+          </div>
+          <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" id="live-job-progressbar" aria-label="Estimated workflow progress">
+            <div id="live-job-bar" class="progress-fill" style="width: 50%"></div>
+          </div>
+        </div>
+
+        <div id="analytics-kpis" class="kpi-grid">
+          <div class="card card-pad">
+            <h2 class="kpi-label">Views (Last 28 Days)</h2>
+            <div class="kpi-value" id="an-views-28">--</div>
+            <p class="muted small" id="an-views-7" style="margin:0">Loading 7-day comparison...</p>
+          </div>
+          <div class="card card-pad">
+            <h2 class="kpi-label">Watch Time (Last 28 Days)</h2>
+            <div class="kpi-value" id="an-watch-28">--</div>
+            <p class="muted small" id="an-watch-7" style="margin:0">Loading minutes watched...</p>
+          </div>
+          <div class="card card-pad">
+            <h2 class="kpi-label">Average Retention &amp; Duration</h2>
+            <div class="kpi-value" id="an-ret-28">--</div>
+            <p class="muted small" id="an-dur-28" style="margin:0">Loading retention...</p>
+          </div>
+          <div class="card card-pad">
+            <h2 class="kpi-label">Net Subscriber Growth</h2>
+            <div class="kpi-value" id="an-subs-28">--</div>
+            <p class="muted small" id="an-engage-28" style="margin:0">Loading likes, comments, shares...</p>
+          </div>
+        </div>
+
+        <div class="card card-pad stack-form">
+          <div>
+            <h2 id="daily-chart-heading" class="section-heading">14-Day Daily Views Trend</h2>
+            <p class="muted small" style="margin:0">Visual trend chart with accessible daily data table below.</p>
+          </div>
+          <div id="analytics-daily-chart" class="chart-wrap" aria-hidden="true"></div>
+          <div class="table-wrap">
+            <table class="data-table" aria-describedby="daily-chart-heading">
+              <caption class="sr-only">Daily YouTube views, watch time minutes, average view duration, retention percentage, and subscribers gained for the past 14 days</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Date</th>
+                  <th scope="col">Views</th>
+                  <th scope="col">Watch Time (min)</th>
+                  <th scope="col">Avg Duration (s)</th>
+                  <th scope="col">Retention</th>
+                  <th scope="col">New Subscribers</th>
+                </tr>
+              </thead>
+              <tbody id="analytics-daily-tbody">
+                <tr><td colspan="6" class="muted">Loading daily metrics...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card card-pad stack-form">
+          <h2 class="section-heading">Top Performing Videos (By Watch Time)</h2>
+          <div id="analytics-top-videos" class="list-stack">
+            <p class="muted small">Loading top videos...</p>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
