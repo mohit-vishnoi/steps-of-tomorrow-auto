@@ -101,7 +101,11 @@ GitHub के फ्री क्रॉन शेड्यूल में क�
      - `GMAIL_APP_PASSWORD`: बनाया गया 16-अक्षरों का App Password
      - *(वैकल्पिक)* `EMAIL_TO`: यदि किसी दूसरे ईमेल पर रिपोर्ट पाना चाहें (खाली छोड़ने पर `GMAIL_USER` पर ही आएगी)
      - *(वैकल्पिक)* `EMAIL_WEBHOOK_URL`: यदि App Password के बजाय Google Apps Script Web App (`MailApp.sendEmail`) इस्तेमाल करना चाहें
-3. **WhatsApp पर अपने-आप वीडियो अपलोड व QA रिपोर्ट पाना (फ्री CallMeBot / Cloud API):**
+3. **Telegram पर पल-पल के इंस्टेंट अलर्ट पाना (100% फ्री, अनलिमिटेड):**
+   - Telegram में `@BotFather` से `/newbot` द्वारा बॉट बनाएँ, बॉट को एक बार **Start** / `Hi` भेजें, और GitHub Repo की **Settings → Secrets → Actions** में दो Secrets जोड़ें:
+     - `TELEGRAM_BOT_TOKEN`: BotFather से मिला HTTP API Token
+     - `TELEGRAM_CHAT_ID`: आपकी Telegram Chat ID (`getUpdates` से प्राप्त)
+4. **WhatsApp पर अपने-आप वीडियो अपलोड व QA रिपोर्ट पाना (फ्री CallMeBot / Cloud API):**
    - अपने WhatsApp से CallMeBot के नंबर पर `"I allow callmebot to send me messages"` भेजकर फ्री `apikey` प्राप्त करें ([CallMeBot WhatsApp गाइड](https://www.callmebot.com/blog/free-api-whatsapp-messages/))।
    - फिर GitHub Repo की **Settings → Secrets → Actions** में दो Secrets जोड़ें:
      - `WHATSAPP_PHONE`: आपका नंबर देश कोड के साथ बिना `+` के (जैसे `9198XXXXXXXX`)

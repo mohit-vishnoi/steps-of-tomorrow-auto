@@ -30,12 +30,14 @@ from .gemini_pipeline import (
 )
 from .media_builder import _build_mood_sfx_bank, mix_master_audio, render_final_video, verify_rendered_video
 from .notifier import (
+    _markdown_to_telegram_html,
     build_notification_subject,
     format_episode_started_message,
     format_morning_schedule_whatsapp_message,
     format_night_summary_message,
     format_production_whatsapp_message,
     send_notifications,
+    send_telegram_notification,
 )
 from .run_pipeline import _decide_run_kinds, _pick_sunday_long_publish_at, _should_run_night_summary
 from .youtube_client import YouTubeClient, YouTubeCredentials
@@ -108,6 +110,10 @@ def run_self_audit(check_youtube: bool = False) -> dict[str, Any]:
         {"status": "scheduled", "video_type": "short", "title": "Test", "publish_at": "2026-12-26T17:00:00+05:30"}
     )
     _assert("Steps of Tomorrow" in wa_preview and callable(send_notifications), "Notifier formatter invalid")
+    _assert(
+        "<b>Steps</b> <code>ok</code>" in _markdown_to_telegram_html("*Steps* `ok` & more") and callable(send_telegram_notification),
+        "Telegram HTML formatter invalid",
+    )
     _assert("Steps of Tomorrow" in build_notification_subject("morning_skip", {"date": "2027-01-04"}), "Subject builder invalid")
     _assert("रात" in build_notification_subject("night_summary", {"date": "2027-01-04"}), "Night subject invalid")
     _assert("शुरू" in build_notification_subject("episode_started", {"title": "Test"}), "Started subject invalid")

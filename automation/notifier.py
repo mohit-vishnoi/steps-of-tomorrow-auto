@@ -463,6 +463,68 @@ def send_email_notification(
     return {"sent": any(r.get("ok") for r in results), "skipped": False, "providers": results}
 
 
+def _markdown_to_telegram_html(text: str) -> str:
+    escaped = html_lib.escape(text)
+    escaped = re.sub(r"\*([^*]+)\*", r"<b>\1</b>", escaped)
+    escaped = re.sub(r"`([^`]+)`", r"<code>\1</code>", escaped)
+    return escaped
+
+
+def send_telegram_notification(
+    message: str,
+    *,
+    event: str = "pipeline",
+    metadata: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Send instant formatted notifications via Telegram Bot API."""
+    token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+    raw_chats = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
+    if not token or not raw_chats:
+        print("TELEGRAM_NOTIFY_SKIPPED: no TELEGRAM_BOT_TOKEN/TELEGRAM_CHAT_ID configured yet.")
+        return {"sent": False, "skipped": True, "providers": []}
+
+    chat_ids = [c.strip() for c in raw_chats.split(",") if c.strip()]
+    results: list[dict[str, Any]] = []
+    api_url = f"https://api.telegram.org/bot{token}/sendMessage"
+    html_body = _markdown_to_telegram_html(message)
+    chunks = [html_body[i : i + 3900] for i in range(0, len(html_body), 3900)] or [""]
+
+    for chat_id in chat_ids:
+        try:
+            all_ok = True
+            last_status = 0
+            for chunk in chunks:
+                resp = requests.post(
+                    api_url,
+                    json={
+                        "chat_id": chat_id,
+                        "text": chunk,
+                        "parse_mode": "HTML",
+                        "disable_web_page_preview": True,
+                    },
+                    timeout=20,
+                )
+                last_status = resp.status_code
+                if not resp.ok:
+                    # Retry plain text if HTML tags happen to split cleanly across chunks
+                    resp_plain = requests.post(
+                        api_url,
+                        json={"chat_id": chat_id, "text": message[:4000], "disable_web_page_preview": True},
+                        timeout=20,
+                    )
+                    last_status = resp_plain.status_code
+                    if not resp_plain.ok:
+                        all_ok = False
+                        break
+            results.append({"provider": "telegram", "ok": all_ok, "status": last_status, "chat_id": chat_id})
+            print(f"TELEGRAM_NOTIFY_{'OK' if all_ok else 'WARN'} [telegram]: status={last_status}")
+        except Exception as exc:
+            results.append({"provider": "telegram", "ok": False, "error": str(exc), "chat_id": chat_id})
+            print(f"TELEGRAM_NOTIFY_WARN [telegram]: {exc}")
+
+    return {"sent": any(r.get("ok") for r in results), "skipped": False, "providers": results}
+
+
 def send_notifications(
     message: str,
     *,
@@ -470,11 +532,13 @@ def send_notifications(
     event: str = "pipeline",
     metadata: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Dispatch notifications across all configured Email (Gmail) and WhatsApp channels."""
+    """Dispatch notifications across all configured Email (Gmail), Telegram, and WhatsApp channels."""
     email_res = send_email_notification(message, subject=subject, event=event, metadata=metadata)
+    tg_res = send_telegram_notification(message, event=event, metadata=metadata)
     wa_res = send_whatsapp_notification(message, event=event, metadata=metadata)
     return {
-        "sent": bool(email_res.get("sent") or wa_res.get("sent")),
+        "sent": bool(email_res.get("sent") or tg_res.get("sent") or wa_res.get("sent")),
         "email": email_res,
+        "telegram": tg_res,
         "whatsapp": wa_res,
     }
