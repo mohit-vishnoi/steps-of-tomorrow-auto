@@ -843,8 +843,8 @@ def send_telegram_video(
 
     upload_path = video_path
     temp_preview: Path | None = None
-    # Keep <= 11 MB so both Telegram sendVideo and Telegram getFile (20 MB cap) web streaming succeed reliably
-    max_bytes = int(11.0 * 1024 * 1024)
+    # Keep <= 6.5 MB so chunked Telegram Bot getFile streaming plays reliably on mobile & Apps Script
+    max_bytes = int(6.5 * 1024 * 1024)
     if video_path.stat().st_size > max_bytes:
         temp_preview = video_path.with_name(f"{video_path.stem}_tg_preview.mp4")
         try:
@@ -855,17 +855,17 @@ def send_telegram_video(
                     "-i",
                     str(video_path),
                     "-vf",
-                    "scale='min(720,iw)':-2",
+                    "scale='min(540,iw)':-2",
                     "-c:v",
                     "libx264",
                     "-preset",
                     "veryfast",
                     "-crf",
-                    "30",
+                    "31",
                     "-maxrate",
-                    "550k",
+                    "300k",
                     "-bufsize",
-                    "1100k",
+                    "600k",
                     "-c:a",
                     "aac",
                     "-b:a",
@@ -888,12 +888,16 @@ def send_telegram_video(
     results: list[dict[str, Any]] = []
     cap_html = _markdown_to_telegram_html(caption)[:1000] if caption else ""
     captured_file_id = ""
+    captured_message_id = ""
+    captured_thumb_id = ""
     try:
         for chat_id in chat_ids:
             try:
                 sent_ok = False
                 last_status = 0
                 file_id = ""
+                msg_id = ""
+                thumb_id = ""
                 with upload_path.open("rb") as vf:
                     files: dict[str, Any] = {"video": (video_path.name, vf, "video/mp4")}
                     thumb_fh = thumb_path.open("rb") if (thumb_path and thumb_path.exists()) else None
@@ -915,7 +919,11 @@ def send_telegram_video(
                         sent_ok = resp.ok
                         if resp.ok:
                             r_res = (resp.json().get("result") or {})
-                            file_id = str(((r_res.get("video") or r_res.get("document") or {}).get("file_id")) or "")
+                            vid_obj = r_res.get("video") or r_res.get("document") or {}
+                            file_id = str(vid_obj.get("file_id") or "")
+                            msg_id = str(r_res.get("message_id") or "")
+                            t_obj = vid_obj.get("thumbnail") or vid_obj.get("thumb") or {}
+                            thumb_id = str(t_obj.get("file_id") or "")
                     finally:
                         if thumb_fh is not None:
                             thumb_fh.close()
@@ -931,9 +939,14 @@ def send_telegram_video(
                         sent_ok = resp_doc.ok
                         if resp_doc.ok:
                             r_res = (resp_doc.json().get("result") or {})
-                            file_id = str(((r_res.get("document") or {}).get("file_id")) or "")
+                            doc_obj = r_res.get("document") or {}
+                            file_id = str(doc_obj.get("file_id") or "")
+                            msg_id = str(r_res.get("message_id") or "")
+                            thumb_id = str(((doc_obj.get("thumbnail") or {}).get("file_id")) or "")
                 if file_id and not captured_file_id:
                     captured_file_id = file_id
+                    captured_message_id = msg_id
+                    captured_thumb_id = thumb_id
                 results.append({"provider": "telegram_video", "ok": sent_ok, "status": last_status, "chat_id": chat_id, "file_id": file_id})
                 print(f"TELEGRAM_VIDEO_{'OK' if sent_ok else 'WARN'}: status={last_status}")
             except Exception as exc:
@@ -944,10 +957,19 @@ def send_telegram_video(
             temp_preview.unlink(missing_ok=True)
 
     if captured_file_id and os.environ.get("SKIP_FEED_WRITE") != "1":
+        meta: dict[str, Any] = {
+            "tg_file_id": captured_file_id,
+            "filename": video_path.name,
+            "title": title or video_path.name,
+        }
+        if captured_message_id:
+            meta["tg_message_id"] = captured_message_id
+        if captured_thumb_id:
+            meta["tg_thumb_file_id"] = captured_thumb_id
         _record_notification_feed(
             caption or f"परीक्षण वीडियो तैयार होकर Telegram व वेबसाइट पर उपलब्ध है: {title or video_path.name}",
             event="test_video_ready",
-            metadata={"tg_file_id": captured_file_id, "filename": video_path.name, "title": title or video_path.name},
+            metadata=meta,
         )
 
     return {"sent": any(r.get("ok") for r in results), "skipped": False, "file_id": captured_file_id, "providers": results}

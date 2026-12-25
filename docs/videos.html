@@ -5,55 +5,55 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Videos &amp; Player — Steps of Tomorrow Studio</title>
   <link rel="icon" type="image/png" href="./logo.png" />
+  <script src="./theme-init.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body data-page="videos">
-  <a href="#page-heading" class="skip-link">Skip to main heading</a>
+  <a href="#workspace-heading" class="skip-link">Skip to main content</a>
   <div id="sr-announcer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
   <div id="sr-alert" class="sr-only" role="alert" aria-live="assertive" aria-atomic="true"></div>
 
   <div id="portal-view" class="app-layout hidden" hidden>
     <aside id="studio-sidebar" class="studio-sidebar">
       <div class="brand-lockup">
-        <img src="./logo.png" alt="Steps of Tomorrow logo" class="brand-logo sm" />
+        <img src="./logo.png" alt="Steps of Tomorrow" class="brand-logo sm" />
         <div>
-          <span class="brand-title" style="font-size:1.05rem;display:block" id="sidebar-channel-name">Steps of Tomorrow</span>
+          <span class="brand-title" style="font-size:0.98rem;display:block" id="sidebar-channel-name">Steps of Tomorrow</span>
           <span class="brand-sub" id="sidebar-user-email">Creator Studio</span>
         </div>
       </div>
 
-      <nav aria-label="Studio pages">
+      <nav aria-label="Studio navigation">
         <ul class="sidebar-nav-list">
           <li><a href="./index.html" class="nav-link">Overview</a></li>
           <li><a href="./assistant.html" class="nav-link">AI Assistant</a></li>
-          <li><a href="./create.html" class="nav-link">Create &amp; Schedule</a></li>
+          <li><a href="./create.html" class="nav-link">Create Video</a></li>
           <li><a href="./videos.html" class="nav-link" aria-current="page">Videos &amp; Player</a></li>
-          <li><a href="./analytics.html" class="nav-link">Analytics Studio</a></li>
+          <li><a href="./analytics.html" class="nav-link">Analytics</a></li>
           <li><a href="./activity.html" class="nav-link">Activity &amp; Runs</a></li>
+          <li><a href="./settings.html" class="nav-link">Settings</a></li>
         </ul>
       </nav>
 
       <div class="sidebar-footer">
         <span id="today-status-pill" class="pill pill-info">Checking schedule...</span>
-        <button type="button" id="logout-btn" class="btn btn-ghost full-width">Sign Out</button>
+        <button type="button" id="logout-btn" class="btn btn-ghost btn-sm full-width">Sign Out</button>
       </div>
     </aside>
 
     <div class="main-column">
       <header class="studio-topbar">
         <div class="topbar-left">
-          <button type="button" id="mobile-menu-btn" class="btn btn-secondary mobile-menu-btn" aria-expanded="false" aria-controls="studio-sidebar">Menu</button>
-          <div>
-            <h1 id="page-heading" class="page-h1" tabindex="-1">Videos &amp; Test Player</h1>
-            <p class="muted tiny" id="header-sync-time" style="margin:2px 0 0">Watch test MP4 previews or update YouTube release schedules</p>
-          </div>
+          <button type="button" id="mobile-menu-btn" class="btn btn-secondary btn-sm mobile-menu-btn" aria-expanded="false" aria-controls="studio-sidebar">Menu</button>
+          <h1 id="workspace-heading" class="page-h1" tabindex="-1">Videos &amp; Player</h1>
         </div>
         <div class="topbar-right">
-          <button type="button" id="refresh-btn" class="btn btn-secondary">Refresh Videos</button>
-          <a href="./create.html" class="btn btn-primary">Create New Video</a>
+          <button type="button" class="btn btn-ghost btn-sm" data-theme-toggle aria-pressed="false">Light Mode</button>
+          <button type="button" id="refresh-btn" class="btn btn-secondary btn-sm">Refresh</button>
+          <a href="./create.html" class="btn btn-primary btn-sm">Create Video</a>
         </div>
       </header>
 
@@ -61,12 +61,12 @@
         <div id="live-job-banner" class="card live-banner hidden" hidden>
           <div class="live-banner-row">
             <div>
-              <h2 id="live-job-title-text" class="section-heading">Workflow run in progress...</h2>
-              <p id="live-job-detail" class="muted small" style="margin:0"></p>
+              <h2 id="live-job-title-text" class="section-heading">Workflow run in progress</h2>
+              <p id="live-job-detail" class="muted small" style="margin:2px 0 0"></p>
             </div>
             <div class="row-wrap">
-              <a id="live-job-link" href="#" target="_blank" rel="noopener" class="btn btn-secondary">View GitHub Run</a>
-              <button type="button" id="live-job-cancel-btn" class="btn btn-danger">Cancel Run</button>
+              <a id="live-job-link" href="#" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">View Logs</a>
+              <button type="button" id="live-job-cancel-btn" class="btn btn-danger btn-sm">Cancel</button>
             </div>
           </div>
           <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" id="live-job-progressbar" aria-label="Estimated workflow progress">
@@ -74,38 +74,40 @@
           </div>
         </div>
 
-        <div class="card card-pad stack-form">
-          <div>
-            <h2 id="test-player-heading" class="section-heading" tabindex="-1">Test Video Preview Player</h2>
-            <p class="muted small" style="margin:0">Play generated test MP4 videos inside the browser or save a copy.</p>
-          </div>
-
-          <div id="test-video-stage" class="video-stage hidden" hidden>
-            <video id="web-test-player" controls playsinline class="video-player" aria-label="Test video preview player"></video>
-            <div class="row-wrap" style="justify-content:space-between;margin-top:12px">
-              <strong id="player-video-title"></strong>
-              <a id="player-download-link" href="#" download="steps-of-tomorrow-test.mp4" class="btn btn-secondary">Download MP4</a>
+        <!-- Test Videos Section (Opens Accessible Theater Player & Delete Modals) -->
+        <div>
+          <div class="section-head-row">
+            <div>
+              <h2 class="section-heading">Test Previews (Private MP4)</h2>
+              <p class="muted tiny" style="margin:2px 0 0">Watch previews in modal theater or delete them cleanly.</p>
             </div>
+            <button type="button" id="delete-all-tests-btn" class="btn btn-danger btn-sm hidden" hidden>Delete All Previews</button>
           </div>
-
-          <div id="test-videos-list" class="list-stack"></div>
+          <div id="test-videos-list" class="video-grid">
+            <p class="muted small">Checking test video previews...</p>
+          </div>
         </div>
 
-        <div class="card card-pad stack-form">
-          <div class="item-head" style="margin:0">
+        <!-- YouTube Library Section -->
+        <div>
+          <div class="section-head-row">
             <div>
-              <h2 id="yt-videos-heading" class="section-heading">YouTube Videos &amp; Schedule Controls</h2>
-              <p class="muted small" style="margin:0">Filter recent uploads, publish scheduled videos early, or pick a new IST time.</p>
+              <h2 id="yt-videos-heading" class="section-heading">YouTube Channel Videos</h2>
+              <p class="muted tiny" style="margin:2px 0 0">Published and scheduled uploads with thumbnails.</p>
+            </div>
+            <div class="row-wrap">
+              <button type="button" id="view-grid-btn" class="btn btn-secondary btn-sm" aria-pressed="true">Grid View</button>
+              <button type="button" id="view-table-btn" class="btn btn-ghost btn-sm" aria-pressed="false">Table View</button>
             </div>
           </div>
 
-          <div class="grid-2">
+          <div class="grid-2" style="margin-bottom:16px">
             <div class="field-group">
-              <label for="video-search-input">Search by Video Title</label>
-              <input id="video-search-input" type="search" placeholder="Search title..." />
+              <label for="video-search-input">Search Title</label>
+              <input id="video-search-input" type="search" placeholder="Search channel videos..." />
             </div>
             <div class="field-group">
-              <label for="video-filter-select">Filter Videos</label>
+              <label for="video-filter-select">Filter</label>
               <select id="video-filter-select">
                 <option value="all">All Videos</option>
                 <option value="scheduled">Scheduled / Private Only</option>
@@ -116,37 +118,24 @@
             </div>
           </div>
 
-          <!-- Accessible In-Page Reschedule Panel (Replaces native browser prompt) -->
-          <form id="resched-drawer" class="resched-drawer stack-form hidden" hidden>
-            <h3 id="resched-heading" class="section-heading" tabindex="-1">Reschedule Video Release</h3>
-            <p class="muted small" id="resched-video-name" style="margin:0"></p>
-            <div class="grid-2">
-              <div class="field-group">
-                <label for="resched-iso-input">New Release Timestamp (ISO-8601 IST)</label>
-                <input id="resched-iso-input" type="text" required placeholder="2026-12-26T18:30:00+05:30" />
-              </div>
-              <div class="row-wrap" style="align-items:flex-end">
-                <button type="submit" id="resched-save-btn" class="btn btn-primary">Save New Time</button>
-                <button type="button" id="resched-cancel-btn" class="btn btn-ghost">Cancel</button>
-              </div>
-            </div>
-          </form>
+          <div id="youtube-videos-grid" class="video-grid">
+            <p class="muted small">Loading YouTube videos...</p>
+          </div>
 
-          <div class="table-wrap">
+          <div id="youtube-videos-table-wrap" class="card table-wrap hidden" hidden>
             <table class="data-table" aria-describedby="yt-videos-heading">
-              <caption class="sr-only">Recent and scheduled YouTube videos with visibility status, IST publish time, views, likes, and schedule controls</caption>
+              <caption class="sr-only">YouTube channel videos with thumbnails, status, IST publish time, views, likes, and manage controls</caption>
               <thead>
                 <tr>
-                  <th scope="col">Title</th>
+                  <th scope="col">Thumbnail</th>
+                  <th scope="col">Video</th>
                   <th scope="col">Status</th>
                   <th scope="col">Time (IST)</th>
-                  <th scope="col">Views / Likes</th>
+                  <th scope="col">Metrics</th>
                   <th scope="col">Actions</th>
                 </tr>
               </thead>
-              <tbody id="youtube-videos-tbody">
-                <tr><td colspan="5" class="muted">Loading YouTube videos...</td></tr>
-              </tbody>
+              <tbody id="youtube-videos-tbody"></tbody>
             </table>
           </div>
         </div>
@@ -154,6 +143,7 @@
     </div>
   </div>
 
+  <div id="modal-root"></div>
   <script src="./app.js"></script>
 </body>
 </html>

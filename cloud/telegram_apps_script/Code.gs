@@ -579,7 +579,7 @@ function handleWebPortalApi_(payload) {
   if (action === "dashboard_snapshot") {
     var sched = toolChannelAndSchedule_();
     var analytics = toolYouTubeAnalytics_({ days: 28, dimensions: "bundle" });
-    var recent = toolRecentVideos_({ limit: 20 });
+    var recent = toolRecentVideos_({ limit: 24 });
     var workflow = toolWorkflowRunsAndState_({ limit: 12 });
     var feed = fetchUnifiedNotificationFeed_();
     return {
@@ -592,8 +592,18 @@ function handleWebPortalApi_(payload) {
       videos: recent.videos || [],
       workflow: workflow,
       notifications: feed,
-      config_status: getConfigStatusMap_()
+      config_status: getConfigStatusMap_(),
+      portal_prefs: loadPortalPrefs_(sess.email)
     };
+  }
+
+  if (action === "save_portal_prefs") {
+    var savedPrefs = savePortalPrefs_(sess.email, payload.prefs || {});
+    return { ok: true, portal_prefs: savedPrefs };
+  }
+
+  if (action === "delete_test_video") {
+    return toolDeleteTestVideo_(payload || {});
   }
 
   if (action === "chat_ask") {
@@ -606,7 +616,11 @@ function handleWebPortalApi_(payload) {
     if (res.interactionId) {
       props.setProperty(key, res.interactionId);
     }
-    if (res.toolsUsed && (res.toolsUsed.indexOf("trigger_video_workflow") !== -1 || res.toolsUsed.indexOf("update_youtube_video_schedule") !== -1)) {
+    if (res.toolsUsed && (
+      res.toolsUsed.indexOf("trigger_video_workflow") !== -1 ||
+      res.toolsUsed.indexOf("update_youtube_video_schedule") !== -1 ||
+      res.toolsUsed.indexOf("delete_test_video") !== -1
+    )) {
       appendWebActivityLog_("AI Web Command Executed", msgTxt + "\n\n" + res.answer.slice(0, 350), "web_ai_command");
     }
     return { ok: true, answer: res.answer, model: res.model, tools_used: res.toolsUsed || [] };
@@ -650,26 +664,92 @@ function handleWebPortalApi_(payload) {
     if (!fileId) return { ok: false, error: "file_id is required." };
     var botTok = (PropertiesService.getScriptProperties().getProperty("TELEGRAM_BOT_TOKEN") || "").trim();
     if (!botTok) return { ok: false, error: "TELEGRAM_BOT_TOKEN is not configured." };
-    var infoResp = UrlFetchApp.fetch(
-      "https://api.telegram.org/bot" + botTok + "/getFile?file_id=" + encodeURIComponent(fileId),
-      { muteHttpExceptions: true }
-    );
-    var infoJson = JSON.parse(infoResp.getContentText());
-    if (!infoJson.ok || !infoJson.result || !infoJson.result.file_path) {
-      return { ok: false, error: "Could not locate video file from Telegram storage." };
+
+    var reqOffset = Math.max(0, Number(payload.offset || 0));
+    var reqChunkSize = Math.min(Math.max(Number(payload.chunk_size || 1800000), 262144), 2400000);
+    var cache = CacheService.getScriptCache();
+    var metaKey = "tg_fmeta_" + fileId.slice(0, 48);
+    var filePath = "";
+    var reportedSize = 0;
+    try {
+      var cachedMeta = cache.get(metaKey);
+      if (cachedMeta) {
+        var parsedMeta = JSON.parse(cachedMeta);
+        filePath = parsedMeta.file_path || "";
+        reportedSize = Number(parsedMeta.file_size || 0);
+      }
+    } catch (e) {}
+
+    if (!filePath) {
+      var infoResp = UrlFetchApp.fetch(
+        "https://api.telegram.org/bot" + botTok + "/getFile?file_id=" + encodeURIComponent(fileId),
+        { muteHttpExceptions: true }
+      );
+      var infoJson = {};
+      try { infoJson = JSON.parse(infoResp.getContentText()); } catch (e) {}
+      if (!infoJson.ok || !infoJson.result || !infoJson.result.file_path) {
+        var desc = String((infoJson && infoJson.description) || "");
+        if (desc.toLowerCase().indexOf("too big") !== -1) {
+          return {
+            ok: false,
+            error: "This preview video exceeds Telegram's 20 MB bot download limit. Delete it and create a fresh test video (now auto-compressed <= 6.5 MB for web playback)."
+          };
+        }
+        return { ok: false, error: desc || "Could not locate video file from Telegram storage." };
+      }
+      filePath = infoJson.result.file_path;
+      reportedSize = Number(infoJson.result.file_size || 0);
+      try {
+        cache.put(metaKey, JSON.stringify({ file_path: filePath, file_size: reportedSize }), 300);
+      } catch (e) {}
     }
-    var fileUrl = "https://api.telegram.org/file/bot" + botTok + "/" + infoJson.result.file_path;
-    var binResp = UrlFetchApp.fetch(fileUrl, { muteHttpExceptions: true });
-    if (binResp.getResponseCode() !== 200) {
-      return { ok: false, error: "Video download failed (HTTP " + binResp.getResponseCode() + ")" };
+
+    var fileUrl = "https://api.telegram.org/file/bot" + botTok + "/" + filePath;
+    var rangeEnd = reqOffset + reqChunkSize - 1;
+    if (reportedSize > 0 && rangeEnd >= reportedSize) rangeEnd = reportedSize - 1;
+    var binResp = UrlFetchApp.fetch(fileUrl, {
+      headers: { Range: "bytes=" + reqOffset + "-" + rangeEnd },
+      muteHttpExceptions: true
+    });
+    var code = binResp.getResponseCode();
+    if (code !== 200 && code !== 206) {
+      return { ok: false, error: "Video stream failed (HTTP " + code + ")" };
     }
-    var bytes = binResp.getBlob().getBytes();
+    var rawBytes = binResp.getBlob().getBytes();
+    var totalBytes = reportedSize;
+    var sliceBytes = rawBytes;
+    if (code === 200) {
+      totalBytes = rawBytes.length;
+      sliceBytes = rawBytes.slice(reqOffset, Math.min(totalBytes, reqOffset + reqChunkSize));
+    } else if (totalBytes <= 0) {
+      var crHeader = String((binResp.getHeaders() || {})["Content-Range"] || (binResp.getHeaders() || {})["content-range"] || "");
+      var m = crHeader.match(/\/(\d+)/);
+      totalBytes = m ? Number(m[1]) : (reqOffset + rawBytes.length);
+    }
+    var nextOffset = reqOffset + sliceBytes.length;
+    var eof = sliceBytes.length === 0 || (totalBytes > 0 ? nextOffset >= totalBytes : sliceBytes.length < reqChunkSize);
     return {
       ok: true,
       mime_type: "video/mp4",
-      size_bytes: bytes.length,
-      base64: Utilities.base64Encode(bytes)
+      total_bytes: totalBytes || nextOffset,
+      offset: reqOffset,
+      chunk_len: sliceBytes.length,
+      next_offset: nextOffset,
+      eof: eof,
+      base64: Utilities.base64Encode(sliceBytes)
     };
+  }
+
+  if (action === "get_test_thumb") {
+    var tId = String(payload.thumb_file_id || "").trim();
+    if (!tId) return { ok: false, error: "thumb_file_id required." };
+    var tTok = (PropertiesService.getScriptProperties().getProperty("TELEGRAM_BOT_TOKEN") || "").trim();
+    if (!tTok) return { ok: false, error: "TELEGRAM_BOT_TOKEN missing." };
+    var tInfo = JSON.parse(UrlFetchApp.fetch("https://api.telegram.org/bot" + tTok + "/getFile?file_id=" + encodeURIComponent(tId), { muteHttpExceptions: true }).getContentText());
+    if (!tInfo.ok || !tInfo.result || !tInfo.result.file_path) return { ok: false, error: "Thumbnail not found." };
+    var tBin = UrlFetchApp.fetch("https://api.telegram.org/file/bot" + tTok + "/" + tInfo.result.file_path, { muteHttpExceptions: true });
+    if (tBin.getResponseCode() !== 200) return { ok: false, error: "Thumbnail fetch failed." };
+    return { ok: true, data_url: "data:image/jpeg;base64," + Utilities.base64Encode(tBin.getBlob().getBytes()) };
   }
 
   return { ok: false, error: "Unknown portal action: " + action };
@@ -694,6 +774,58 @@ function getConfigStatusMap_() {
   return out;
 }
 
+function getDeletedTestVideoSet_() {
+  var props = PropertiesService.getScriptProperties();
+  var out = {};
+  try {
+    var arr = JSON.parse(props.getProperty("DELETED_TEST_VIDEOS") || "[]") || [];
+    if (Array.isArray(arr)) arr.forEach(function (k) { if (k) out[String(k)] = true; });
+  } catch (e) {}
+  return out;
+}
+
+function addDeletedTestVideoKeys_(keys) {
+  var props = PropertiesService.getScriptProperties();
+  var arr = [];
+  try {
+    arr = JSON.parse(props.getProperty("DELETED_TEST_VIDEOS") || "[]") || [];
+    if (!Array.isArray(arr)) arr = [];
+  } catch (e) { arr = []; }
+  keys.forEach(function (k) {
+    if (k && arr.indexOf(k) === -1) arr.unshift(String(k));
+  });
+  props.setProperty("DELETED_TEST_VIDEOS", JSON.stringify(arr.slice(0, 120)));
+}
+
+function loadPortalPrefs_(email) {
+  var key = "PORTAL_PREFS_" + bytesToHex_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(email || ""))).slice(0, 16);
+  var defaults = {
+    theme: "dark",
+    density: "spacious",
+    default_video_type: "short",
+    default_publish_mode: "test_only",
+    default_notify_lang: "en",
+    refresh_interval_sec: 30
+  };
+  try {
+    var saved = JSON.parse(PropertiesService.getScriptProperties().getProperty(key) || "{}");
+    Object.keys(defaults).forEach(function (k) {
+      if (saved[k] !== undefined && saved[k] !== "") defaults[k] = saved[k];
+    });
+  } catch (e) {}
+  return defaults;
+}
+
+function savePortalPrefs_(email, incoming) {
+  var key = "PORTAL_PREFS_" + bytesToHex_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(email || ""))).slice(0, 16);
+  var merged = loadPortalPrefs_(email);
+  ["theme", "density", "default_video_type", "default_publish_mode", "default_notify_lang", "refresh_interval_sec"].forEach(function (k) {
+    if (incoming && incoming[k] !== undefined) merged[k] = incoming[k];
+  });
+  PropertiesService.getScriptProperties().setProperty(key, JSON.stringify(merged));
+  return merged;
+}
+
 function fetchUnifiedNotificationFeed_() {
   var repo = (PropertiesService.getScriptProperties().getProperty("GITHUB_REPO") || DEFAULT_GITHUB_REPO).trim();
   var items = [];
@@ -713,6 +845,14 @@ function fetchUnifiedNotificationFeed_() {
     var localArr = rawLocal ? JSON.parse(rawLocal) : [];
     if (Array.isArray(localArr)) items = items.concat(localArr);
   } catch (e) {}
+
+  var deleted = getDeletedTestVideoSet_();
+  items = items.filter(function (it) {
+    if (!it) return false;
+    if (it.id && deleted[String(it.id)]) return false;
+    if (it.metadata && it.metadata.tg_file_id && deleted[String(it.metadata.tg_file_id)]) return false;
+    return true;
+  });
 
   items.sort(function (a, b) {
     var ta = String((a && a.timestamp_ist) || "");
@@ -1038,6 +1178,20 @@ function getAssistantTools_() {
         },
         required: ["run_id"]
       }
+    },
+    {
+      type: "function",
+      name: "delete_test_video",
+      description: "Delete one or all generated test preview videos from the website portal player and Telegram chat when requested by user.",
+      parameters: {
+        type: "object",
+        properties: {
+          target: { type: "string", enum: ["latest", "all", "specific"], description: "Which test video(s) to delete." },
+          title: { type: "string", description: "Optional partial title match when deleting a specific test video." },
+          file_id: { type: "string", description: "Optional Telegram file_id to delete." }
+        },
+        required: []
+      }
     }
   ];
 }
@@ -1063,6 +1217,7 @@ function askGeminiResearchAgent_(question, previousInteractionId) {
     "   - Test video -> `trigger_video_workflow(video_type='short', dry_run=true, force_run=true, send_to_telegram=true, notify_lang=...)`.\n" +
     "   - Forced creation today -> `force_run=true` with `viral_time_ist='auto'`, custom `publish_at` (+05:30 ISO), or `publish_now=true` for immediate Public release.\n" +
     "   - Reschedule/publish existing video -> resolve `video_id` via `get_channel_and_schedule_status` then call `update_youtube_video_schedule`.\n" +
+    "   - Delete test video previews -> call `delete_test_video(target='latest'|'all'|'specific', title=..., file_id=...)`.\n" +
     "5. HONESTY: Claim a run started/completed only after tool success (`ok: true`). State clearly that building a video takes ~3 to 5 minutes, and report honestly if `needs_gh_pat: true` or Analytics `available: false`.";
 
   var tools = getAssistantTools_();
@@ -1192,6 +1347,7 @@ function dispatchTool_(name, args) {
     if (name === "trigger_video_workflow") return toolTriggerVideoWorkflow_(args);
     if (name === "update_youtube_video_schedule") return toolUpdateVideoSchedule_(args);
     if (name === "cancel_workflow_run") return toolCancelWorkflowRun_(args);
+    if (name === "delete_test_video") return toolDeleteTestVideo_(args);
     return { ok: false, error: "Unknown tool: " + name };
   } catch (err) {
     return { ok: false, error: String(err) };
@@ -1462,9 +1618,11 @@ function toolRecentVideos_(args) {
     var snippet = v.snippet || {};
     var stats = v.statistics || {};
     var status = v.status || {};
+    var thObj = (snippet.thumbnails && (snippet.thumbnails.medium || snippet.thumbnails.high || snippet.thumbnails.default)) || {};
     rows.push({
       video_id: v.id,
       url: "https://youtu.be/" + v.id,
+      thumbnail_url: thObj.url || ("https://i.ytimg.com/vi/" + v.id + "/mqdefault.jpg"),
       title: snippet.title || "",
       format: classifyFormat_(v),
       duration_sec: parseDurationSec_(v.contentDetails && v.contentDetails.duration),
@@ -1727,6 +1885,116 @@ function toolCancelWorkflowRun_(args) {
   });
   var code = resp.getResponseCode();
   return { ok: code >= 200 && code < 300, status_code: code, run_id: runId };
+}
+
+function toolDeleteTestVideo_(args) {
+  var feed = fetchUnifiedNotificationFeed_();
+  var testItems = feed.filter(function (it) {
+    return it && it.metadata && it.metadata.tg_file_id;
+  });
+  if (testItems.length === 0) {
+    return { ok: false, error: "No test preview videos are currently available to delete." };
+  }
+
+  var target = String((args && args.target) || "latest").trim().toLowerCase();
+  var reqFid = String((args && args.file_id) || "").trim();
+  var reqFeedId = String((args && args.feed_id) || "").trim();
+  var reqTitle = String((args && args.title) || "").trim().toLowerCase();
+
+  var matches = [];
+  if (reqFid) {
+    matches = testItems.filter(function (it) { return it.metadata.tg_file_id === reqFid; });
+  } else if (reqFeedId) {
+    matches = testItems.filter(function (it) { return it.id === reqFeedId; });
+  } else if (target === "all") {
+    matches = testItems;
+  } else if (reqTitle) {
+    matches = testItems.filter(function (it) {
+      var t = String((it.metadata && it.metadata.title) || it.title || "").toLowerCase();
+      return t.indexOf(reqTitle) !== -1;
+    });
+  } else {
+    matches = [testItems[0]];
+  }
+
+  if (matches.length === 0) {
+    return { ok: false, error: "No matching test preview video found." };
+  }
+
+  var delKeys = [];
+  var deletedTitles = [];
+  var props = PropertiesService.getScriptProperties();
+  var botTok = (props.getProperty("TELEGRAM_BOT_TOKEN") || "").trim();
+  var allowedChats = (props.getProperty("ALLOWED_CHAT_ID") || "").split(",").map(function (s) { return s.trim(); }).filter(Boolean);
+  var tgDeleted = 0;
+
+  matches.forEach(function (m) {
+    if (m.id) delKeys.push(String(m.id));
+    if (m.metadata && m.metadata.tg_file_id) delKeys.push(String(m.metadata.tg_file_id));
+    deletedTitles.push(String((m.metadata && m.metadata.title) || m.title || "Test Video"));
+    if (botTok && m.metadata && m.metadata.tg_message_id && allowedChats.length > 0) {
+      allowedChats.forEach(function (cid) {
+        try {
+          var dr = UrlFetchApp.fetch("https://api.telegram.org/bot" + botTok + "/deleteMessage", {
+            method: "post",
+            contentType: "application/json",
+            payload: JSON.stringify({ chat_id: cid, message_id: Number(m.metadata.tg_message_id) }),
+            muteHttpExceptions: true
+          });
+          if (dr.getResponseCode() === 200) tgDeleted += 1;
+        } catch (e) {}
+      });
+    }
+  });
+
+  addDeletedTestVideoKeys_(delKeys);
+
+  // Best-effort removal from GitHub notification_feed.json if PAT has Contents: write permission
+  var ghSynced = false;
+  try {
+    var ghHeaders = getGithubHeaders_(true);
+    var repo = (props.getProperty("GITHUB_REPO") || DEFAULT_GITHUB_REPO).trim();
+    if (ghHeaders) {
+      var getFeedResp = UrlFetchApp.fetch("https://api.github.com/repos/" + repo + "/contents/automation/notification_feed.json", {
+        headers: ghHeaders,
+        muteHttpExceptions: true
+      });
+      if (getFeedResp.getResponseCode() === 200) {
+        var metaObj = JSON.parse(getFeedResp.getContentText());
+        var decoded = Utilities.newBlob(Utilities.base64Decode(metaObj.content || "")).getDataAsString("UTF-8");
+        var arr = JSON.parse(decoded);
+        if (Array.isArray(arr)) {
+          var filtered = arr.filter(function (it) {
+            if (!it) return false;
+            if (it.id && delKeys.indexOf(String(it.id)) !== -1) return false;
+            if (it.metadata && it.metadata.tg_file_id && delKeys.indexOf(String(it.metadata.tg_file_id)) !== -1) return false;
+            return true;
+          });
+          var updResp = UrlFetchApp.fetch("https://api.github.com/repos/" + repo + "/contents/automation/notification_feed.json", {
+            method: "put",
+            headers: ghHeaders,
+            contentType: "application/json",
+            payload: JSON.stringify({
+              message: "Remove deleted test video from feed",
+              content: Utilities.base64Encode(Utilities.newBlob(JSON.stringify(filtered, null, 2) + "\n").getBytes()),
+              sha: metaObj.sha
+            }),
+            muteHttpExceptions: true
+          });
+          ghSynced = updResp.getResponseCode() >= 200 && updResp.getResponseCode() < 300;
+        }
+      }
+    }
+  } catch (e) {}
+
+  appendWebActivityLog_("Test Video Deleted", deletedTitles.join(", "), "test_video_deleted");
+  return {
+    ok: true,
+    deleted_count: matches.length,
+    deleted_titles: deletedTitles,
+    telegram_messages_deleted: tgDeleted,
+    github_feed_synced: ghSynced
+  };
 }
 
 function stripEmojis_(text) {

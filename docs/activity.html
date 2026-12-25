@@ -5,54 +5,54 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Activity &amp; Runs — Steps of Tomorrow Studio</title>
   <link rel="icon" type="image/png" href="./logo.png" />
+  <script src="./theme-init.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body data-page="activity">
-  <a href="#page-heading" class="skip-link">Skip to main heading</a>
+  <a href="#workspace-heading" class="skip-link">Skip to main content</a>
   <div id="sr-announcer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
   <div id="sr-alert" class="sr-only" role="alert" aria-live="assertive" aria-atomic="true"></div>
 
   <div id="portal-view" class="app-layout hidden" hidden>
     <aside id="studio-sidebar" class="studio-sidebar">
       <div class="brand-lockup">
-        <img src="./logo.png" alt="Steps of Tomorrow logo" class="brand-logo sm" />
+        <img src="./logo.png" alt="Steps of Tomorrow" class="brand-logo sm" />
         <div>
-          <span class="brand-title" style="font-size:1.05rem;display:block" id="sidebar-channel-name">Steps of Tomorrow</span>
+          <span class="brand-title" style="font-size:0.98rem;display:block" id="sidebar-channel-name">Steps of Tomorrow</span>
           <span class="brand-sub" id="sidebar-user-email">Creator Studio</span>
         </div>
       </div>
 
-      <nav aria-label="Studio pages">
+      <nav aria-label="Studio navigation">
         <ul class="sidebar-nav-list">
           <li><a href="./index.html" class="nav-link">Overview</a></li>
           <li><a href="./assistant.html" class="nav-link">AI Assistant</a></li>
-          <li><a href="./create.html" class="nav-link">Create &amp; Schedule</a></li>
+          <li><a href="./create.html" class="nav-link">Create Video</a></li>
           <li><a href="./videos.html" class="nav-link">Videos &amp; Player</a></li>
-          <li><a href="./analytics.html" class="nav-link">Analytics Studio</a></li>
+          <li><a href="./analytics.html" class="nav-link">Analytics</a></li>
           <li><a href="./activity.html" class="nav-link" aria-current="page">Activity &amp; Runs</a></li>
+          <li><a href="./settings.html" class="nav-link">Settings</a></li>
         </ul>
       </nav>
 
       <div class="sidebar-footer">
         <span id="today-status-pill" class="pill pill-info">Checking schedule...</span>
-        <button type="button" id="logout-btn" class="btn btn-ghost full-width">Sign Out</button>
+        <button type="button" id="logout-btn" class="btn btn-ghost btn-sm full-width">Sign Out</button>
       </div>
     </aside>
 
     <div class="main-column">
       <header class="studio-topbar">
         <div class="topbar-left">
-          <button type="button" id="mobile-menu-btn" class="btn btn-secondary mobile-menu-btn" aria-expanded="false" aria-controls="studio-sidebar">Menu</button>
-          <div>
-            <h1 id="page-heading" class="page-h1" tabindex="-1">Activity Feed &amp; System Runs</h1>
-            <p class="muted tiny" id="header-sync-time" style="margin:2px 0 0">Morning/Night updates, GitHub Actions runs, and API integration health</p>
-          </div>
+          <button type="button" id="mobile-menu-btn" class="btn btn-secondary btn-sm mobile-menu-btn" aria-expanded="false" aria-controls="studio-sidebar">Menu</button>
+          <h1 id="workspace-heading" class="page-h1" tabindex="-1">Activity &amp; Runs</h1>
         </div>
         <div class="topbar-right">
-          <button type="button" id="refresh-btn" class="btn btn-secondary">Refresh Feed</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-theme-toggle aria-pressed="false">Light Mode</button>
+          <button type="button" id="refresh-btn" class="btn btn-secondary btn-sm">Refresh</button>
         </div>
       </header>
 
@@ -60,12 +60,12 @@
         <div id="live-job-banner" class="card live-banner hidden" hidden>
           <div class="live-banner-row">
             <div>
-              <h2 id="live-job-title-text" class="section-heading">Workflow run in progress...</h2>
-              <p id="live-job-detail" class="muted small" style="margin:0"></p>
+              <h2 id="live-job-title-text" class="section-heading">Workflow run in progress</h2>
+              <p id="live-job-detail" class="muted small" style="margin:2px 0 0"></p>
             </div>
             <div class="row-wrap">
-              <a id="live-job-link" href="#" target="_blank" rel="noopener" class="btn btn-secondary">View GitHub Run</a>
-              <button type="button" id="live-job-cancel-btn" class="btn btn-danger">Cancel Run</button>
+              <a id="live-job-link" href="#" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">View Logs</a>
+              <button type="button" id="live-job-cancel-btn" class="btn btn-danger btn-sm">Cancel</button>
             </div>
           </div>
           <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" id="live-job-progressbar" aria-label="Estimated workflow progress">
@@ -73,65 +73,31 @@
           </div>
         </div>
 
-        <div class="card card-pad stack-form">
-          <div>
-            <h2 class="section-heading">Cloud Integration Health</h2>
-            <p class="muted small" style="margin:0 0 12px">Live status of connected backend services (secret values are never exposed).</p>
-            <div id="config-status-pills" class="row-wrap" role="status"></div>
-          </div>
-          <details class="details-box">
-            <summary>Update API Keys Manually (Optional)</summary>
-            <form id="manual-secrets-form" class="stack-form" style="margin-top:12px">
-              <div class="grid-2">
-                <div class="field-group">
-                  <label for="sec-tg-tok">Telegram Bot Token (Optional)</label>
-                  <input id="sec-tg-tok" type="password" placeholder="Leave blank to keep existing" autocomplete="off" />
-                </div>
-                <div class="field-group">
-                  <label for="sec-gh-pat">GitHub Actions PAT (Optional)</label>
-                  <input id="sec-gh-pat" type="password" placeholder="Leave blank to keep existing" autocomplete="off" />
-                </div>
-                <div class="field-group">
-                  <label for="sec-gemini">Gemini API Key (Optional)</label>
-                  <input id="sec-gemini" type="password" placeholder="Leave blank to keep existing" autocomplete="off" />
-                </div>
-              </div>
-              <div id="manual-secrets-alert" class="alert-box hidden" hidden role="status"></div>
-              <button type="submit" id="manual-secrets-btn" class="btn btn-secondary">Save Entered Credentials</button>
-            </form>
-          </details>
-        </div>
-
-        <div class="card card-pad stack-form">
-          <div class="item-head" style="margin:0">
-            <div>
-              <h2 class="section-heading">Automated Updates Feed</h2>
-              <p class="muted small" style="margin:0">Mirrors morning checks, video creation alerts, night reports, and AI commands.</p>
-            </div>
-            <div class="field-group" style="min-width:200px">
-              <label for="feed-filter-select">Filter Feed</label>
+        <div>
+          <div class="section-head-row">
+            <h2 class="section-heading">Automated Updates</h2>
+            <div class="field-group" style="min-width:190px">
+              <label for="feed-filter-select" class="sr-only">Filter automated updates</label>
               <select id="feed-filter-select">
                 <option value="all">All Notifications</option>
                 <option value="schedule">Morning &amp; Night Reports</option>
-                <option value="video">Video Production &amp; Tests</option>
-                <option value="ai">Portal &amp; Telegram Commands</option>
+                <option value="video">Video &amp; Test Events</option>
+                <option value="ai">AI Commands</option>
               </select>
             </div>
           </div>
           <div id="updates-feed-list" class="list-stack"></div>
         </div>
 
-        <div class="card card-pad stack-form">
-          <div>
-            <h2 class="section-heading">GitHub Actions Workflow History</h2>
-            <p class="muted small" style="margin:0">Live stage tracking and one-click run cancellation.</p>
-          </div>
+        <div>
+          <h2 class="section-heading" style="margin-bottom:12px">GitHub Actions History</h2>
           <div id="workflow-runs-list" class="list-stack"></div>
         </div>
       </main>
     </div>
   </div>
 
+  <div id="modal-root"></div>
   <script src="./app.js"></script>
 </body>
 </html>

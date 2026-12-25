@@ -13,7 +13,7 @@ from typing import Any
 import requests
 from google import genai
 
-from .config import IST, NOTIFY_STATE_FILE, ROOT_DIR, STATE_FILE, TEXT_MODELS
+from .config import IST, NOTIFY_FEED_FILE, NOTIFY_STATE_FILE, ROOT_DIR, STATE_FILE, TEXT_MODELS
 from .notifier import _markdown_to_telegram_html
 from .youtube_analytics import fetch_channel_analytics_bundle, query_analytics_report
 from .youtube_client import YouTubeClient, YouTubeCredentials
@@ -193,6 +193,24 @@ ASSISTANT_TOOLS: list[dict[str, Any]] = [
             "type": "object",
             "properties": {"run_id": {"type": "integer", "description": "GitHub Actions workflow run ID to cancel."}},
             "required": ["run_id"],
+        },
+    },
+    {
+        "type": "function",
+        "name": "delete_test_video",
+        "description": "Delete one or all generated test preview videos from the website player feed and Telegram chat when the user asks to remove/delete test videos.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "target": {
+                    "type": "string",
+                    "enum": ["latest", "all", "specific"],
+                    "description": "Delete the latest test video, all test videos, or a specific one matching title/file_id.",
+                },
+                "title": {"type": "string", "description": "Optional partial title match when target is specific."},
+                "file_id": {"type": "string", "description": "Optional Telegram file_id of the test video."},
+            },
+            "required": [],
         },
     },
 ]
@@ -579,6 +597,48 @@ def _tool_cancel_workflow_run(params: dict[str, Any]) -> dict[str, Any]:
     return {"ok": resp.ok, "status_code": resp.status_code, "run_id": int(run_id)}
 
 
+def _tool_delete_test_video(params: dict[str, Any]) -> dict[str, Any]:
+    feed = _read_json_safe(NOTIFY_FEED_FILE, [])
+    if not isinstance(feed, list):
+        return {"ok": False, "error": "Notification feed is empty."}
+    test_rows = [it for it in feed if isinstance(it, dict) and (it.get("metadata") or {}).get("tg_file_id")]
+    if not test_rows:
+        return {"ok": False, "error": "No test preview videos found to delete."}
+
+    target = str(params.get("target") or "latest").strip().lower()
+    req_fid = str(params.get("file_id") or "").strip()
+    req_title = str(params.get("title") or "").strip().lower()
+
+    if req_fid:
+        matches = [it for it in test_rows if (it.get("metadata") or {}).get("tg_file_id") == req_fid]
+    elif target == "all":
+        matches = list(test_rows)
+    elif req_title:
+        matches = [
+            it
+            for it in test_rows
+            if req_title in str((it.get("metadata") or {}).get("title") or it.get("title") or "").lower()
+        ]
+    else:
+        matches = [test_rows[0]]
+
+    if not matches:
+        return {"ok": False, "error": "No matching test video found."}
+
+    drop_ids = {str(m.get("id") or "") for m in matches}
+    drop_fids = {str((m.get("metadata") or {}).get("tg_file_id") or "") for m in matches}
+    remaining = [
+        it
+        for it in feed
+        if str(it.get("id") or "") not in drop_ids
+        and str((it.get("metadata") or {}).get("tg_file_id") or "") not in drop_fids
+    ]
+    NOTIFY_FEED_FILE.write_text(json.dumps(remaining, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+    deleted_titles = [str((m.get("metadata") or {}).get("title") or m.get("title") or "Test Video") for m in matches]
+    return {"ok": True, "deleted_count": len(matches), "deleted_titles": deleted_titles}
+
+
 def execute_assistant_tool(name: str, args: dict[str, Any] | None, yt_client: YouTubeClient | None = None) -> dict[str, Any]:
     """Dispatch an AI research or workflow-control tool call against YouTube and GitHub APIs."""
     params = args or {}
@@ -611,6 +671,8 @@ def execute_assistant_tool(name: str, args: dict[str, Any] | None, yt_client: Yo
         return _tool_update_youtube_video_schedule(client, params)
     if name == "cancel_workflow_run":
         return _tool_cancel_workflow_run(params)
+    if name == "delete_test_video":
+        return _tool_delete_test_video(params)
     return {"ok": False, "error": f"Unknown tool: {name}"}
 
 
@@ -640,6 +702,7 @@ def build_assistant_system_instruction(now_ist: datetime | None = None) -> str:
         "   - Test video -> `trigger_video_workflow(video_type='short', dry_run=true, force_run=true, send_to_telegram=true, notify_lang=...)`.\n"
         "   - Forced creation today -> `force_run=true` with `viral_time_ist='auto'`, explicit `publish_at` (`+05:30` ISO), or `publish_now=true` for immediate Public release.\n"
         "   - Existing video reschedule/publish -> resolve `video_id` via `get_channel_and_schedule_status` then call `update_youtube_video_schedule`.\n"
+        "   - Delete test videos -> call `delete_test_video(target='latest'|'all'|'specific', title=..., file_id=...)`.\n"
         "5. HONESTY: Only claim a workflow started/completed after tool success (`ok: true`). Mention honestly when a video build takes ~3 to 5 minutes, or if `needs_gh_pat: true` / YouTube Analytics `available: false`.\n"
     )
 

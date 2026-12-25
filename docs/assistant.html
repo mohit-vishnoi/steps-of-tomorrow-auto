@@ -5,55 +5,54 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AI Assistant — Steps of Tomorrow Studio</title>
   <link rel="icon" type="image/png" href="./logo.png" />
+  <script src="./theme-init.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body data-page="assistant">
-  <a href="#page-heading" class="skip-link">Skip to main heading</a>
+  <a href="#workspace-heading" class="skip-link">Skip to main content</a>
   <div id="sr-announcer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
   <div id="sr-alert" class="sr-only" role="alert" aria-live="assertive" aria-atomic="true"></div>
 
   <div id="portal-view" class="app-layout hidden" hidden>
     <aside id="studio-sidebar" class="studio-sidebar">
       <div class="brand-lockup">
-        <img src="./logo.png" alt="Steps of Tomorrow logo" class="brand-logo sm" />
+        <img src="./logo.png" alt="Steps of Tomorrow" class="brand-logo sm" />
         <div>
-          <span class="brand-title" style="font-size:1.05rem;display:block" id="sidebar-channel-name">Steps of Tomorrow</span>
+          <span class="brand-title" style="font-size:0.98rem;display:block" id="sidebar-channel-name">Steps of Tomorrow</span>
           <span class="brand-sub" id="sidebar-user-email">Creator Studio</span>
         </div>
       </div>
 
-      <nav aria-label="Studio pages">
+      <nav aria-label="Studio navigation">
         <ul class="sidebar-nav-list">
           <li><a href="./index.html" class="nav-link">Overview</a></li>
           <li><a href="./assistant.html" class="nav-link" aria-current="page">AI Assistant</a></li>
-          <li><a href="./create.html" class="nav-link">Create &amp; Schedule</a></li>
+          <li><a href="./create.html" class="nav-link">Create Video</a></li>
           <li><a href="./videos.html" class="nav-link">Videos &amp; Player</a></li>
-          <li><a href="./analytics.html" class="nav-link">Analytics Studio</a></li>
+          <li><a href="./analytics.html" class="nav-link">Analytics</a></li>
           <li><a href="./activity.html" class="nav-link">Activity &amp; Runs</a></li>
+          <li><a href="./settings.html" class="nav-link">Settings</a></li>
         </ul>
       </nav>
 
       <div class="sidebar-footer">
         <span id="today-status-pill" class="pill pill-info">Checking schedule...</span>
-        <button type="button" id="logout-btn" class="btn btn-ghost full-width">Sign Out</button>
+        <button type="button" id="logout-btn" class="btn btn-ghost btn-sm full-width">Sign Out</button>
       </div>
     </aside>
 
     <div class="main-column">
       <header class="studio-topbar">
         <div class="topbar-left">
-          <button type="button" id="mobile-menu-btn" class="btn btn-secondary mobile-menu-btn" aria-expanded="false" aria-controls="studio-sidebar">Menu</button>
-          <div>
-            <h1 id="page-heading" class="page-h1" tabindex="-1">AI Channel Assistant</h1>
-            <p class="muted tiny" id="header-sync-time" style="margin:2px 0 0">Ask in English or Hindi — replies mirror your language</p>
-          </div>
+          <button type="button" id="mobile-menu-btn" class="btn btn-secondary btn-sm mobile-menu-btn" aria-expanded="false" aria-controls="studio-sidebar">Menu</button>
+          <h1 id="workspace-heading" class="page-h1" tabindex="-1">AI Assistant</h1>
         </div>
         <div class="topbar-right">
-          <button type="button" id="chat-reset-btn" class="btn btn-secondary">Reset Conversation</button>
-          <button type="button" id="refresh-btn" class="btn btn-ghost">Refresh</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-theme-toggle aria-pressed="false">Light Mode</button>
+          <button type="button" id="chat-reset-btn" class="btn btn-secondary btn-sm">Reset Chat</button>
         </div>
       </header>
 
@@ -61,12 +60,12 @@
         <div id="live-job-banner" class="card live-banner hidden" hidden>
           <div class="live-banner-row">
             <div>
-              <h2 id="live-job-title-text" class="section-heading">Workflow run in progress...</h2>
-              <p id="live-job-detail" class="muted small" style="margin:0"></p>
+              <h2 id="live-job-title-text" class="section-heading">Workflow run in progress</h2>
+              <p id="live-job-detail" class="muted small" style="margin:2px 0 0"></p>
             </div>
             <div class="row-wrap">
-              <a id="live-job-link" href="#" target="_blank" rel="noopener" class="btn btn-secondary">View GitHub Run</a>
-              <button type="button" id="live-job-cancel-btn" class="btn btn-danger">Cancel Run</button>
+              <a id="live-job-link" href="#" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">View Logs</a>
+              <button type="button" id="live-job-cancel-btn" class="btn btn-danger btn-sm">Cancel</button>
             </div>
           </div>
           <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" id="live-job-progressbar" aria-label="Estimated workflow progress">
@@ -75,21 +74,17 @@
         </div>
 
         <div class="card card-pad stack-form">
-          <div>
-            <h2 class="section-heading">Quick Prompts</h2>
-            <p class="muted small" style="margin:0 0 12px">Tap a prompt to ask immediately, or write your own below.</p>
-            <div class="chip-bar">
-              <button type="button" class="chip-btn" data-prompt="Will a video be produced today or is today already covered? Explain why.">Will a video run today?</button>
-              <button type="button" class="chip-btn" data-prompt="Summarize my 7-day and 28-day YouTube Analytics, retention, and top performing videos.">Analytics summary</button>
-              <button type="button" class="chip-btn" data-prompt="Create a test short video right now and send it to my Telegram and website player.">Create &amp; send test video</button>
-              <button type="button" class="chip-btn" data-prompt="Check my latest GitHub Actions run status and tell me if anything needs attention.">Workflow status</button>
-            </div>
+          <div class="chip-bar">
+            <button type="button" class="chip-btn" data-prompt="Will a video be produced today or is today already covered? Explain why.">Will a video run today?</button>
+            <button type="button" class="chip-btn" data-prompt="Summarize my 7-day and 28-day YouTube Analytics and top videos.">Analytics summary</button>
+            <button type="button" class="chip-btn" data-prompt="Create a test short video right now and send it to Telegram and website player.">Create test video</button>
+            <button type="button" class="chip-btn" data-prompt="Delete the latest test preview video from website and Telegram.">Delete latest test video</button>
           </div>
 
           <div id="chat-messages" class="chat-thread">
             <div class="chat-bubble assistant">
               <h3 class="msg-speaker">Steps of Tomorrow AI</h3>
-              <div class="msg-text">Hello! Ask any question about your YouTube channel, Analytics, or automation workflow, or give commands like "Create a test Short and send it here" or "Force publish a Short immediately." I always reply in the language you write in.</div>
+              <div class="msg-text">Hello! Ask any question about your YouTube channel, Analytics, or automation workflow, or give commands like "Create a test Short", "Delete the latest test video", or "Force publish a Short immediately." I mirror your language.</div>
             </div>
           </div>
 
@@ -103,6 +98,7 @@
     </div>
   </div>
 
+  <div id="modal-root"></div>
   <script src="./app.js"></script>
 </body>
 </html>

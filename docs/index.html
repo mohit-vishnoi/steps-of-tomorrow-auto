@@ -3,26 +3,31 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Steps of Tomorrow — Creator Studio</title>
+  <title>Overview — Steps of Tomorrow Studio</title>
   <link rel="icon" type="image/png" href="./logo.png" />
+  <script src="./theme-init.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body data-page="overview">
-  <a href="#page-heading" class="skip-link">Skip to main heading</a>
+  <a href="#workspace-heading" class="skip-link">Skip to main content</a>
   <div id="sr-announcer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
   <div id="sr-alert" class="sr-only" role="alert" aria-live="assertive" aria-atomic="true"></div>
 
-  <!-- AUTHENTICATION VIEW (Shown when signed out) -->
-  <main id="auth-view" class="auth-shell">
+  <!-- AUTHENTICATION SCREEN (outside portal-view, no extra main tag) -->
+  <div id="auth-view" class="auth-shell">
+    <div class="auth-top-switch">
+      <button type="button" id="auth-theme-btn" class="btn btn-secondary btn-sm" data-theme-toggle aria-pressed="false">Switch Theme</button>
+    </div>
+
     <div class="card auth-card">
       <div class="brand-lockup">
         <img src="./logo.png" alt="Steps of Tomorrow channel logo" class="brand-logo" />
         <div>
           <h1 id="auth-heading" class="brand-title" tabindex="-1">Steps of Tomorrow</h1>
-          <p class="brand-sub">AI Creator Control Studio</p>
+          <p class="brand-sub">Creator Control Studio</p>
         </div>
       </div>
 
@@ -34,7 +39,6 @@
 
       <div id="auth-alert" class="alert-box hidden" hidden role="alert"></div>
 
-      <!-- Sign In Form -->
       <form id="login-form" class="stack-form" novalidate>
         <div class="field-group">
           <label for="login-email">Email Address</label>
@@ -44,24 +48,23 @@
           <label for="login-password">Password</label>
           <div class="input-row">
             <input id="login-password" type="password" required placeholder="At least 8 characters" autocomplete="current-password" />
-            <button type="button" class="btn btn-secondary" data-toggle-pw="login-password" aria-pressed="false" aria-label="Show login password">Show</button>
+            <button type="button" class="btn btn-secondary btn-sm" data-toggle-pw="login-password" aria-pressed="false" aria-label="Show login password">Show</button>
           </div>
         </div>
         <button type="submit" id="login-submit-btn" class="btn btn-primary full-width">Sign In to Studio</button>
       </form>
 
-      <!-- Sign Up Form -->
       <form id="signup-form" class="stack-form hidden" hidden novalidate>
         <div class="field-group">
-          <label for="signup-email">Channel Owner Email Address</label>
+          <label for="signup-email">Channel Owner Email</label>
           <input id="signup-email" type="email" required placeholder="you@example.com" autocomplete="email" aria-describedby="signup-email-hint" />
-          <p id="signup-email-hint" class="muted tiny">A 6-digit verification code will be sent to verify your email once.</p>
+          <p id="signup-email-hint" class="muted tiny" style="margin:0">We will send a 6-digit verification code once.</p>
         </div>
         <div class="field-group">
-          <label for="signup-password">Create Password (minimum 8 characters)</label>
+          <label for="signup-password">Create Password (min 8 chars)</label>
           <div class="input-row">
             <input id="signup-password" type="password" required minlength="8" autocomplete="new-password" />
-            <button type="button" class="btn btn-secondary" data-toggle-pw="signup-password" aria-pressed="false" aria-label="Show signup password">Show</button>
+            <button type="button" class="btn btn-secondary btn-sm" data-toggle-pw="signup-password" aria-pressed="false" aria-label="Show signup password">Show</button>
           </div>
         </div>
         <div class="field-group">
@@ -71,78 +74,75 @@
         <button type="submit" id="signup-submit-btn" class="btn btn-primary full-width">Send Verification Code &amp; Sign Up</button>
       </form>
 
-      <!-- Verify Email OTP Form -->
       <form id="verify-form" class="stack-form hidden" hidden novalidate>
-        <p class="small">Enter the 6-digit verification code sent to <strong id="verify-email-label">your email</strong>:</p>
+        <p class="small" style="margin:0">Enter the 6-digit verification code sent to <strong id="verify-email-label">your email</strong>:</p>
         <div class="field-group">
           <label for="verify-otp">6-Digit Verification Code</label>
           <input id="verify-otp" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required placeholder="123456" autocomplete="one-time-code" />
         </div>
-        <button type="submit" id="verify-submit-btn" class="btn btn-primary full-width">Verify Email &amp; Continue</button>
+        <button type="submit" id="verify-submit-btn" class="btn btn-primary full-width">Verify &amp; Open Studio</button>
         <button type="button" id="resend-verify-btn" class="btn btn-ghost full-width">Resend Verification Code</button>
       </form>
 
-      <!-- Reset Password Form -->
       <form id="reset-form" class="stack-form hidden" hidden novalidate>
         <div class="field-group">
-          <label for="reset-email">Registered Email Address</label>
+          <label for="reset-email">Registered Email</label>
           <input id="reset-email" type="email" required placeholder="you@example.com" autocomplete="email" />
         </div>
         <div id="reset-step2" class="stack-form hidden" hidden>
           <div class="field-group">
-            <label for="reset-otp">6-Digit Reset OTP Code</label>
+            <label for="reset-otp">6-Digit Reset Code</label>
             <input id="reset-otp" type="text" inputmode="numeric" maxlength="6" placeholder="123456" autocomplete="one-time-code" />
           </div>
           <div class="field-group">
-            <label for="reset-new-password">New Password (minimum 8 characters)</label>
+            <label for="reset-new-password">New Password (min 8 chars)</label>
             <input id="reset-new-password" type="password" minlength="8" autocomplete="new-password" />
           </div>
         </div>
         <button type="submit" id="reset-submit-btn" class="btn btn-primary full-width">Send Password Reset Code</button>
       </form>
     </div>
-  </main>
+  </div>
 
-  <!-- STUDIO OVERVIEW VIEW (Shown when authenticated) -->
+  <!-- STUDIO PORTAL -->
   <div id="portal-view" class="app-layout hidden" hidden>
     <aside id="studio-sidebar" class="studio-sidebar">
       <div class="brand-lockup">
-        <img src="./logo.png" alt="Steps of Tomorrow logo" class="brand-logo sm" />
+        <img src="./logo.png" alt="Steps of Tomorrow" class="brand-logo sm" />
         <div>
-          <span class="brand-title" style="font-size:1.05rem;display:block" id="sidebar-channel-name">Steps of Tomorrow</span>
+          <span class="brand-title" style="font-size:0.98rem;display:block" id="sidebar-channel-name">Steps of Tomorrow</span>
           <span class="brand-sub" id="sidebar-user-email">Creator Studio</span>
         </div>
       </div>
 
-      <nav aria-label="Studio pages">
+      <nav aria-label="Studio navigation">
         <ul class="sidebar-nav-list">
           <li><a href="./index.html" class="nav-link" aria-current="page">Overview</a></li>
           <li><a href="./assistant.html" class="nav-link">AI Assistant</a></li>
-          <li><a href="./create.html" class="nav-link">Create &amp; Schedule</a></li>
+          <li><a href="./create.html" class="nav-link">Create Video</a></li>
           <li><a href="./videos.html" class="nav-link">Videos &amp; Player</a></li>
-          <li><a href="./analytics.html" class="nav-link">Analytics Studio</a></li>
+          <li><a href="./analytics.html" class="nav-link">Analytics</a></li>
           <li><a href="./activity.html" class="nav-link">Activity &amp; Runs</a></li>
+          <li><a href="./settings.html" class="nav-link">Settings</a></li>
         </ul>
       </nav>
 
       <div class="sidebar-footer">
         <span id="today-status-pill" class="pill pill-info">Checking schedule...</span>
-        <button type="button" id="logout-btn" class="btn btn-ghost full-width">Sign Out</button>
+        <button type="button" id="logout-btn" class="btn btn-ghost btn-sm full-width">Sign Out</button>
       </div>
     </aside>
 
     <div class="main-column">
       <header class="studio-topbar">
         <div class="topbar-left">
-          <button type="button" id="mobile-menu-btn" class="btn btn-secondary mobile-menu-btn" aria-expanded="false" aria-controls="studio-sidebar">Menu</button>
-          <div>
-            <h1 id="page-heading" class="page-h1" tabindex="-1">Studio Overview</h1>
-            <p class="muted tiny" id="header-sync-time" style="margin:2px 0 0">Syncing live studio metrics...</p>
-          </div>
+          <button type="button" id="mobile-menu-btn" class="btn btn-secondary btn-sm mobile-menu-btn" aria-expanded="false" aria-controls="studio-sidebar">Menu</button>
+          <h1 id="workspace-heading" class="page-h1" tabindex="-1">Overview</h1>
         </div>
         <div class="topbar-right">
-          <button type="button" id="refresh-btn" class="btn btn-secondary">Refresh Data</button>
-          <a href="./create.html" class="btn btn-primary">New Video</a>
+          <button type="button" class="btn btn-ghost btn-sm" data-theme-toggle aria-pressed="false">Light Mode</button>
+          <button type="button" id="refresh-btn" class="btn btn-secondary btn-sm">Refresh</button>
+          <a href="./create.html" class="btn btn-primary btn-sm">New Video</a>
         </div>
       </header>
 
@@ -150,12 +150,12 @@
         <div id="live-job-banner" class="card live-banner hidden" hidden>
           <div class="live-banner-row">
             <div>
-              <h2 id="live-job-title-text" class="section-heading">Workflow run in progress...</h2>
-              <p id="live-job-detail" class="muted small" style="margin:0"></p>
+              <h2 id="live-job-title-text" class="section-heading">Workflow run in progress</h2>
+              <p id="live-job-detail" class="muted small" style="margin:2px 0 0"></p>
             </div>
             <div class="row-wrap">
-              <a id="live-job-link" href="#" target="_blank" rel="noopener" class="btn btn-secondary">View GitHub Run</a>
-              <button type="button" id="live-job-cancel-btn" class="btn btn-danger">Cancel Run</button>
+              <a id="live-job-link" href="#" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">View Logs</a>
+              <button type="button" id="live-job-cancel-btn" class="btn btn-danger btn-sm">Cancel</button>
             </div>
           </div>
           <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" id="live-job-progressbar" aria-label="Estimated workflow progress">
@@ -163,72 +163,71 @@
           </div>
         </div>
 
-        <div class="card hero-card">
+        <div class="card hero-strip">
           <div>
             <h2 class="section-heading" id="overview-hero-title">Today's AI Production Status</h2>
-            <p class="muted small" id="overview-hero-desc" style="margin:0">Checking today's IST schedule and YouTube queue...</p>
+            <p class="muted small" id="overview-hero-desc" style="margin:3px 0 0">Checking YouTube schedule...</p>
           </div>
           <div class="row-wrap">
-            <a href="./assistant.html" class="btn btn-primary">Ask AI Assistant</a>
-            <a href="./create.html" class="btn btn-secondary">Create or Test Video</a>
+            <a href="./assistant.html" class="btn btn-primary btn-sm">Open AI Assistant</a>
+            <a href="./videos.html" class="btn btn-secondary btn-sm">Videos &amp; Previews</a>
           </div>
         </div>
 
         <div class="kpi-grid">
           <div class="card card-pad">
-            <h2 class="kpi-label">Channel Subscribers &amp; Views</h2>
+            <h2 class="kpi-label">Channel Reach</h2>
             <div class="kpi-value" id="kpi-channel">--</div>
-            <p class="muted small" id="kpi-channel-sub" style="margin:0">Live via YouTube Data API v3</p>
+            <p class="muted tiny" id="kpi-channel-sub" style="margin:0">YouTube Data API v3</p>
           </div>
           <div class="card card-pad">
-            <h2 class="kpi-label">Will a Video Be Made Today?</h2>
+            <h2 class="kpi-label">Today's Video Decision</h2>
             <div class="kpi-value" id="kpi-today-decision">--</div>
-            <p class="muted small" id="kpi-today-sub" style="margin:0">Checking YouTube schedule...</p>
+            <p class="muted tiny" id="kpi-today-sub" style="margin:0">Checking IST schedule...</p>
           </div>
           <div class="card card-pad">
-            <h2 class="kpi-label">YouTube Analytics (28 Days)</h2>
+            <h2 class="kpi-label">Analytics (28 Days)</h2>
             <div class="kpi-value" id="kpi-analytics">--</div>
-            <p class="muted small" id="kpi-analytics-sub" style="margin:0">Loading watch time and retention...</p>
+            <p class="muted tiny" id="kpi-analytics-sub" style="margin:0">Watch time &amp; retention</p>
           </div>
         </div>
 
         <div>
-          <h2 class="section-heading">Open Studio Workspace</h2>
-          <p class="muted small" style="margin:0 0 14px">Each feature now lives on its own clean, dedicated page.</p>
-          <div class="quick-grid">
-            <a href="./assistant.html" class="card-interactive">
-              <strong style="display:block;font-size:1.02rem;margin-bottom:4px">AI Assistant</strong>
-              <span class="muted small">Chat in English or Hindi, inspect live metrics, and command your workflow.</span>
-            </a>
-            <a href="./create.html" class="card-interactive">
-              <strong style="display:block;font-size:1.02rem;margin-bottom:4px">Create &amp; Schedule</strong>
-              <span class="muted small">Launch forced Shorts/Long videos, custom IST times, or test MP4 previews.</span>
-            </a>
-            <a href="./videos.html" class="card-interactive">
-              <strong style="display:block;font-size:1.02rem;margin-bottom:4px">Videos &amp; Test Player</strong>
-              <span class="muted small">Play generated test MP4 previews directly here or reschedule YouTube uploads.</span>
-            </a>
-            <a href="./analytics.html" class="card-interactive">
-              <strong style="display:block;font-size:1.02rem;margin-bottom:4px">Analytics Studio</strong>
-              <span class="muted small">Explore daily views charts, 7d vs 28d watch time, and top retention videos.</span>
-            </a>
-            <a href="./activity.html" class="card-interactive">
-              <strong style="display:block;font-size:1.02rem;margin-bottom:4px">Activity &amp; Runs</strong>
-              <span class="muted small">Read automated schedule alerts, GitHub Actions runs, and system health.</span>
-            </a>
+          <div class="section-head-row">
+            <h2 class="section-heading">Recent &amp; Scheduled Videos</h2>
+            <a href="./videos.html" class="btn btn-ghost btn-sm">View All Videos</a>
+          </div>
+          <div id="overview-videos-grid" class="video-grid">
+            <p class="muted small">Loading channel videos...</p>
           </div>
         </div>
 
-        <div id="overview-upcoming-card" class="card card-pad">
-          <h2 class="section-heading">Next Scheduled Releases</h2>
-          <div id="overview-upcoming-list" class="list-stack" style="margin-top:12px">
-            <p class="muted small">Loading upcoming scheduled releases...</p>
+        <div>
+          <h2 class="section-heading" style="margin-bottom:12px">Quick Navigation</h2>
+          <div class="quick-grid">
+            <a href="./assistant.html" class="card-link">
+              <strong>AI Assistant</strong>
+              <span class="muted tiny">Ask metrics questions or command your bot.</span>
+            </a>
+            <a href="./create.html" class="card-link">
+              <strong>Create Video</strong>
+              <span class="muted tiny">Produce forced Shorts, Long videos, or previews.</span>
+            </a>
+            <a href="./analytics.html" class="card-link">
+              <strong>Analytics</strong>
+              <span class="muted tiny">Daily trend charts and top retention breakdowns.</span>
+            </a>
+            <a href="./settings.html" class="card-link">
+              <strong>Settings</strong>
+              <span class="muted tiny">Theme mode, language defaults, and API keys.</span>
+            </a>
           </div>
         </div>
       </main>
     </div>
   </div>
 
+  <div id="modal-root"></div>
   <script src="./app.js"></script>
 </body>
 </html>

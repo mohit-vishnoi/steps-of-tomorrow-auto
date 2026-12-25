@@ -3,56 +3,56 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Create &amp; Schedule — Steps of Tomorrow Studio</title>
+  <title>Create Video — Steps of Tomorrow Studio</title>
   <link rel="icon" type="image/png" href="./logo.png" />
+  <script src="./theme-init.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body data-page="create">
-  <a href="#page-heading" class="skip-link">Skip to main heading</a>
+  <a href="#workspace-heading" class="skip-link">Skip to main content</a>
   <div id="sr-announcer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
   <div id="sr-alert" class="sr-only" role="alert" aria-live="assertive" aria-atomic="true"></div>
 
   <div id="portal-view" class="app-layout hidden" hidden>
     <aside id="studio-sidebar" class="studio-sidebar">
       <div class="brand-lockup">
-        <img src="./logo.png" alt="Steps of Tomorrow logo" class="brand-logo sm" />
+        <img src="./logo.png" alt="Steps of Tomorrow" class="brand-logo sm" />
         <div>
-          <span class="brand-title" style="font-size:1.05rem;display:block" id="sidebar-channel-name">Steps of Tomorrow</span>
+          <span class="brand-title" style="font-size:0.98rem;display:block" id="sidebar-channel-name">Steps of Tomorrow</span>
           <span class="brand-sub" id="sidebar-user-email">Creator Studio</span>
         </div>
       </div>
 
-      <nav aria-label="Studio pages">
+      <nav aria-label="Studio navigation">
         <ul class="sidebar-nav-list">
           <li><a href="./index.html" class="nav-link">Overview</a></li>
           <li><a href="./assistant.html" class="nav-link">AI Assistant</a></li>
-          <li><a href="./create.html" class="nav-link" aria-current="page">Create &amp; Schedule</a></li>
+          <li><a href="./create.html" class="nav-link" aria-current="page">Create Video</a></li>
           <li><a href="./videos.html" class="nav-link">Videos &amp; Player</a></li>
-          <li><a href="./analytics.html" class="nav-link">Analytics Studio</a></li>
+          <li><a href="./analytics.html" class="nav-link">Analytics</a></li>
           <li><a href="./activity.html" class="nav-link">Activity &amp; Runs</a></li>
+          <li><a href="./settings.html" class="nav-link">Settings</a></li>
         </ul>
       </nav>
 
       <div class="sidebar-footer">
         <span id="today-status-pill" class="pill pill-info">Checking schedule...</span>
-        <button type="button" id="logout-btn" class="btn btn-ghost full-width">Sign Out</button>
+        <button type="button" id="logout-btn" class="btn btn-ghost btn-sm full-width">Sign Out</button>
       </div>
     </aside>
 
     <div class="main-column">
       <header class="studio-topbar">
         <div class="topbar-left">
-          <button type="button" id="mobile-menu-btn" class="btn btn-secondary mobile-menu-btn" aria-expanded="false" aria-controls="studio-sidebar">Menu</button>
-          <div>
-            <h1 id="page-heading" class="page-h1" tabindex="-1">Create &amp; Schedule Video</h1>
-            <p class="muted tiny" id="header-sync-time" style="margin:2px 0 0">Produce forced videos, previews, or immediate uploads</p>
-          </div>
+          <button type="button" id="mobile-menu-btn" class="btn btn-secondary btn-sm mobile-menu-btn" aria-expanded="false" aria-controls="studio-sidebar">Menu</button>
+          <h1 id="workspace-heading" class="page-h1" tabindex="-1">Create Video</h1>
         </div>
         <div class="topbar-right">
-          <button type="button" id="refresh-btn" class="btn btn-secondary">Refresh Status</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-theme-toggle aria-pressed="false">Light Mode</button>
+          <button type="button" id="refresh-btn" class="btn btn-secondary btn-sm">Refresh</button>
         </div>
       </header>
 
@@ -60,12 +60,12 @@
         <div id="live-job-banner" class="card live-banner hidden" hidden>
           <div class="live-banner-row">
             <div>
-              <h2 id="live-job-title-text" class="section-heading">Workflow run in progress...</h2>
-              <p id="live-job-detail" class="muted small" style="margin:0"></p>
+              <h2 id="live-job-title-text" class="section-heading">Workflow run in progress</h2>
+              <p id="live-job-detail" class="muted small" style="margin:2px 0 0"></p>
             </div>
             <div class="row-wrap">
-              <a id="live-job-link" href="#" target="_blank" rel="noopener" class="btn btn-secondary">View GitHub Run</a>
-              <button type="button" id="live-job-cancel-btn" class="btn btn-danger">Cancel Run</button>
+              <a id="live-job-link" href="#" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">View Logs</a>
+              <button type="button" id="live-job-cancel-btn" class="btn btn-danger btn-sm">Cancel</button>
             </div>
           </div>
           <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" id="live-job-progressbar" aria-label="Estimated workflow progress">
@@ -73,91 +73,88 @@
           </div>
         </div>
 
-        <form id="trigger-form" class="stack-form">
-          <div class="card card-pad stack-form">
-            <h2 class="section-heading">1. Format &amp; Topic</h2>
-            <div class="grid-2">
-              <div class="field-group">
-                <label for="ctrl-video-type">Video Format</label>
-                <select id="ctrl-video-type">
-                  <option value="short">Short (9:16 Vertical — 2 to 3 minutes)</option>
-                  <option value="long">Long Documentary (16:9 Landscape)</option>
-                  <option value="auto">Auto (Sunday Dual / Weekday Short)</option>
-                </select>
-              </div>
-              <div class="field-group">
-                <label for="ctrl-topic">Custom Topic (Optional)</label>
-                <input id="ctrl-topic" type="text" placeholder="Leave blank to let AI pick a trending space topic" />
-              </div>
+        <form id="trigger-form" class="card card-pad stack-form">
+          <h2 class="section-heading">New Automated Production</h2>
+
+          <div class="grid-2">
+            <div class="field-group">
+              <label for="ctrl-video-type">Video Format</label>
+              <select id="ctrl-video-type">
+                <option value="short">Short (9:16 Vertical — 2 to 3m)</option>
+                <option value="long">Long Documentary (16:9 Landscape)</option>
+                <option value="auto">Auto (Sunday Dual / Weekday Short)</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label for="ctrl-publish-mode">Publish Mode</label>
+              <select id="ctrl-publish-mode">
+                <option value="test_only">Test Preview Only (Website &amp; Telegram)</option>
+                <option value="viral">Schedule at Auto Viral Time</option>
+                <option value="now">Publish Public Immediately</option>
+                <option value="custom">Schedule at Custom IST Time</option>
+              </select>
             </div>
           </div>
 
-          <div class="card card-pad stack-form">
-            <h2 class="section-heading">2. Publishing &amp; Preview Options</h2>
-            <div class="grid-2">
-              <div class="field-group">
-                <label for="ctrl-publish-mode">Publishing Mode</label>
-                <select id="ctrl-publish-mode">
-                  <option value="test_only">Test Video Only (Send MP4 to Website &amp; Telegram)</option>
-                  <option value="viral">Schedule on YouTube at Auto Viral Time</option>
-                  <option value="now">Publish Public Immediately on YouTube</option>
-                  <option value="custom">Schedule on YouTube at Custom IST Time</option>
-                </select>
-              </div>
-              <div class="field-group">
-                <label for="ctrl-notify-lang">Automated Report Language</label>
-                <select id="ctrl-notify-lang">
-                  <option value="en">English (Match Portal)</option>
-                  <option value="hi">Hindi (Pure Hindi)</option>
-                  <option value="auto">Auto (Keep Last Preference)</option>
-                </select>
-              </div>
+          <div class="grid-2">
+            <div class="field-group">
+              <label for="ctrl-topic">Custom Topic (Optional)</label>
+              <input id="ctrl-topic" type="text" placeholder="Leave blank for AI trending topic" />
             </div>
-
-            <div id="ctrl-custom-time-wrap" class="grid-2 hidden" hidden>
-              <div class="field-group">
-                <label for="ctrl-viral-time">Viral Time Override (HH:MM IST or auto)</label>
-                <input id="ctrl-viral-time" type="text" value="auto" placeholder="18:30" />
-              </div>
-              <div class="field-group">
-                <label for="ctrl-publish-at">Exact IST Timestamp (ISO-8601)</label>
-                <input id="ctrl-publish-at" type="text" placeholder="2026-12-26T18:30:00+05:30" />
-              </div>
-            </div>
-
-            <div class="stack-form">
-              <label class="inline-check" for="ctrl-force-run">
-                <input id="ctrl-force-run" type="checkbox" checked />
-                <span>Force video creation even if today is already covered on YouTube</span>
-              </label>
-              <label class="inline-check" for="ctrl-send-tg">
-                <input id="ctrl-send-tg" type="checkbox" checked />
-                <span>Send rendered MP4 preview directly to Telegram &amp; Website Player</span>
-              </label>
+            <div class="field-group">
+              <label for="ctrl-notify-lang">Report Language</label>
+              <select id="ctrl-notify-lang">
+                <option value="en">English</option>
+                <option value="hi">Hindi</option>
+                <option value="auto">Auto (Keep Last Preference)</option>
+              </select>
             </div>
           </div>
 
-          <div class="card card-pad stack-form">
-            <h2 class="section-heading">3. Launch Production</h2>
-            <div id="trigger-feedback" class="alert-box hidden" hidden role="status"></div>
-            <button type="submit" id="trigger-submit-btn" class="btn btn-primary full-width">
-              Start Workflow Run (Estimated Time: 3 to 5 Minutes)
-            </button>
+          <div id="ctrl-custom-time-wrap" class="grid-2 hidden" hidden>
+            <div class="field-group">
+              <label for="ctrl-viral-time">Viral Time (HH:MM IST or auto)</label>
+              <input id="ctrl-viral-time" type="text" value="auto" placeholder="18:30" />
+            </div>
+            <div class="field-group">
+              <label for="ctrl-publish-at">Exact Schedule (ISO-8601 IST)</label>
+              <input id="ctrl-publish-at" type="text" placeholder="2026-12-26T18:30:00+05:30" />
+            </div>
           </div>
+
+          <div class="stack-form" style="gap:10px">
+            <label class="inline-check" for="ctrl-force-run">
+              <input id="ctrl-force-run" type="checkbox" checked />
+              <span>Force creation even if today is already covered on YouTube</span>
+            </label>
+            <label class="inline-check" for="ctrl-send-tg">
+              <input id="ctrl-send-tg" type="checkbox" checked />
+              <span>Deliver MP4 preview to Telegram &amp; Website Player</span>
+            </label>
+          </div>
+
+          <div id="trigger-feedback" class="alert-box hidden" hidden role="status"></div>
+
+          <button type="submit" id="trigger-submit-btn" class="btn btn-primary full-width">
+            Start Workflow Run (3 to 5 Minutes)
+          </button>
         </form>
 
-        <div class="card card-pad">
-          <h2 class="section-heading">Quick Maintenance Utilities</h2>
-          <p class="muted small" style="margin:0 0 14px">Trigger a progress summary or run the full automated QA check without generating a new video.</p>
+        <div class="card card-pad row-wrap" style="justify-content:space-between">
+          <div>
+            <h2 class="section-heading">Maintenance Actions</h2>
+            <p class="muted tiny" style="margin:2px 0 0">Send a progress report or verify system health without rendering a video.</p>
+          </div>
           <div class="row-wrap">
-            <button type="button" id="btn-night-summary" class="btn btn-secondary">Send Daily Progress Report Now</button>
-            <button type="button" id="btn-self-audit" class="btn btn-secondary">Run Full QA Self-Audit</button>
+            <button type="button" id="btn-night-summary" class="btn btn-secondary btn-sm">Send Daily Summary</button>
+            <button type="button" id="btn-self-audit" class="btn btn-secondary btn-sm">Run QA Audit</button>
           </div>
         </div>
       </main>
     </div>
   </div>
 
+  <div id="modal-root"></div>
   <script src="./app.js"></script>
 </body>
 </html>

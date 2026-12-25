@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Settings — Steps of Tomorrow Studio</title>
+  <link rel="icon" type="image/png" href="./logo.png" />
+  <script src="./theme-init.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body data-page="settings">
+  <a href="#workspace-heading" class="skip-link">Skip to main content</a>
+  <div id="sr-announcer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+  <div id="sr-alert" class="sr-only" role="alert" aria-live="assertive" aria-atomic="true"></div>
+
+  <div id="portal-view" class="app-layout hidden" hidden>
+    <aside id="studio-sidebar" class="studio-sidebar">
+      <div class="brand-lockup">
+        <img src="./logo.png" alt="Steps of Tomorrow" class="brand-logo sm" />
+        <div>
+          <span class="brand-title" style="font-size:0.98rem;display:block" id="sidebar-channel-name">Steps of Tomorrow</span>
+          <span class="brand-sub" id="sidebar-user-email">Creator Studio</span>
+        </div>
+      </div>
+
+      <nav aria-label="Studio navigation">
+        <ul class="sidebar-nav-list">
+          <li><a href="./index.html" class="nav-link">Overview</a></li>
+          <li><a href="./assistant.html" class="nav-link">AI Assistant</a></li>
+          <li><a href="./create.html" class="nav-link">Create Video</a></li>
+          <li><a href="./videos.html" class="nav-link">Videos &amp; Player</a></li>
+          <li><a href="./analytics.html" class="nav-link">Analytics</a></li>
+          <li><a href="./activity.html" class="nav-link">Activity &amp; Runs</a></li>
+          <li><a href="./settings.html" class="nav-link" aria-current="page">Settings</a></li>
+        </ul>
+      </nav>
+
+      <div class="sidebar-footer">
+        <span id="today-status-pill" class="pill pill-info">Checking schedule...</span>
+        <button type="button" id="logout-btn" class="btn btn-ghost btn-sm full-width">Sign Out</button>
+      </div>
+    </aside>
+
+    <div class="main-column">
+      <header class="studio-topbar">
+        <div class="topbar-left">
+          <button type="button" id="mobile-menu-btn" class="btn btn-secondary btn-sm mobile-menu-btn" aria-expanded="false" aria-controls="studio-sidebar">Menu</button>
+          <h1 id="workspace-heading" class="page-h1" tabindex="-1">Settings</h1>
+        </div>
+        <div class="topbar-right">
+          <button type="button" class="btn btn-ghost btn-sm" data-theme-toggle aria-pressed="false">Light Mode</button>
+          <button type="button" id="refresh-btn" class="btn btn-secondary btn-sm">Refresh</button>
+        </div>
+      </header>
+
+      <main class="page-content">
+        <form id="settings-form" class="card card-pad stack-form">
+          <h2 class="section-heading">Appearance &amp; Accessibility</h2>
+          <div class="grid-2">
+            <div class="field-group">
+              <label for="set-theme">Color Theme</label>
+              <select id="set-theme">
+                <option value="dark">Dark Mode</option>
+                <option value="light">Light Mode</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label for="set-density">Layout Spacing</label>
+              <select id="set-density">
+                <option value="spacious">Spacious (Extra Breathing Room)</option>
+                <option value="compact">Standard Compact</option>
+              </select>
+            </div>
+          </div>
+
+          <h2 class="section-heading" style="margin-top:8px">Automation Defaults</h2>
+          <div class="grid-2">
+            <div class="field-group">
+              <label for="set-video-type">Default Video Format</label>
+              <select id="set-video-type">
+                <option value="short">Short (9:16 Vertical)</option>
+                <option value="long">Long Documentary (16:9)</option>
+                <option value="auto">Auto (Sunday Dual / Weekday Short)</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label for="set-publish-mode">Default Publishing Mode</label>
+              <select id="set-publish-mode">
+                <option value="test_only">Test Preview Only</option>
+                <option value="viral">Auto Viral Time</option>
+                <option value="now">Publish Immediately</option>
+                <option value="custom">Custom IST Time</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label for="set-notify-lang">Preferred Notification Language</label>
+              <select id="set-notify-lang">
+                <option value="en">English</option>
+                <option value="hi">Hindi</option>
+                <option value="auto">Auto (Match Last Chat)</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label for="set-refresh-sec">Auto-Sync Interval</label>
+              <select id="set-refresh-sec">
+                <option value="15">Every 15 Seconds</option>
+                <option value="30">Every 30 Seconds</option>
+                <option value="60">Every 60 Seconds</option>
+                <option value="0">Manual Only</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="settings-feedback" class="alert-box hidden" hidden role="status"></div>
+          <button type="submit" id="settings-save-btn" class="btn btn-primary" style="align-self:flex-start">Save Preferences</button>
+        </form>
+
+        <div class="card card-pad stack-form">
+          <div class="section-head-row" style="margin-bottom:0">
+            <div>
+              <h2 class="section-heading">Cloud Service Health</h2>
+              <p class="muted tiny" style="margin:2px 0 0">Connected integrations (secret values stay hidden on server).</p>
+            </div>
+            <button type="button" id="open-keys-modal-btn" class="btn btn-secondary btn-sm">Update API Keys</button>
+          </div>
+          <div id="config-status-pills" class="row-wrap" role="status"></div>
+        </div>
+
+        <div class="card card-pad row-wrap" style="justify-content:space-between">
+          <div>
+            <h2 class="section-heading">Account Security</h2>
+            <p class="muted tiny" style="margin:2px 0 0" id="settings-account-email">Signed in owner</p>
+          </div>
+          <div class="row-wrap">
+            <button type="button" id="open-pw-modal-btn" class="btn btn-secondary btn-sm">Change Password</button>
+            <button type="button" id="settings-signout-btn" class="btn btn-danger btn-sm">Sign Out</button>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <div id="modal-root"></div>
+  <script src="./app.js"></script>
+</body>
+</html>
