@@ -78,6 +78,7 @@ def run_self_audit(check_youtube: bool = False) -> dict[str, Any]:
     # 2b. Trending RSS XML parser + Channel performance brief + Karaoke ASS + WhatsApp formatting
     sample_rss = "<rss><channel><item><title>Daily Search Trends</title></item><item><title>NASA Webb Exoplanet</title></item></channel></rss>"
     _assert(_parse_rss_titles(sample_rss) == ["NASA Webb Exoplanet"], "RSS trending parser failed")
+    from automation.youtube_client import YouTubeClient
     perf = YouTubeClient.build_channel_performance_brief(
         [
             {
