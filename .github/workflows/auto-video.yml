@@ -2,12 +2,17 @@ name: Steps of Tomorrow Auto Producer
 
 on:
   schedule:
-    # Daily primary check at 05:00 AM IST (23:30 UTC), plus self-healing safety backup windows at
-    # 08:00 AM IST (02:30 UTC) and 11:00 AM IST (05:30 UTC). When 05:00 AM succeeds, the backup
-    # windows see today's scheduled video and exit cleanly in seconds without creating duplicates.
-    - cron: '30 23 * * *'
-    - cron: '30 2 * * *'
-    - cron: '30 5 * * *'
+    # 8 staggered off-peak (non-:00/:30) cron windows from 04:41 AM to 01:11 PM IST so
+    # GitHub Actions queue spikes/drops never miss a day. Once any window schedules today's
+    # video, every subsequent window sees today covered and exits cleanly in seconds.
+    - cron: '11 23 * * *' # 04:41 AM IST
+    - cron: '41 23 * * *' # 05:11 AM IST
+    - cron: '17 0 * * *'  # 05:47 AM IST
+    - cron: '47 1 * * *'  # 07:17 AM IST
+    - cron: '19 2 * * *'  # 07:49 AM IST
+    - cron: '43 3 * * *'  # 09:13 AM IST
+    - cron: '23 5 * * *'  # 10:53 AM IST
+    - cron: '41 7 * * *'  # 01:11 PM IST
   workflow_dispatch:
     inputs:
       video_type:
@@ -115,9 +120,9 @@ jobs:
           set -o pipefail
           python -m py_compile automation/*.py
           python -c "import automation.self_heal, automation.youtube_client, automation.gemini_pipeline, automation.media_builder, automation.run_pipeline, automation.self_audit"
-          python -u -m automation.self_audit
+          python -u -m automation.self_audit 2>&1 | tee /tmp/pipeline.log
           if [ "${AUDIT_ONLY}" != "true" ]; then
-            python -u -m automation.run_pipeline 2>&1 | tee /tmp/pipeline.log
+            python -u -m automation.run_pipeline 2>&1 | tee -a /tmp/pipeline.log
           fi
 
       - name: Cloud Self-Healing Agent (diagnose & auto-fix on failure)

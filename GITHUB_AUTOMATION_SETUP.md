@@ -58,4 +58,33 @@
 
 ### Step 4: पहला टेस्ट और रोज़ का ऑटोमेशन
 - GitHub Repo में **Actions → Steps of Tomorrow Auto Producer → Run workflow** दबाकर टेस्ट करें (`dry_run: true` से बिना अपलोड किए वीडियो **Artifacts** में देख सकते हैं; `force_run: true` से आज शेड्यूल होने पर भी अतिरिक्त वीडियो बना सकते हैं)।
-- इसके बाद रोज़ सुबह **05:00 AM IST** पर एजेंट अपने-आप चेक करेगा — आज की तारीख़ खाली दिखी तो वीडियो बनाकर वायरल टाइम पर शेड्यूल कर देगा, वरना चुपचाप स्किप कर देगा।
+- इसके बाद GitHub Actions **8 ऑफ़-पीक विंडोज़** (`04:41 AM` से `01:11 PM IST`) के बीच अपने-आप चेक करेगा — आज की तारीख़ खाली दिखी तो वीडियो बनाकर वायरल टाइम पर शेड्यूल कर देगा, वरना `SKIP_TODAY` पर चुपचाप बंद हो जाएगा।
+
+---
+
+### वैकल्पिक: 100% सटीक 05:00 AM IST फ्री क्लाउड ट्रिगर (लैपटॉप बंद रहने पर भी)
+GitHub के फ्री क्रॉन शेड्यूल में कभी-कभी देरी हो सकती है। ठीक **05:00 AM IST** पर बिना लैपटॉप के ट्रिगर करने के लिए आप मुफ्त में इनमें से कोई भी एक विकल्प जोड़ सकते हैं:
+
+1. **GitHub Fine-grained PAT बनाएँ (1 बार):** [GitHub Tokens](https://github.com/settings/tokens?type=beta) पर जाकर केवल `steps-of-tomorrow-auto` रिपॉज़िटरी के लिए **Actions: Read and write** परमिशन वाला टोकन बनाएँ।
+2. **विकल्प A — Google Apps Script (आपका मौजूदा Google अकाउंट, 100% फ्री):** [script.google.com](https://script.google.com) पर नया प्रोजेक्ट बनाकर नीचे दिया कोड पेस्ट करें, `GITHUB_TOKEN` में अपना टोकन डालें, और **Triggers (घड़ी आइकन) → Add Trigger → Time-driven → Day timer → 5am to 6am (Asia/Kolkata)** चुनें:
+   ```javascript
+   function triggerAutoVideo() {
+     UrlFetchApp.fetch(
+       "https://api.github.com/repos/mohit-vishnoi/steps-of-tomorrow-auto/actions/workflows/auto-video.yml/dispatches",
+       {
+         method: "post",
+         headers: {
+           Authorization: "Bearer YOUR_FINE_GRAINED_GITHUB_PAT",
+           Accept: "application/vnd.github+json",
+           "X-GitHub-Api-Version": "2022-11-28"
+         },
+         contentType: "application/json",
+         payload: JSON.stringify({ ref: "main" })
+       }
+     );
+   }
+   ```
+3. **विकल्प B — cron-job.org (100% फ्री, सटीक मिनट):** [cron-job.org](https://cron-job.org) पर रोज़ `05:00` (`Asia/Kolkata`) का `POST` जॉब बनाएँ:
+   - **URL:** `https://api.github.com/repos/mohit-vishnoi/steps-of-tomorrow-auto/actions/workflows/auto-video.yml/dispatches`
+   - **Headers:** `Authorization: Bearer YOUR_FINE_GRAINED_GITHUB_PAT`, `Accept: application/vnd.github+json`, `User-Agent: cron-job-trigger`, `Content-Type: application/json`
+   - **Request Body:** `{"ref":"main"}`

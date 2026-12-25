@@ -20,7 +20,7 @@ from .config import (
     SHORT_MIN_SECONDS,
     SHORT_PROFILE,
 )
-from .gemini_pipeline import _condition_beat_wav, _measure_wav_rms_db, _parse_rss_titles, run_ffmpeg
+from .gemini_pipeline import _condition_beat_wav, _detect_subtitle_font, _measure_wav_rms_db, _parse_rss_titles, run_ffmpeg
 from .media_builder import mix_master_audio, verify_rendered_video
 from .run_pipeline import _decide_run_kinds, _pick_sunday_long_publish_at
 
@@ -119,7 +119,8 @@ def run_self_audit(check_youtube: bool = False) -> dict[str, Any]:
         mix_dur = mix_master_audio(master_dlg, bgm_path, [(2.0, DEFAULT_TRANSITION_SFX_PATH)], mixed_wav)
         _assert(abs(mix_dur - 4.2) <= 0.15, f"Mixed audio duration mismatch: {mix_dur:.2f}s")
 
-        # Synthetic 4.2s test ASS & bright animated gradient MP4 -> MUST PASS broadcast QA
+        # Synthetic 4.2s test ASS (with retention progress bar, HookBadge & Hindi text) & bright MP4 -> MUST PASS broadcast QA
+        font_name = _detect_subtitle_font()
         ass_test = audit_dir / "test.ass"
         ass_test.write_text(
             "[Script Info]\nScriptType: v4.00+\nPlayResX: 360\nPlayResY: 640\n\n"
@@ -127,10 +128,16 @@ def run_self_audit(check_youtube: bool = False) -> dict[str, Any]:
             "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, "
             "Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, "
             "Alignment, MarginL, MarginR, MarginV, Encoding\n"
-            "Style: Default,Sans,28,&H00FFFFFF,&H0000FFFF,&H00000000,&H99040814,-1,0,0,0,100,100,0,0,1,2,1,2,20,20,170,1\n\n"
+            f"Style: Default,{font_name},24,&H00FFFFFF,&H0000FFFF,&H00000000,&H99040814,-1,0,0,0,100,100,0,0,1,2,1,2,20,20,170,1\n"
+            f"Style: HookBadge,{font_name},18,&H0024BFFB,&H00FFFFFF,&H0028130B,&HCC28130B,-1,0,0,0,100,100,0,0,3,6,0,8,20,20,40,1\n"
+            f"Style: ProgTrack,{font_name},20,&H55FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0,0,7,0,0,0,1\n"
+            f"Style: ProgFill,{font_name},20,&H00F8BD38,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0,0,7,0,0,0,1\n\n"
             "[Events]\n"
             "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"
-            "Dialogue: 0,0:00:00.20,0:00:04.00,Default,,0,0,0,,Steps of Tomorrow Audit\n",
+            r"Dialogue: 2,0:00:00.00,0:00:04.20,ProgTrack,,0,0,0,,{\an7\pos(0,0)\p1}m 0 0 l 360 0 l 360 6 l 0 6{\p0}" + "\n"
+            r"Dialogue: 3,0:00:00.00,0:00:04.20,ProgFill,,0,0,0,,{\an7\pos(0,0)\clip(0,0,1,6)\t(0,4200,\clip(0,0,360,6))\p1}m 0 0 l 360 0 l 360 6 l 0 6{\p0}" + "\n"
+            r"Dialogue: 2,0:00:00.20,0:00:02.20,HookBadge,,0,0,0,,{\fad(120,180)}Steps of Tomorrow Audit" + "\n"
+            "Dialogue: 0,0:00:00.20,0:00:04.00,Default,,0,0,0,,Steps of Tomorrow ऑडिट टेस्ट\n",
             encoding="utf-8",
         )
         # Keep Synthetic profile matching video test dimensions
@@ -142,6 +149,7 @@ def run_self_audit(check_youtube: bool = False) -> dict[str, Any]:
             {"id": "beat_02", "start": 2.1, "end": 4.0},
         ]
 
+        ass_escaped = ass_test.resolve().as_posix().replace(":", "\\:")
         good_mp4 = audit_dir / "good.mp4"
         run_ffmpeg(
             [
@@ -151,6 +159,8 @@ def run_self_audit(check_youtube: bool = False) -> dict[str, Any]:
                 "testsrc2=size=360x640:rate=24:duration=4.2",
                 "-i",
                 str(mixed_wav),
+                "-vf",
+                f"ass='{ass_escaped}'",
                 "-c:v",
                 "libx264",
                 "-preset",
