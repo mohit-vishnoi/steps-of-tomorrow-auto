@@ -1,5 +1,44 @@
 [
   {
+    "id": "feed_1798209546637_episode_dry_run",
+    "timestamp_ist": "2026-12-25T20:09:06+05:30",
+    "event": "episode_dry_run",
+    "title": "Steps of Tomorrow — Test Video Ready (Not Uploaded)",
+    "message": "*Steps of Tomorrow — Test Video Ready (Not Uploaded)*\n\nYour test video passed all QA checks and has been delivered for preview.\n\n- Format: Short Video\n- Title: वैज्ञानिकों के होश उड़ाने वाली खोज! ग्रह का वायुमंडल गायब! #Shorts\n- Duration: 2m 25s",
+    "source": "pipeline",
+    "metadata": {
+      "slug": "alien-planet-atmosphere-stripped",
+      "title": "वैज्ञानिकों के होश उड़ाने वाली खोज! ग्रह का वायुमंडल गायब! #Shorts"
+    }
+  },
+  {
+    "id": "feed_1798209546635_test_video_ready",
+    "timestamp_ist": "2026-12-25T20:09:06+05:30",
+    "event": "test_video_ready",
+    "title": "वैज्ञानिकों के होश उड़ाने वाली खोज! ग्रह का वायुमंडल गायब! #Shorts",
+    "message": "*वैज्ञानिकों के होश उड़ाने वाली खोज! ग्रह का वायुमंडल गायब! #Shorts*\nअवधि: 144.94 सेकंड",
+    "source": "pipeline",
+    "metadata": {
+      "tg_file_id": "BAACAgUAAxkDAAMuay6ACgmSwiPniXlMVtMiT9o7VN0AAiAlAAItKXhVtOE1TPGEy0w9BA",
+      "filename": "alien-planet-atmosphere-stripped.mp4",
+      "title": "वैज्ञानिकों के होश उड़ाने वाली खोज! ग्रह का वायुमंडल गायब! #Shorts",
+      "tg_message_id": "46",
+      "tg_thumb_file_id": "AAMCBQADGQMAAy5rLoAKCZLCI-eJeUxW0yJP2jtU3QACICUAAi0peFW04TVM8YTLTAEAB20AAz0E"
+    }
+  },
+  {
+    "id": "feed_1798208244046_episode_started",
+    "timestamp_ist": "2026-12-25T19:47:24+05:30",
+    "event": "episode_started",
+    "title": "Steps of Tomorrow — Video Production Started",
+    "message": "*Steps of Tomorrow — Video Production Started*\n\nTopic selected and automated creation has started (Short Video). Estimated completion time: 3 to 5 minutes.\n\n- Type: Short Video\n- Title: वैज्ञानिकों के होश उड़ाने वाली खोज! ग्रह का वायुमंडल गायब! #Shorts\n- Target Publish: 25 Dec, 8:17 PM IST\n- Summary: NASA Hubble Spots Planet Atmosphere Stripped\n\nVoiceover, stock motion visuals, subtitles, music mixing, and broadcast QA checks are running now.",
+    "source": "pipeline",
+    "metadata": {
+      "slug": "alien-planet-atmosphere-stripped",
+      "title": "वैज्ञानिकों के होश उड़ाने वाली खोज! ग्रह का वायुमंडल गायब! #Shorts"
+    }
+  },
+  {
     "id": "feed_1798203494271_episode_dry_run",
     "timestamp_ist": "2026-12-25T18:28:14+05:30",
     "event": "episode_dry_run",
