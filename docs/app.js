@@ -1,12 +1,10 @@
 /* Steps of Tomorrow — English Accessible GitHub Pages Portal (NVDA + TalkBack Ready) */
 
-const DEFAULT_PORTAL_API_URL = "https://script.google.com/macros/s/AKfycbwzEZjWLDEgq_Yu5knX8-CsQPbpY7PCkaR1fCKvsQHkv7Qjgnc-FGgqee80wVeuwys1/exec";
-const STORAGE_API_KEY = "sot_portal_api_url";
+const PORTAL_API_URL = "https://script.google.com/macros/s/AKfycbwzEZjWLDEgq_Yu5knX8-CsQPbpY7PCkaR1fCKvsQHkv7Qjgnc-FGgqee80wVeuwys1/exec";
 const STORAGE_TOKEN_KEY = "sot_portal_session_token";
 const STORAGE_EMAIL_KEY = "sot_portal_user_email";
 
 const state = {
-  apiUrl: localStorage.getItem(STORAGE_API_KEY) || DEFAULT_PORTAL_API_URL,
   token: localStorage.getItem(STORAGE_TOKEN_KEY) || "",
   email: localStorage.getItem(STORAGE_EMAIL_KEY) || "",
   pendingEmail: "",
@@ -47,10 +45,6 @@ function announce(msg, assertive = false) {
   }, 40);
 }
 
-function getApiUrl() {
-  return (state.apiUrl || "").trim();
-}
-
 function setAuthAlert(msg, isError = false) {
   const box = $("auth-alert");
   if (!msg) {
@@ -76,11 +70,7 @@ function setTriggerAlert(msg, isError = false) {
 }
 
 async function callBackend(action, extra = {}) {
-  const url = getApiUrl();
-  if (!url) {
-    throw new Error("Backend Web App URL is not configured. Open Backend Connection Settings below to paste your Google Apps Script URL.");
-  }
-  const resp = await fetch(url, {
+  const resp = await fetch(PORTAL_API_URL, {
     method: "POST",
     body: JSON.stringify({ action, token: state.token, ...extra })
   });
@@ -192,15 +182,6 @@ function bindTablistKeyboard(tablistSelector, onSelectTab) {
       onSelectTab(tabs[nextIdx]);
     }
   });
-}
-
-function updateBackendStatusHint() {
-  const input = $("backend-url-input");
-  const hint = $("backend-status-hint");
-  input.value = getApiUrl();
-  hint.textContent = getApiUrl()
-    ? "Backend server URL is configured."
-    : "No backend Web App URL configured yet.";
 }
 
 /* ==================== PORTAL RENDERING ==================== */
@@ -618,8 +599,6 @@ async function cancelWorkflowRun(runId) {
 /* ==================== INITIALIZATION ==================== */
 
 document.addEventListener("DOMContentLoaded", async () => {
-  updateBackendStatusHint();
-
   document.querySelectorAll("[data-auth-tab]").forEach((btn) => {
     btn.addEventListener("click", () => {
       switchAuthTab(btn.dataset.authTab);
@@ -654,14 +633,6 @@ document.addEventListener("DOMContentLoaded", async () => {
       btn.setAttribute("aria-label", show ? "Hide password" : "Show password");
       btn.textContent = show ? "Hide" : "Show";
     });
-  });
-
-  $("save-backend-btn").addEventListener("click", () => {
-    const val = $("backend-url-input").value.trim();
-    state.apiUrl = val;
-    localStorage.setItem(STORAGE_API_KEY, val);
-    updateBackendStatusHint();
-    setAuthAlert("Backend server URL saved.", false);
   });
 
   $("login-form").addEventListener("submit", async (e) => {
@@ -866,7 +837,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   });
 
-  if (state.token && getApiUrl()) {
+  if (state.token) {
     try {
       await callBackend("auth_me");
       showPortalView();
