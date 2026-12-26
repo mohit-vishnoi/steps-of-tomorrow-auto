@@ -480,7 +480,7 @@ def run_self_audit(check_youtube: bool = False) -> dict[str, Any]:
         cf_worker_js = (ROOT_DIR / "cloud" / "cloudflare_worker" / "worker.js").read_text(encoding="utf-8")
         cf_wrangler = (ROOT_DIR / "cloud" / "cloudflare_worker" / "wrangler.jsonc").read_text(encoding="utf-8")
         _assert('"binding": "AI"' in cf_wrangler and '"binding": "STUDIO_KV"' in cf_wrangler, "wrangler.jsonc missing AI or STUDIO_KV binding")
-        for cf_marker in ("notify_lang", "LANGUAGE MIRRORING", "delete_test_video", "save_portal_prefs", "thumbnail_url", "video_details", "analytics_breakdown", "webhook_health", "preview_video_url", "GEMINI_API_KEY_BACKUP", "LLAMA_API_KEY", "getAiTextPool", "callLlamaChatJs", "getGeminiKeyPool", "github_artifacts_deleted", "getConfigStatusMap", "generateWorkersAiImage", "/ai_image", "/telegram"):
+        for cf_marker in ("notify_lang", "LANGUAGE MIRRORING", "delete_test_video", "save_portal_prefs", "thumbnail_url", "video_details", "analytics_breakdown", "webhook_health", "preview_video_url", "GEMINI_API_KEY_BACKUP", "LLAMA_API_KEY", "getAiTextPool", "detectLlamaBackend", "askAiResearchAgent", "github_artifacts_deleted", "getConfigStatusMap", "generateWorkersAiImage", "/ai_image", "/telegram"):
             _assert(cf_marker in cf_worker_js, f"Cloudflare worker.js missing {cf_marker}")
         _assert((ROOT_DIR / "automation" / "export_snapshot.py").exists(), "Missing automation/export_snapshot.py")
         sync_wf = ROOT_DIR / ".github" / "workflows" / "sync-snapshot.yml"
