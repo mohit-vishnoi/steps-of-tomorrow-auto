@@ -1,5 +1,23 @@
 [
   {
+    "id": "feed_1798327889125_morning_skip_covered",
+    "timestamp_ist": "2026-12-27T05:01:29+05:30",
+    "event": "morning_skip_covered",
+    "title": "Steps of Tomorrow — Morning Schedule Report",
+    "message": "*Steps of Tomorrow — Morning Schedule Report*\nDate: 27 Dec 2026 (Sunday)\n\n*Today's Schedule Status:*\nAll required videos for today are already covered on YouTube:\n- *Long Documentary Video* (already scheduled for today at 11:00 AM IST)\n  Title: वैज्ञानिकों के पैरों तले खिसकी ज़मीन! James Webb के 'Little Red Dots' का खौफनाक सच | Space Hindi\n  Link: https://youtu.be/icwGd5yfTHg\n- *Short Video* (already scheduled for today at 7:00 PM IST)\n  Title: क्या Time Travel सच में संभव है? आइंस्टीन का चौंकाने वाला सच! #Shorts #TimeTravel #SpaceHindi\n  Link: https://youtu.be/X5jVhNmuVa4\n\n*Decision:*\nBoth Sunday Short and Long videos are already scheduled/published today, so no new video will be produced.\n\n*Schedule Horizon:* Videos are currently lined up through *03 Jan 2027*.",
+    "source": "pipeline",
+    "metadata": {
+      "date": "2026-12-27",
+      "run_kinds": [],
+      "gh_run_id": "52025191777",
+      "gh_run_number": "99",
+      "tg_message_ids": [
+        "136"
+      ],
+      "tg_message_id": "136"
+    }
+  },
+  {
     "id": "feed_1798315431261_episode_scheduled",
     "timestamp_ist": "2026-12-27T01:33:51+05:30",
     "event": "episode_scheduled",
