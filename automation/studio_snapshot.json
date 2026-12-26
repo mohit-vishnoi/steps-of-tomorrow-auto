@@ -1,15 +1,15 @@
 {
   "ok": true,
   "snapshot_source": "github_actions_sync",
-  "synced_at_ist": "26 Dec 2026, 17:29:56 IST",
-  "synced_epoch_ms": 1798286396020,
+  "synced_at_ist": "26 Dec 2026, 18:04:33 IST",
+  "synced_epoch_ms": 1798288473955,
   "channel": {
     "id": "UCY5eQAkGQFKhR6SldB_oNng",
     "title": "Steps of Tomorrow",
     "custom_url": "@stepsoftomorrow",
     "subscribers": 34,
     "total_views": 4480,
-    "video_count": 13
+    "video_count": 14
   },
   "schedule_decision": {
     "today_ist": "2026-12-26",
@@ -20,32 +20,24 @@
     "formats_needed_today": [],
     "today_videos": [
       {
+        "video_id": "GQeZ-J7ZFjo",
+        "url": "https://youtu.be/GQeZ-J7ZFjo",
+        "title": "क्या White Hole सच में होते हैं? ब्लैक होल का उल्टा दानव! #Shorts #WhiteHole #SpaceHindi",
+        "format": "short",
+        "mode": "published_today",
+        "publish_ist": "2026-12-26 18:00 IST"
+      },
+      {
         "video_id": "LnQ2h32FTQ0",
         "url": "https://youtu.be/LnQ2h32FTQ0",
         "title": "क्या AI अंतरिक्ष का अगला पायलट होगा? #Shorts",
         "format": "short",
         "mode": "published_today",
         "publish_ist": "2026-12-26 00:16 IST"
-      },
-      {
-        "video_id": "GQeZ-J7ZFjo",
-        "url": "https://youtu.be/GQeZ-J7ZFjo",
-        "title": "क्या White Hole सच में होते हैं? ब्लैक होल का उल्टा दानव! #Shorts #WhiteHole #SpaceHindi",
-        "format": "short",
-        "mode": "scheduled",
-        "publish_ist": "2026-12-26 18:00 IST"
       }
     ],
     "scheduled_until": "2027-01-03",
     "upcoming_scheduled_videos": [
-      {
-        "video_id": "GQeZ-J7ZFjo",
-        "url": "https://youtu.be/GQeZ-J7ZFjo",
-        "title": "क्या White Hole सच में होते हैं? ब्लैक होल का उल्टा दानव! #Shorts #WhiteHole #SpaceHindi",
-        "format": "short",
-        "mode": "scheduled",
-        "publish_ist": "2026-12-26 18:00 IST"
-      },
       {
         "video_id": "X5jVhNmuVa4",
         "url": "https://youtu.be/X5jVhNmuVa4",
@@ -1150,6 +1142,33 @@
   },
   "videos": [
     {
+      "video_id": "GQeZ-J7ZFjo",
+      "url": "https://youtu.be/GQeZ-J7ZFjo",
+      "thumbnail_url": "https://i.ytimg.com/vi/GQeZ-J7ZFjo/mqdefault.jpg",
+      "title": "क्या White Hole सच में होते हैं? ब्लैक होल का उल्टा दानव! #Shorts #WhiteHole #SpaceHindi",
+      "format": "short",
+      "duration_sec": 172,
+      "privacy": "public",
+      "scheduled_publish_ist": "",
+      "published_ist": "2026-12-26 18:00 IST",
+      "views": 0,
+      "likes": 0,
+      "comments": 0,
+      "description": "ब्लैक होल तो सब कुछ निगल जाता है — लेकिन क्या ब्रह्मांड में इसका बिल्कुल उल्टा जुड़वाँ 'व्हाइट होल' भी मौजूद है, जिसमें कुछ भी अंदर ही नहीं जा सकता?\n\nइस 2.5 मिनट की हिंदी शॉर्ट में जानिए आइंस्टीन के सापेक्षता सिद्धांत का गणित, वॉर्महोल कनेक्शन, ऊष्मागतिकी (Thermodynamics) की पहेली, लूप क्वांटम ग्रैविटी का 'ब्लैक-टू-व्हाइट होल बाउंस', 2006 के रहस्यमयी GRB 060614 विस्फोट और क्या हमारा Big Bang खुद एक महाकाय व्हाइट होल था — इस अद्भुत विज्ञान की पूरी कहानी!\n\n🎵 Music Credits (Creative Commons By Attribution 4.0):\n\"Martian Cowboy\" & \"Lightless Dawn\" by Kevin MacLeod (incompetech.com)\nLicensed under Creative Commons: By Attribution 4.0 License\nhttp://creativecommons.org/licenses/by/4.0/\n\n🖼️ Space Imagery Credits (Public Domain):\n• NASA / GSFC / JPL-Caltech / Hubble / Chandra / Fermi / Swift\n\n✨ अंतरिक्ष और ब्रह्मांड के ऐसे ही रहस्यों के लिए Like, Share और Steps of Tomorrow को Subscribe ज़रूर करें!\n\n#Shorts #WhiteHole #BlackHole #Wormhole #BigBang #QuantumGravity #SpaceHindi #StepsOfTomorrow #A",
+      "tags": [
+        "astronomy facts hindi",
+        "big bang white hole theory",
+        "loop quantum gravity white hole",
+        "space shorts hindi",
+        "steps of tomorrow",
+        "what is white hole in hindi",
+        "white hole hindi",
+        "white hole vs black hole",
+        "wormhole and white hole hindi"
+      ],
+      "top_comments": []
+    },
+    {
       "video_id": "LnQ2h32FTQ0",
       "url": "https://youtu.be/LnQ2h32FTQ0",
       "thumbnail_url": "https://i.ytimg.com/vi/LnQ2h32FTQ0/mqdefault.jpg",
@@ -1223,7 +1242,7 @@
       "privacy": "public",
       "scheduled_publish_ist": "",
       "published_ist": "2026-12-24 17:00 IST",
-      "views": 1007,
+      "views": 1009,
       "likes": 32,
       "comments": 0,
       "description": "क्या ब्रह्मांड की कोई दीवार है? जानिए धरती से लेकर लानियाकिया सुपरक्लस्टर और 93 अरब प्रकाश-वर्ष के Observable Universe तक ब्रह्मांड की असली लंबाई — और क्यों 13.8 अरब साल पुराने ब्रह्मांड की चौड़ाई 93 अरब प्रकाश-वर्ष है!\n\n🌌 पूरी 20+ मिनट की हिंदी डॉक्यूमेंट्री हमारे चैनल Steps of Tomorrow पर देखें!\n\n🎵 Music Credit (CC BY 4.0):\n\"Martian Cowboy\" & \"Lightless Dawn\" by Kevin MacLeod (incompetech.com)\nhttp://creativecommons.org/licenses/by/4.0/\n\n🖼️ Visuals: NASA / JWST / Hubble / ESA Planck / Wikimedia Commons (Public Domain)\n\n#Shorts #UniverseSize #SpaceFactsHindi #StepsOfTomorrow #Astronomy #93BillionLightYears #CosmosHindi",
@@ -1243,7 +1262,7 @@
     {
       "video_id": "04LyXTcwN1k",
       "url": "https://youtu.be/04LyXTcwN1k",
-      "thumbnail_url": "https://i9.ytimg.com/vi/04LyXTcwN1k/mqdefault.jpg?sqp=CJTWvtkG&rs=AOn4CLBOKn_pRSchMQ_H9UYcLhVnvIQDlg",
+      "thumbnail_url": "https://i9.ytimg.com/vi/04LyXTcwN1k/mqdefault.jpg?sqp=CMjmvtkG&rs=AOn4CLBHp6W1ARYfSx5Rz5io0kxRzqk4pw",
       "title": "1 चम्मच = माउंट एवरेस्ट से भारी! | Neutron Star का डरावना सच #Shorts",
       "format": "short",
       "duration_sec": 147,
@@ -1275,7 +1294,7 @@
     {
       "video_id": "8uFX3__D0bA",
       "url": "https://youtu.be/8uFX3__D0bA",
-      "thumbnail_url": "https://i9.ytimg.com/vi/8uFX3__D0bA/mqdefault.jpg?sqp=CJTWvtkG&rs=AOn4CLD0ci176h5EETfVyFe46EcfZWwBBA",
+      "thumbnail_url": "https://i9.ytimg.com/vi/8uFX3__D0bA/mqdefault.jpg?sqp=CMjmvtkG&rs=AOn4CLDwXfNorVXULSjtqUO4RKuChm2HFA",
       "title": "काँच की बारिश और हीरे का ग्रह! | अंतरिक्ष के 4 सबसे डरावने ग्रह #Shorts",
       "format": "short",
       "duration_sec": 139,
@@ -1307,7 +1326,7 @@
     {
       "video_id": "9RdyPRlRTkA",
       "url": "https://youtu.be/9RdyPRlRTkA",
-      "thumbnail_url": "https://i9.ytimg.com/vi/9RdyPRlRTkA/mqdefault.jpg?sqp=CJTWvtkG&rs=AOn4CLBtfHfyX7JzaB15gl7YDT9m4Yo9Rg",
+      "thumbnail_url": "https://i9.ytimg.com/vi/9RdyPRlRTkA/mqdefault.jpg?sqp=CMjmvtkG&rs=AOn4CLDDhATeaUcyv9BqtLIMZkLqK_2n_w",
       "title": "मंगल ग्रह के असली वैज्ञानिक रहस्य: क्या यहाँ जीवन था? #Shorts",
       "format": "short",
       "duration_sec": 170,
@@ -1364,7 +1383,7 @@
     {
       "video_id": "GhE7ekL01MY",
       "url": "https://youtu.be/GhE7ekL01MY",
-      "thumbnail_url": "https://i9.ytimg.com/vi/GhE7ekL01MY/mqdefault.jpg?sqp=CJTWvtkG&rs=AOn4CLBVJwKxuKC9yP9BhaffKlJofFcFsg",
+      "thumbnail_url": "https://i9.ytimg.com/vi/GhE7ekL01MY/mqdefault.jpg?sqp=CMjmvtkG&rs=AOn4CLAfGObxBzqkDO5xXMeuJUVsF9GfnQ",
       "title": "ब्रह्मांड कैसे बना? | Big Bang Theory संपूर्ण डॉक्यूमेंट्री (23.2 Min) — 0 से अनंत",
       "format": "long",
       "duration_sec": 1390,
@@ -1423,7 +1442,7 @@
     {
       "video_id": "ef_FLe2SkQA",
       "url": "https://youtu.be/ef_FLe2SkQA",
-      "thumbnail_url": "https://i9.ytimg.com/vi/ef_FLe2SkQA/mqdefault.jpg?sqp=CJTWvtkG&rs=AOn4CLBif3YCU5xYlT_Ixq7aUjXalcmhfA",
+      "thumbnail_url": "https://i9.ytimg.com/vi/ef_FLe2SkQA/mqdefault.jpg?sqp=CMjmvtkG&rs=AOn4CLDIwXMjHXJ29szJR6YHhaNYH9-61g",
       "title": "ब्रह्मांड कैसे बना? | Big Bang Theory की असली कहानी 13.8 अरब साल पहले #Shorts",
       "format": "short",
       "duration_sec": 123,
@@ -1455,7 +1474,7 @@
     {
       "video_id": "0EP3y-AtmRA",
       "url": "https://youtu.be/0EP3y-AtmRA",
-      "thumbnail_url": "https://i9.ytimg.com/vi/0EP3y-AtmRA/mqdefault.jpg?sqp=CJTWvtkG&rs=AOn4CLBqdB4Maw-31K6hwLSSR0TLDp7GZw",
+      "thumbnail_url": "https://i9.ytimg.com/vi/0EP3y-AtmRA/mqdefault.jpg?sqp=CMjmvtkG&rs=AOn4CLBTtlc_5sRRSJj-lcw1gqPmXPw6mw",
       "title": "प्यासे कौवे ने खुद पानी क्यों नहीं पिया? अनसुना सच! #Shorts #HindiStory",
       "format": "short",
       "duration_sec": 83,
@@ -1486,7 +1505,7 @@
     {
       "video_id": "vN6Kb2J6z-Y",
       "url": "https://youtu.be/vN6Kb2J6z-Y",
-      "thumbnail_url": "https://i9.ytimg.com/vi/vN6Kb2J6z-Y/mqdefault.jpg?sqp=CJTWvtkG&rs=AOn4CLATQuP3XloEQgsrRX-b40eTyvfL-w",
+      "thumbnail_url": "https://i9.ytimg.com/vi/vN6Kb2J6z-Y/mqdefault.jpg?sqp=CMjmvtkG&rs=AOn4CLBsVTiYJ1GBJxf0xSk5A75z1GQVlA",
       "title": "5 मिनट में 10 Septillion साल का हिसाब! Quantum Computer का रहस्य! #Shorts #QuantumComputing",
       "format": "short",
       "duration_sec": 137,
@@ -1516,7 +1535,7 @@
     {
       "video_id": "RPudyOBIvCE",
       "url": "https://youtu.be/RPudyOBIvCE",
-      "thumbnail_url": "https://i9.ytimg.com/vi/RPudyOBIvCE/mqdefault.jpg?sqp=CJTWvtkG&rs=AOn4CLBneON8_cOgBh7P579QO0UYZVCYUA",
+      "thumbnail_url": "https://i9.ytimg.com/vi/RPudyOBIvCE/mqdefault.jpg?sqp=CMjmvtkG&rs=AOn4CLC057uCvCNNuWYDBozWJZGXYwfquQ",
       "title": "सूरज को छूकर ज़िंदा लौट आया ये Spacecraft! 6,92,000 km/h की रफ़्तार! #Shorts #ParkerSolarProbe",
       "format": "short",
       "duration_sec": 134,
@@ -1547,7 +1566,7 @@
     {
       "video_id": "X5jVhNmuVa4",
       "url": "https://youtu.be/X5jVhNmuVa4",
-      "thumbnail_url": "https://i9.ytimg.com/vi/X5jVhNmuVa4/mqdefault.jpg?sqp=CJTWvtkG&rs=AOn4CLCAxAQCKNZ91bWTRSDVwkEnuHXwRA",
+      "thumbnail_url": "https://i9.ytimg.com/vi/X5jVhNmuVa4/mqdefault.jpg?sqp=CMjmvtkG&rs=AOn4CLB2h3s_qVhS7GvT6p-k6HX3mTr87Q",
       "title": "क्या Time Travel सच में संभव है? आइंस्टीन का चौंकाने वाला सच! #Shorts #TimeTravel #SpaceHindi",
       "format": "short",
       "duration_sec": 144,
@@ -1568,33 +1587,6 @@
         "time travel hindi",
         "wormhole time travel hindi",
         "youtube shorts science"
-      ],
-      "top_comments": []
-    },
-    {
-      "video_id": "GQeZ-J7ZFjo",
-      "url": "https://youtu.be/GQeZ-J7ZFjo",
-      "thumbnail_url": "https://i9.ytimg.com/vi/GQeZ-J7ZFjo/mqdefault.jpg?sqp=CJTWvtkG&rs=AOn4CLAVPeNcDh-3lhjxUjtjEevUO1UG3A",
-      "title": "क्या White Hole सच में होते हैं? ब्लैक होल का उल्टा दानव! #Shorts #WhiteHole #SpaceHindi",
-      "format": "short",
-      "duration_sec": 172,
-      "privacy": "private",
-      "scheduled_publish_ist": "2026-12-26 18:00 IST",
-      "published_ist": "2026-12-23 10:58 IST",
-      "views": 0,
-      "likes": 0,
-      "comments": 0,
-      "description": "ब्लैक होल तो सब कुछ निगल जाता है — लेकिन क्या ब्रह्मांड में इसका बिल्कुल उल्टा जुड़वाँ 'व्हाइट होल' भी मौजूद है, जिसमें कुछ भी अंदर ही नहीं जा सकता?\n\nइस 2.5 मिनट की हिंदी शॉर्ट में जानिए आइंस्टीन के सापेक्षता सिद्धांत का गणित, वॉर्महोल कनेक्शन, ऊष्मागतिकी (Thermodynamics) की पहेली, लूप क्वांटम ग्रैविटी का 'ब्लैक-टू-व्हाइट होल बाउंस', 2006 के रहस्यमयी GRB 060614 विस्फोट और क्या हमारा Big Bang खुद एक महाकाय व्हाइट होल था — इस अद्भुत विज्ञान की पूरी कहानी!\n\n🎵 Music Credits (Creative Commons By Attribution 4.0):\n\"Martian Cowboy\" & \"Lightless Dawn\" by Kevin MacLeod (incompetech.com)\nLicensed under Creative Commons: By Attribution 4.0 License\nhttp://creativecommons.org/licenses/by/4.0/\n\n🖼️ Space Imagery Credits (Public Domain):\n• NASA / GSFC / JPL-Caltech / Hubble / Chandra / Fermi / Swift\n\n✨ अंतरिक्ष और ब्रह्मांड के ऐसे ही रहस्यों के लिए Like, Share और Steps of Tomorrow को Subscribe ज़रूर करें!\n\n#Shorts #WhiteHole #BlackHole #Wormhole #BigBang #QuantumGravity #SpaceHindi #StepsOfTomorrow #A",
-      "tags": [
-        "astronomy facts hindi",
-        "big bang white hole theory",
-        "loop quantum gravity white hole",
-        "space shorts hindi",
-        "steps of tomorrow",
-        "what is white hole in hindi",
-        "white hole hindi",
-        "white hole vs black hole",
-        "wormhole and white hole hindi"
       ],
       "top_comments": []
     },
