@@ -280,7 +280,11 @@ def _produce_single_episode(
         send_notifications(
             start_msg,
             event="episode_started",
-            metadata={"slug": slug, "title": plan["title"]},
+            metadata={
+                "slug": slug,
+                "title": plan["title"],
+                "dry_run": bool(args.dry_run),
+            },
         )
     print("STAGE_1_TTS: synthesizing Hindi narration...")
     beat_records = synthesize_beats(api_key, plan["beats"], work_dir)
@@ -527,7 +531,11 @@ def _produce_single_episode(
     send_notifications(
         prod_msg,
         event=f"episode_{upload_status}",
-        metadata={"slug": slug, "title": plan["title"]},
+        metadata={
+            "slug": slug,
+            "title": plan["title"],
+            "dry_run": bool(args.dry_run),
+        },
     )
 
     summary_lines = [

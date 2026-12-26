@@ -212,7 +212,7 @@ ASSISTANT_TOOLS: list[dict[str, Any]] = [
     {
         "type": "function",
         "name": "delete_test_video",
-        "description": "Delete one or all generated test preview videos from the website player feed and Telegram chat when the user asks to remove/delete test videos.",
+        "description": "Permanently purge one or all generated test preview videos—including the video file, metadata, thumbnail, release assets, workflow artifacts, repository feed entries, and Telegram messages.",
         "parameters": {
             "type": "object",
             "properties": {
@@ -626,21 +626,32 @@ def _tool_cancel_workflow_run(params: dict[str, Any]) -> dict[str, Any]:
 def _tool_delete_test_video(params: dict[str, Any]) -> dict[str, Any]:
     feed = _read_json_safe(NOTIFY_FEED_FILE, [])
     if not isinstance(feed, list):
-        return {"ok": False, "error": "Notification feed is empty."}
+        feed = []
     test_rows = [
         it
         for it in feed
-        if isinstance(it, dict) and ((it.get("metadata") or {}).get("tg_file_id") or (it.get("metadata") or {}).get("preview_video_url"))
+        if isinstance(it, dict)
+        and (
+            (it.get("metadata") or {}).get("tg_file_id")
+            or (it.get("metadata") or {}).get("preview_video_url")
+            or it.get("event") in ("test_video_ready", "episode_dry_run")
+        )
     ]
-    if not test_rows:
-        return {"ok": False, "error": "No test preview videos found to delete."}
-
     target = str(params.get("target") or "latest").strip().lower()
     req_fid = str(params.get("file_id") or "").strip()
+    req_id = str(params.get("id") or params.get("feed_id") or "").strip()
+    req_purl = str(params.get("preview_video_url") or "").strip()
+    req_slug = str(params.get("slug") or "").strip()
     req_title = str(params.get("title") or "").strip().lower()
 
-    if req_fid:
+    if req_id:
+        matches = [it for it in test_rows if str(it.get("id") or "") == req_id]
+    elif req_fid:
         matches = [it for it in test_rows if (it.get("metadata") or {}).get("tg_file_id") == req_fid]
+    elif req_purl:
+        matches = [it for it in test_rows if (it.get("metadata") or {}).get("preview_video_url") == req_purl]
+    elif req_slug:
+        matches = [it for it in test_rows if (it.get("metadata") or {}).get("slug") == req_slug]
     elif target == "all":
         matches = list(test_rows)
     elif req_title:
@@ -650,40 +661,160 @@ def _tool_delete_test_video(params: dict[str, Any]) -> dict[str, Any]:
             if req_title in str((it.get("metadata") or {}).get("title") or it.get("title") or "").lower()
         ]
     else:
-        matches = [test_rows[0]]
+        primary = [r for r in test_rows if r.get("event") == "test_video_ready"]
+        matches = [primary[0]] if primary else (test_rows[:1] if test_rows else [])
 
-    if not matches:
+    if not matches and target != "all":
         return {"ok": False, "error": "No matching test video found."}
+
+    drop_ids = {str(m.get("id") or "") for m in matches if m.get("id")}
+    drop_fids = {str((m.get("metadata") or {}).get("tg_file_id") or "") for m in matches if (m.get("metadata") or {}).get("tg_file_id")}
+    drop_purls = {str((m.get("metadata") or {}).get("preview_video_url") or "") for m in matches if (m.get("metadata") or {}).get("preview_video_url")}
+    drop_slugs = {str((m.get("metadata") or {}).get("slug") or "") for m in matches if (m.get("metadata") or {}).get("slug")}
+    drop_run_ids = {str((m.get("metadata") or {}).get("gh_run_id") or "") for m in matches if (m.get("metadata") or {}).get("gh_run_id")}
+    drop_run_nums = {str((m.get("metadata") or {}).get("gh_run_number") or "") for m in matches if (m.get("metadata") or {}).get("gh_run_number")}
+    for p in drop_purls:
+        m_num = re.search(r"-r(\d+)(?:\.mp4|-thumb\.jpg)", p)
+        if m_num:
+            drop_run_nums.add(m_num.group(1))
+    drop_titles = {str((m.get("metadata") or {}).get("title") or m.get("title") or "") for m in matches}
+
+    # Find companion rows (episode_dry_run & dry-run episode_started) sharing slug/title/run_id
+    def _is_companion_test_row(it: dict[str, Any]) -> bool:
+        ev = str(it.get("event") or "")
+        md = it.get("metadata") or {}
+        if ev in ("episode_scheduled", "episode_published", "night_summary", "morning_skip_covered", "morning_produce_short", "morning_produce_long"):
+            return False
+        if target == "all" and ev in ("test_video_ready", "episode_dry_run"):
+            return True
+        if str(it.get("id") or "") in drop_ids:
+            return True
+        if str(md.get("tg_file_id") or "") in drop_fids:
+            return True
+        if str(md.get("preview_video_url") or "") in drop_purls:
+            return True
+        if str(md.get("gh_run_id") or "") in drop_run_ids and ev in ("test_video_ready", "episode_dry_run", "episode_started"):
+            return True
+        sl = str(md.get("slug") or "")
+        tt = str(md.get("title") or it.get("title") or "")
+        if ev in ("test_video_ready", "episode_dry_run") and (sl in drop_slugs or tt in drop_titles):
+            return True
+        if ev == "episode_started" and (md.get("dry_run") or (sl and sl in drop_slugs and not any(x.get("event") in ("episode_scheduled", "episode_published") and (x.get("metadata") or {}).get("slug") == sl for x in feed))):
+            return True
+        return False
+
+    purged_rows = [it for it in feed if isinstance(it, dict) and _is_companion_test_row(it)]
+    remaining = [it for it in feed if isinstance(it, dict) and not _is_companion_test_row(it)]
+
+    # Purge Telegram messages across ALL matching companion rows
+    tg_tok = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+    chats = [c.strip() for c in os.environ.get("TELEGRAM_CHAT_ID", "").split(",") if c.strip()]
+    tg_msg_ids: set[str] = set()
+    for pr in purged_rows + matches:
+        md = pr.get("metadata") or {}
+        for k_mid in ("tg_message_id",):
+            v = str(md.get(k_mid) or pr.get(k_mid) or "").strip()
+            if v.isdigit():
+                tg_msg_ids.add(v)
+        for list_k in ("tg_message_ids", "tg_thumb_message_ids"):
+            for mv in (md.get(list_k) or []):
+                if str(mv).strip().isdigit():
+                    tg_msg_ids.add(str(mv).strip())
+    if tg_tok and chats and tg_msg_ids:
+        for cid in chats:
+            for mid in tg_msg_ids:
+                try:
+                    requests.post(
+                        f"https://api.telegram.org/bot{tg_tok}/deleteMessage",
+                        json={"chat_id": cid, "message_id": int(mid)},
+                        timeout=12,
+                    )
+                except Exception:
+                    pass
 
     headers = _github_headers(require_auth=True)
     repo = os.environ.get("GITHUB_REPOSITORY", GITHUB_REPO_DEFAULT).strip() or GITHUB_REPO_DEFAULT
     if headers:
-        for m in matches:
+        asset_ids_to_del: set[str] = set()
+        for m in purged_rows + matches:
             md = m.get("metadata") or {}
             for ak in ("gh_video_asset_id", "gh_thumb_asset_id"):
                 aid = str(md.get(ak) or "").strip()
                 if aid:
-                    try:
-                        requests.delete(
-                            f"https://api.github.com/repos/{repo}/releases/assets/{aid}",
-                            headers=headers,
-                            timeout=15,
-                        )
-                    except Exception:
-                        pass
+                    asset_ids_to_del.add(aid)
+        # Also match release assets by URL filename / slug (or wipe all test-previews when target == 'all')
+        try:
+            rel_resp = requests.get(f"https://api.github.com/repos/{repo}/releases/tags/test-previews", headers=headers, timeout=15)
+            if rel_resp.ok:
+                url_names = {u.rstrip("/").split("/")[-1] for u in drop_purls if u}
+                for a in rel_resp.json().get("assets", []):
+                    aname = str(a.get("name") or "")
+                    aid_str = str(a.get("id") or "")
+                    if not aid_str:
+                        continue
+                    if target == "all" or aname in url_names or any(sl and sl in aname for sl in drop_slugs):
+                        asset_ids_to_del.add(aid_str)
+        except Exception:
+            pass
+        for aid in asset_ids_to_del:
+            try:
+                requests.delete(f"https://api.github.com/repos/{repo}/releases/assets/{aid}", headers=headers, timeout=15)
+            except Exception:
+                pass
 
-    drop_ids = {str(m.get("id") or "") for m in matches}
-    drop_fids = {str((m.get("metadata") or {}).get("tg_file_id") or "") for m in matches if (m.get("metadata") or {}).get("tg_file_id")}
-    remaining = [
-        it
-        for it in feed
-        if str(it.get("id") or "") not in drop_ids
-        and (not str((it.get("metadata") or {}).get("tg_file_id") or "") or str((it.get("metadata") or {}).get("tg_file_id") or "") not in drop_fids)
-    ]
-    NOTIFY_FEED_FILE.write_text(json.dumps(remaining, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        # Purge GitHub Actions artifacts (produced-video-*) belonging to deleted test runs
+        try:
+            art_resp = requests.get(f"https://api.github.com/repos/{repo}/actions/artifacts?per_page=100", headers=headers, timeout=15)
+            if art_resp.ok:
+                for art in art_resp.json().get("artifacts", []):
+                    aname = str(art.get("name") or "")
+                    if not aname.startswith("produced-video-"):
+                        continue
+                    run_obj = art.get("workflow_run") or {}
+                    run_id_s = str(run_obj.get("id") or "")
+                    run_num_s = aname.replace("produced-video-", "", 1).strip()
+                    if target == "all" or run_id_s in drop_run_ids or run_num_s in drop_run_nums:
+                        try:
+                            requests.delete(
+                                f"https://api.github.com/repos/{repo}/actions/artifacts/{art.get('id')}",
+                                headers=headers,
+                                timeout=15,
+                            )
+                        except Exception:
+                            pass
+        except Exception:
+            pass
 
-    deleted_titles = [str((m.get("metadata") or {}).get("title") or m.get("title") or "Test Video") for m in matches]
-    return {"ok": True, "deleted_count": len(matches), "deleted_titles": deleted_titles}
+    new_feed_txt = json.dumps(remaining, ensure_ascii=False, indent=2) + "\n"
+    NOTIFY_FEED_FILE.write_text(new_feed_txt, encoding="utf-8")
+
+    # Sync updated notification_feed.json back to GitHub repo via Contents API
+    if headers:
+        try:
+            cf = requests.get(f"https://api.github.com/repos/{repo}/contents/automation/notification_feed.json", headers=headers, timeout=15)
+            if cf.ok:
+                import base64
+                sha = cf.json().get("sha")
+                requests.put(
+                    f"https://api.github.com/repos/{repo}/contents/automation/notification_feed.json",
+                    headers=headers,
+                    json={
+                        "message": "Purge deleted test video, metadata, and thumbnail from repository feed",
+                        "content": base64.b64encode(new_feed_txt.encode("utf-8")).decode("ascii"),
+                        "sha": sha,
+                    },
+                    timeout=20,
+                )
+        except Exception:
+            pass
+
+    deleted_titles = [str((m.get("metadata") or {}).get("title") or m.get("title") or "Test Video") for m in matches if m.get("event") == "test_video_ready"] or [str((m.get("metadata") or {}).get("title") or m.get("title") or "Test Video") for m in matches]
+    return {
+        "ok": True,
+        "deleted_count": max(1, len(deleted_titles)) if (purged_rows or matches) else 0,
+        "purged_feed_rows": len(purged_rows),
+        "deleted_titles": deleted_titles,
+    }
 
 
 def execute_assistant_tool(name: str, args: dict[str, Any] | None, yt_client: YouTubeClient | None = None) -> dict[str, Any]:

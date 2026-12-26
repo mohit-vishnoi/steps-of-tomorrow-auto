@@ -18,8 +18,8 @@
     density: "sot_portal_density",
     chat: "sot_portal_chat_history",
     videoView: "sot_portal_video_view",
-    snapshot: "sot_portal_last_snapshot",
-    snapTs: "sot_portal_last_snap_ts",
+    snapshot: "sot_portal_last_snapshot_v2",
+    snapTs: "sot_portal_last_snap_ts_v2",
     deletedTestKeys: "sot_deleted_test_keys_v1",
     thumbPrefix: "sot_thumb_v1_",
     backupGeminiKey: "sot_portal_backup_gemini_key"
@@ -976,10 +976,10 @@
 
   function openDeleteTestModal(item) {
     openModal({
-      title: "Delete Test Preview?",
+      title: "Purge Test Preview Everywhere?",
       html:
         '<div class="stack-form">' +
-          '<p class="small" style="margin:0">Permanently remove <strong>' + escapeHtml(item.title || "this preview") + '</strong> from your studio portal and linked Telegram message?</p>' +
+          '<p class="small" style="margin:0">Permanently delete <strong>' + escapeHtml(item.title || "this preview") + '</strong> (video, metadata, thumbnail, GitHub Release assets, workflow artifacts, repository feed, and Telegram)?</p>' +
           '<div id="del-test-alert" class="alert-box hidden" hidden role="alert"></div>' +
           '<div class="row-wrap" style="justify-content:flex-end">' +
             '<button type="button" id="cancel-del-test-btn" class="btn btn-secondary">Cancel</button>' +
@@ -994,18 +994,22 @@
           const fId = getItemFileId(item);
           const mId = getItemMsgId(item);
           const pUrl = getItemPreviewUrl(item);
-          markLocalTestDeleted([item.id, fId, pUrl]);
+          const slug = String((item.metadata && item.metadata.slug) || "").trim();
+          const ghRunId = String((item.metadata && item.metadata.gh_run_id) || "").trim();
+          purgeTestFromLocalSnapshot([item.id, fId, pUrl, ghRunId], [slug], false);
           const res = await apiPost("delete_test_video", {
             id: item.id || "",
             tg_file_id: fId,
             tg_message_id: mId,
-            preview_video_url: pUrl
+            preview_video_url: pUrl,
+            slug: slug,
+            gh_run_id: ghRunId
           });
           if (res && res.ok) {
             if (fId) state.videoBlobCache.delete(fId);
             closeModal();
-            showGlobalAlert("Deleted test video preview cleanly.", "ok");
-            refreshDashboard({ force: true, bypass_cooldown: true });
+            showGlobalAlert("Purged test video, metadata, thumbnail, release assets, artifacts, and Telegram message.", "ok");
+            refreshDashboard({ force: true, bypass_cooldown: true, manual: true });
           } else {
             btn.disabled = false;
             const errBox = $("del-test-alert");
@@ -1595,7 +1599,7 @@
       "Never use emojis (screen-reader accessibility). Use ONLY this cached studio context below and clarify if user wants to launch a new GitHub workflow from Create Video when Apps Script quota is exhausted:\n" +
       JSON.stringify(cleanSnap);
 
-    const models = ["gemini-2.5-flash", "gemini-2.0-flash"];
+    const models = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-helium", "gemini-4-hydrogen"];
     const keyList = String(apiKey || "").split(/[\s,]+/).filter(Boolean);
     for (let kIdx = 0; kIdx < keyList.length; kIdx++) {
       for (let i = 0; i < models.length; i++) {
@@ -1945,10 +1949,10 @@
       const items = getTestFeedItems(state.snapshot);
       if (!items.length) return;
       openModal({
-        title: "Delete All Test Previews (" + items.length + ")?",
+        title: "Purge All Test Previews (" + items.length + ")?",
         html:
           '<div class="stack-form">' +
-            '<p class="small" style="margin:0">This removes all ' + items.length + ' private test preview entries and their linked Telegram videos.</p>' +
+            '<p class="small" style="margin:0">Permanently delete all ' + items.length + ' test previews, metadata, thumbnails, Release assets, workflow artifacts, repo feed rows, and Telegram messages.</p>' +
             '<div class="row-wrap" style="justify-content:flex-end">' +
               '<button type="button" id="cancel-delall-btn" class="btn btn-secondary">Cancel</button>' +
               '<button type="button" id="confirm-delall-btn" class="btn btn-danger" data-autofocus>Delete All</button>' +
@@ -1959,20 +1963,31 @@
           $("confirm-delall-btn").addEventListener("click", async function () {
             const btn = $("confirm-delall-btn");
             btn.disabled = true;
+            const allKeys = [];
+            const allSlugs = [];
             for (const it of items) {
               const fId = getItemFileId(it);
               const pUrl = getItemPreviewUrl(it);
-              markLocalTestDeleted([it.id, fId, pUrl]);
-              await apiPost("delete_test_video", {
-                id: it.id || "",
-                tg_file_id: fId,
-                tg_message_id: getItemMsgId(it),
-                preview_video_url: pUrl
-              });
+              const sl = String((it.metadata && it.metadata.slug) || "").trim();
+              const rId = String((it.metadata && it.metadata.gh_run_id) || "").trim();
+              if (it.id) allKeys.push(it.id);
+              if (fId) allKeys.push(fId);
+              if (pUrl) allKeys.push(pUrl);
+              if (rId) allKeys.push("run:" + rId);
+              if (sl) {
+                allSlugs.push(sl);
+                allKeys.push("slug:" + sl);
+              }
             }
+            purgeTestFromLocalSnapshot(allKeys, allSlugs, true);
+            const res = await apiPost("delete_test_video", { target: "all" });
             state.videoBlobCache.clear();
             closeModal();
-            showGlobalAlert("Deleted all test previews.", "ok");
+            if (res && res.ok) {
+              showGlobalAlert("Purged all test previews, metadata, thumbnails, release assets, artifacts, and Telegram messages.", "ok");
+            } else {
+              showGlobalAlert((res && res.error) || "Deleted locally; backend purge will finish on next sync.", "warn");
+            }
             refreshDashboard({ force: true, bypass_cooldown: true, manual: true });
           });
         }
@@ -2091,8 +2106,8 @@
         html:
           '<form id="keys-sync-form" class="stack-form">' +
             '<p class="tiny muted" style="margin:0">Leave any field blank to keep the existing credential unchanged.</p>' +
-            '<div class="field-group"><label for="sk-gemini">GEMINI_API_KEY</label><input id="sk-gemini" type="password" placeholder="AIza..." /></div>' +
-            '<div class="field-group"><label for="sk-gemini-backup">GEMINI_API_KEY_BACKUP (Auto-Switch Failover)</label><input id="sk-gemini-backup" type="password" placeholder="AIza..." /></div>' +
+            '<div class="field-group"><label for="sk-gemini">GEMINI_API_KEY</label><input id="sk-gemini" type="password" placeholder="AQ... or AIza..." /></div>' +
+            '<div class="field-group"><label for="sk-gemini-backup">GEMINI_API_KEY_BACKUP (Auto-Switch Failover)</label><input id="sk-gemini-backup" type="password" placeholder="AQ... or AIza..." /></div>' +
             '<div class="field-group"><label for="sk-tg">TELEGRAM_BOT_TOKEN</label><input id="sk-tg" type="password" placeholder="12345:AAF..." /></div>' +
             '<div class="field-group"><label for="sk-gh">GH_PAT (Actions Read &amp; Write)</label><input id="sk-gh" type="password" placeholder="github_pat_..." /></div>' +
             '<div id="sk-alert" class="alert-box hidden" hidden role="alert"></div>' +
@@ -2492,6 +2507,35 @@
       });
       localStorage.setItem(KEYS.deletedTestKeys, JSON.stringify(clean.slice(0, 120)));
     } catch (e) {}
+  }
+
+  function purgeTestFromLocalSnapshot(keys, slugs, purgeAllTests) {
+    const cleanKeys = (keys || []).filter(Boolean).map(String);
+    const slugSet = new Set((slugs || []).filter(Boolean).map(String));
+    const extras = [];
+    cleanKeys.forEach(function (k) { extras.push(k); });
+    slugSet.forEach(function (sl) { extras.push("slug:" + sl); });
+    markLocalTestDeleted(extras);
+
+    const keySet = new Set(cleanKeys);
+    if (state.snapshot && Array.isArray(state.snapshot.notifications)) {
+      state.snapshot.notifications = state.snapshot.notifications.filter(function (it) {
+        if (!it) return false;
+        const ev = String(it.event || "");
+        if (ev === "episode_scheduled" || ev === "episode_published" || ev === "night_summary" || ev.indexOf("morning_") === 0) return true;
+        const md = it.metadata || {};
+        if (purgeAllTests && (ev === "test_video_ready" || ev === "episode_dry_run" || md.dry_run)) return false;
+        if (it.id && keySet.has(String(it.id))) return false;
+        const fid = getItemFileId(it);
+        const purl = getItemPreviewUrl(it);
+        if ((fid && keySet.has(fid)) || (purl && keySet.has(purl))) return false;
+        const sl = String(md.slug || "");
+        if (sl && slugSet.has(sl) && (ev === "test_video_ready" || ev === "episode_dry_run" || (ev === "episode_started" && md.dry_run))) return false;
+        return true;
+      });
+      try { localStorage.setItem(KEYS.snapshot, JSON.stringify(state.snapshot)); } catch (e) {}
+      renderActivePage(state.snapshot, { force: true, forceDom: true });
+    }
   }
 
   async function syncPublicGitHubTelemetry(baseSnap) {

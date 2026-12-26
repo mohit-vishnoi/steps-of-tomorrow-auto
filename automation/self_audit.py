@@ -477,7 +477,7 @@ def run_self_audit(check_youtube: bool = False) -> dict[str, Any]:
         _assert("backdrop-filter:" not in styles_css and ".bg-orb" not in styles_css and '[data-theme="light"]' in styles_css, "Check light/dark theme or TalkBack overlay CSS in docs/styles.css")
         _assert("--sidebar-bg:" in styles_css and "--header-bg:" in styles_css, "docs/styles.css missing distinct sidebar/header background tokens")
         code_gs = (ROOT_DIR / "cloud" / "telegram_apps_script" / "Code.gs").read_text(encoding="utf-8")
-        for gs_marker in ("notify_lang", "LANGUAGE MIRRORING", "setup_sync_config", "DEFAULT_WEB_APP_URL", "delete_test_video", "save_portal_prefs", "thumbnail_url", "video_details", "analytics_breakdown", "webhook_health", "LAST_DISPATCH_HISTORY", "recent_runs", "LAST_GOOD_SNAP_N", "preview_video_url", "GEMINI_API_KEY_BACKUP", "save_backup_gemini_key", "getGeminiKeyPool_"):
+        for gs_marker in ("notify_lang", "LANGUAGE MIRRORING", "setup_sync_config", "DEFAULT_WEB_APP_URL", "delete_test_video", "save_portal_prefs", "thumbnail_url", "video_details", "analytics_breakdown", "webhook_health", "LAST_DISPATCH_HISTORY", "recent_runs", "LAST_GOOD_SNAP_N", "preview_video_url", "GEMINI_API_KEY_BACKUP", "save_backup_gemini_key", "getGeminiKeyPool_", "github_artifacts_deleted", "scrubDeletedFromSnapshots_"):
             _assert(gs_marker in code_gs, f"Apps Script Code.gs missing {gs_marker}")
         kr_py = (ROOT_DIR / "automation" / "gemini_keyring.py").read_text(encoding="utf-8")
         _assert("GeminiKeyManager" in kr_py and "GEMINI_API_KEY_BACKUP" in kr_py and "GEMINI_KEY_SWITCH" in kr_py, "gemini_keyring.py missing bidirectional failover")

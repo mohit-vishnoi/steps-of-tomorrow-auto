@@ -425,11 +425,15 @@ function invalidateStudioCaches_() {
   __MEM_CORE_VIDEOS_ = null;
   try {
     CacheService.getScriptCache().removeAll([
+      "dash_snap_v3",
       "dash_snap_v2",
       "dash_snap_burst_ts",
+      "last_good_snap_full_v2",
+      "last_good_snap_full",
       "core_videos_45_v2",
       "wf_runs_state_15",
       "wf_runs_state_10",
+      "gh_notify_feed_v2",
       "gh_notify_feed_v1",
       "yt_an_bundle_28"
     ]);
@@ -451,17 +455,17 @@ function saveSnapshotFallback_(snap) {
       return c;
     });
     var fullSlim = Object.assign({}, snap, { notifications: slimNotifs });
-    cachePutSafe_("last_good_snap_full", fullSlim, 21600);
+    cachePutSafe_("last_good_snap_full_v2", fullSlim, 21600);
 
     var props = PropertiesService.getScriptProperties();
     var chunkSize = 8000;
     var fullRaw = JSON.stringify(fullSlim);
     if (fullRaw && fullRaw.length <= chunkSize * 4) {
       var nParts = Math.ceil(fullRaw.length / chunkSize);
-      props.setProperty("LAST_GOOD_SNAP_N", String(nParts));
+      props.setProperty("LAST_GOOD_SNAP_N_V2", String(nParts));
       for (var pi = 0; pi < 4; pi++) {
-        if (pi < nParts) props.setProperty("LAST_GOOD_SNAP_P" + pi, fullRaw.slice(pi * chunkSize, (pi + 1) * chunkSize));
-        else props.deleteProperty("LAST_GOOD_SNAP_P" + pi);
+        if (pi < nParts) props.setProperty("LAST_GOOD_SNAP_P_V2_" + pi, fullRaw.slice(pi * chunkSize, (pi + 1) * chunkSize));
+        else props.deleteProperty("LAST_GOOD_SNAP_P_V2_" + pi);
       }
     }
 
@@ -503,14 +507,79 @@ function saveSnapshotFallback_(snap) {
     };
     var miniRaw = JSON.stringify(mini);
     if (miniRaw.length <= 8500) {
-      props.setProperty("LAST_GOOD_MINI_SNAP", miniRaw);
+      props.setProperty("LAST_GOOD_MINI_SNAP_V2", miniRaw);
+    }
+  } catch (e) {}
+}
+
+function isNotificationDeleted_(it, deletedMap) {
+  if (!it) return true;
+  var del = deletedMap || getDeletedTestVideoSet_();
+  var md = it.metadata || {};
+  if (it.id && del[String(it.id)]) return true;
+  if (md.tg_file_id && del[String(md.tg_file_id)]) return true;
+  if (it.tg_file_id && del[String(it.tg_file_id)]) return true;
+  if (md.preview_video_url && del[String(md.preview_video_url)]) return true;
+  if (it.preview_video_url && del[String(it.preview_video_url)]) return true;
+  if (md.gh_run_id && del["run:" + String(md.gh_run_id)] && it.event !== "episode_scheduled" && it.event !== "episode_published") return true;
+  if (md.slug && del["slug:" + String(md.slug)] && (it.event === "test_video_ready" || it.event === "episode_dry_run" || (it.event === "episode_started" && md.dry_run))) return true;
+  return false;
+}
+
+function scrubDeletedFromSnapshots_(deletedMap) {
+  var del = deletedMap || getDeletedTestVideoSet_();
+  var filterSnap = function (snapObj) {
+    if (!snapObj || !Array.isArray(snapObj.notifications)) return snapObj;
+    snapObj.notifications = snapObj.notifications.filter(function (it) { return !isNotificationDeleted_(it, del); });
+    return snapObj;
+  };
+  try {
+    var props = PropertiesService.getScriptProperties();
+    var rawLog = props.getProperty("WEB_ACTIVITY_LOG");
+    if (rawLog) {
+      var arrLog = JSON.parse(rawLog);
+      if (Array.isArray(arrLog)) {
+        props.setProperty("WEB_ACTIVITY_LOG", JSON.stringify(arrLog.filter(function (it) { return !isNotificationDeleted_(it, del); }).slice(0, 25)));
+      }
+    }
+    var nParts = Number(props.getProperty("LAST_GOOD_SNAP_N_V2") || "0");
+    if (nParts >= 1 && nParts <= 4) {
+      var joined = "";
+      for (var pi = 0; pi < nParts; pi++) joined += (props.getProperty("LAST_GOOD_SNAP_P_V2_" + pi) || "");
+      if (joined) {
+        var parsedFull = filterSnap(JSON.parse(joined));
+        var newRaw = JSON.stringify(parsedFull);
+        var chunkSize = 8000;
+        var nextParts = Math.ceil(newRaw.length / chunkSize);
+        if (nextParts <= 4) {
+          props.setProperty("LAST_GOOD_SNAP_N_V2", String(nextParts));
+          for (var p2 = 0; p2 < 4; p2++) {
+            if (p2 < nextParts) props.setProperty("LAST_GOOD_SNAP_P_V2_" + p2, newRaw.slice(p2 * chunkSize, (p2 + 1) * chunkSize));
+            else props.deleteProperty("LAST_GOOD_SNAP_P_V2_" + p2);
+          }
+        }
+      }
+    }
+    var miniRaw = props.getProperty("LAST_GOOD_MINI_SNAP_V2");
+    if (miniRaw) {
+      var miniObj = filterSnap(JSON.parse(miniRaw));
+      var outMini = JSON.stringify(miniObj);
+      if (outMini.length <= 8500) props.setProperty("LAST_GOOD_MINI_SNAP_V2", outMini);
     }
   } catch (e) {}
 }
 
 function loadSnapshotFallback_(email) {
-  var hit = cacheGetJson_("last_good_snap_full");
+  var del = getDeletedTestVideoSet_();
+  var cleanHit = function (obj) {
+    if (obj && Array.isArray(obj.notifications)) {
+      obj.notifications = obj.notifications.filter(function (it) { return !isNotificationDeleted_(it, del); });
+    }
+    return obj;
+  };
+  var hit = cacheGetJson_("last_good_snap_full_v2");
   if (hit && hit.ok) {
+    cleanHit(hit);
     hit.cached_fallback = true;
     hit.quota_warning = true;
     hit.portal_prefs = loadPortalPrefs_(email);
@@ -518,13 +587,14 @@ function loadSnapshotFallback_(email) {
   }
   try {
     var props = PropertiesService.getScriptProperties();
-    var nParts = Number(props.getProperty("LAST_GOOD_SNAP_N") || "0");
+    var nParts = Number(props.getProperty("LAST_GOOD_SNAP_N_V2") || "0");
     if (nParts >= 1 && nParts <= 4) {
       var joined = "";
-      for (var pi = 0; pi < nParts; pi++) joined += (props.getProperty("LAST_GOOD_SNAP_P" + pi) || "");
+      for (var pi = 0; pi < nParts; pi++) joined += (props.getProperty("LAST_GOOD_SNAP_P_V2_" + pi) || "");
       if (joined) {
         var fullParsed = JSON.parse(joined);
         if (fullParsed && fullParsed.ok) {
+          cleanHit(fullParsed);
           fullParsed.cached_fallback = true;
           fullParsed.quota_warning = true;
           fullParsed.portal_prefs = loadPortalPrefs_(email);
@@ -533,9 +603,10 @@ function loadSnapshotFallback_(email) {
         }
       }
     }
-    var raw = props.getProperty("LAST_GOOD_MINI_SNAP");
+    var raw = props.getProperty("LAST_GOOD_MINI_SNAP_V2");
     if (raw) {
       var parsed = JSON.parse(raw);
+      cleanHit(parsed);
       parsed.cached_fallback = true;
       parsed.quota_warning = true;
       parsed.portal_prefs = loadPortalPrefs_(email);
@@ -547,7 +618,7 @@ function loadSnapshotFallback_(email) {
 }
 
 function buildCachedQuotaFallbackAnswer_(question, email) {
-  var snap = cacheGetJson_("dash_snap_v2") || loadSnapshotFallback_(email || "");
+  var snap = cacheGetJson_("dash_snap_v3") || loadSnapshotFallback_(email || "");
   var q = String(question || "");
   var hasDevanagari = /[\u0900-\u097F]/.test(q);
   if (!snap) {
@@ -797,7 +868,7 @@ function handleWebPortalApi_(payload) {
   if (action === "dashboard_snapshot") {
     var forceSnap = Boolean(payload && payload.force);
     var bypassBurst = Boolean(payload && payload.bypass_cooldown);
-    var cachedSnap = cacheGetJson_("dash_snap_v2");
+    var cachedSnap = cacheGetJson_("dash_snap_v3");
     if (cachedSnap && cachedSnap.ok) {
       var lastTs = Number(CacheService.getScriptCache().get("dash_snap_burst_ts") || "0");
       var ageSec = lastTs ? (Date.now() - lastTs) / 1000 : 9999;
@@ -829,7 +900,7 @@ function handleWebPortalApi_(payload) {
       var hasActiveRun = wfRuns.some(function (r) {
         return ["in_progress", "queued", "pending", "waiting", "requested"].indexOf(String((r && r.status) || "")) !== -1;
       });
-      cachePutSafe_("dash_snap_v2", snapOut, hasActiveRun ? 25 : 150);
+      cachePutSafe_("dash_snap_v3", snapOut, hasActiveRun ? 25 : 150);
       try { CacheService.getScriptCache().put("dash_snap_burst_ts", String(Date.now()), 30); } catch (e) {}
       saveSnapshotFallback_(snapOut);
       return snapOut;
@@ -993,7 +1064,7 @@ function handleWebPortalApi_(payload) {
     var directUrl = String(payload.preview_video_url || "").trim();
     if ((!directUrl || !fileId) && (payload.feed_id || fileId)) {
       try {
-        var fdList = cacheGetJson_("gh_notify_feed_v1") || [];
+        var fdList = cacheGetJson_("gh_notify_feed_v2") || [];
         var fdHit = fdList.filter(function (x) {
           if (!x) return false;
           var xFid = String(x.tg_file_id || (x.metadata && x.metadata.tg_file_id) || "");
@@ -1109,7 +1180,7 @@ function handleWebPortalApi_(payload) {
     var tId = String(payload.thumb_file_id || "").trim();
     var feedThumb = "";
     try {
-      var tfList = cacheGetJson_("gh_notify_feed_v1") || [];
+      var tfList = cacheGetJson_("gh_notify_feed_v2") || [];
       var tfHit = tfList.filter(function (x) {
         return x && ((tId && String(x.tg_thumb_file_id || (x.metadata && x.metadata.tg_thumb_file_id) || "") === tId) || (payload.feed_id && String(x.id || "") === String(payload.feed_id || "")));
       })[0];
@@ -1226,7 +1297,7 @@ function savePortalPrefs_(email, incoming) {
 function fetchUnifiedNotificationFeed_() {
   var repo = (PropertiesService.getScriptProperties().getProperty("GITHUB_REPO") || DEFAULT_GITHUB_REPO).trim();
   var items = [];
-  var ghCached = cacheGetJson_("gh_notify_feed_v1");
+  var ghCached = cacheGetJson_("gh_notify_feed_v2");
   if (Array.isArray(ghCached)) {
     items = items.concat(ghCached);
   } else {
@@ -1239,7 +1310,7 @@ function fetchUnifiedNotificationFeed_() {
         var ghArr = JSON.parse(resp.getContentText());
         if (Array.isArray(ghArr)) {
           items = items.concat(ghArr);
-          cachePutSafe_("gh_notify_feed_v1", ghArr.slice(0, 30), 240);
+          cachePutSafe_("gh_notify_feed_v2", ghArr.slice(0, 30), 240);
         }
       }
     } catch (e) {}
@@ -1253,11 +1324,7 @@ function fetchUnifiedNotificationFeed_() {
 
   var deleted = getDeletedTestVideoSet_();
   items = items.filter(function (it) {
-    if (!it) return false;
-    if (it.id && deleted[String(it.id)]) return false;
-    if (it.metadata && it.metadata.tg_file_id && deleted[String(it.metadata.tg_file_id)]) return false;
-    if (it.metadata && it.metadata.preview_video_url && deleted[String(it.metadata.preview_video_url)]) return false;
-    return true;
+    return !isNotificationDeleted_(it, deleted);
   });
 
   items.sort(function (a, b) {
@@ -1677,7 +1744,7 @@ function getAssistantTools_() {
     {
       type: "function",
       name: "delete_test_video",
-      description: "Delete one or all generated test preview videos from the website portal player and Telegram chat when requested by user.",
+      description: "Permanently purge one or all generated test preview videos—removing the video file, metadata, thumbnail, GitHub Release assets, workflow artifacts, repository feed entries, and Telegram messages.",
       parameters: {
         type: "object",
         properties: {
@@ -2553,28 +2620,53 @@ function toolCancelWorkflowRun_(args) {
 }
 
 function toolDeleteTestVideo_(args) {
-  var feed = fetchUnifiedNotificationFeed_();
+  var props = PropertiesService.getScriptProperties();
+  var repo = (props.getProperty("GITHUB_REPO") || DEFAULT_GITHUB_REPO).trim();
+  var ghHeaders = getGithubHeaders_(true);
+  var rawContentsObj = null;
+  var repoFeedArr = null;
+  try {
+    var cfUrl = "https://api.github.com/repos/" + repo + "/contents/automation/notification_feed.json";
+    var cfResp = UrlFetchApp.fetch(cfUrl, { headers: ghHeaders || { "Accept": "application/vnd.github+json" }, muteHttpExceptions: true });
+    if (cfResp.getResponseCode() === 200) {
+      rawContentsObj = JSON.parse(cfResp.getContentText());
+      var decodedFeed = Utilities.newBlob(Utilities.base64Decode(rawContentsObj.content || "")).getDataAsString("UTF-8");
+      var parsedArr = JSON.parse(decodedFeed);
+      if (Array.isArray(parsedArr)) repoFeedArr = parsedArr;
+    }
+  } catch (e) {}
+
+  var feed = Array.isArray(repoFeedArr) ? repoFeedArr : fetchUnifiedNotificationFeed_();
   var testItems = feed.filter(function (it) {
-    return it && ((it.metadata && (it.metadata.tg_file_id || it.metadata.preview_video_url)) || it.tg_file_id || it.preview_video_url);
+    return it && ((it.metadata && (it.metadata.tg_file_id || it.metadata.preview_video_url)) || it.tg_file_id || it.preview_video_url || it.event === "test_video_ready" || it.event === "episode_dry_run");
   });
-  if (testItems.length === 0) {
-    return { ok: false, error: "No test preview videos are currently available to delete." };
-  }
 
   var target = String((args && args.target) || "latest").trim().toLowerCase();
   var reqFid = String((args && (args.file_id || args.tg_file_id)) || "").trim();
   var reqFeedId = String((args && (args.feed_id || args.id)) || "").trim();
+  var reqPurl = String((args && args.preview_video_url) || "").trim();
+  var reqSlug = String((args && args.slug) || "").trim();
   var reqTitle = String((args && args.title) || "").trim().toLowerCase();
+  var purgeAll = target === "all";
 
   var matches = [];
-  if (reqFid) {
+  if (reqFeedId) {
+    matches = testItems.filter(function (it) { return it.id === reqFeedId; });
+  } else if (reqFid) {
     matches = testItems.filter(function (it) {
       var f = String(it.tg_file_id || (it.metadata && it.metadata.tg_file_id) || "");
       return f === reqFid;
     });
-  } else if (reqFeedId) {
-    matches = testItems.filter(function (it) { return it.id === reqFeedId; });
-  } else if (target === "all") {
+  } else if (reqPurl) {
+    matches = testItems.filter(function (it) {
+      var p = String(it.preview_video_url || (it.metadata && it.metadata.preview_video_url) || "");
+      return p === reqPurl;
+    });
+  } else if (reqSlug) {
+    matches = testItems.filter(function (it) {
+      return String((it.metadata && it.metadata.slug) || "") === reqSlug;
+    });
+  } else if (purgeAll) {
     matches = testItems;
   } else if (reqTitle) {
     matches = testItems.filter(function (it) {
@@ -2582,102 +2674,247 @@ function toolDeleteTestVideo_(args) {
       return t.indexOf(reqTitle) !== -1;
     });
   } else {
-    matches = [testItems[0]];
+    var readyOnly = testItems.filter(function (it) { return it.event === "test_video_ready" || it.tg_file_id || (it.metadata && it.metadata.tg_file_id) || (it.metadata && it.metadata.preview_video_url); });
+    matches = readyOnly.length ? [readyOnly[0]] : (testItems.length ? [testItems[0]] : []);
   }
 
-  if (matches.length === 0) {
-    return { ok: false, error: "No matching test preview video found." };
+  if (matches.length === 0 && !purgeAll) {
+    if (!reqFeedId && !reqFid && !reqPurl && !reqSlug) {
+      return { ok: false, error: "No matching test preview video found." };
+    }
   }
 
   var delKeys = [];
+  var delSlugs = {};
+  var delRunIds = {};
+  var delRunNums = {};
+  var delTitles = {};
   var deletedTitles = [];
-  var props = PropertiesService.getScriptProperties();
-  var botTok = (props.getProperty("TELEGRAM_BOT_TOKEN") || "").trim();
-  var allowedChats = (props.getProperty("ALLOWED_CHAT_ID") || "").split(",").map(function (s) { return s.trim(); }).filter(Boolean);
-  var tgDeleted = 0;
-  var ghHeaders = getGithubHeaders_(true);
-  var repo = (props.getProperty("GITHUB_REPO") || DEFAULT_GITHUB_REPO).trim();
+  var pushDelKey = function (k) {
+    if (k && delKeys.indexOf(String(k)) === -1) delKeys.push(String(k));
+  };
+  if (reqFeedId) pushDelKey(reqFeedId);
+  if (reqFid) pushDelKey(reqFid);
+  if (reqPurl) pushDelKey(reqPurl);
+  if (reqSlug) {
+    delSlugs[reqSlug] = true;
+    pushDelKey("slug:" + reqSlug);
+  }
 
   matches.forEach(function (m) {
     var md = m.metadata || {};
-    if (m.id) delKeys.push(String(m.id));
-    if (md.tg_file_id) delKeys.push(String(md.tg_file_id));
-    if (md.preview_video_url) delKeys.push(String(md.preview_video_url));
-    deletedTitles.push(String(md.title || m.title || "Test Video"));
-    if (ghHeaders) {
-      ["gh_video_asset_id", "gh_thumb_asset_id"].forEach(function (ak) {
-        var aid = String(md[ak] || m[ak] || "").trim();
-        if (aid) {
-          try {
-            UrlFetchApp.fetch("https://api.github.com/repos/" + repo + "/releases/assets/" + encodeURIComponent(aid), {
-              method: "delete",
-              headers: ghHeaders,
-              muteHttpExceptions: true
-            });
-          } catch (e) {}
-        }
-      });
+    if (m.id) pushDelKey(m.id);
+    if (md.tg_file_id || m.tg_file_id) pushDelKey(md.tg_file_id || m.tg_file_id);
+    if (md.tg_thumb_file_id || m.tg_thumb_file_id) pushDelKey(md.tg_thumb_file_id || m.tg_thumb_file_id);
+    if (md.preview_video_url || m.preview_video_url) {
+      var pv = String(md.preview_video_url || m.preview_video_url);
+      pushDelKey(pv);
+      var rm = pv.match(/-r(\d+)(?:\.mp4|-thumb\.jpg)/);
+      if (rm && rm[1]) delRunNums[rm[1]] = true;
     }
-    if (botTok && md.tg_message_id && allowedChats.length > 0) {
+    if (md.preview_thumb_url || m.preview_thumb_url) pushDelKey(md.preview_thumb_url || m.preview_thumb_url);
+    if (md.slug) {
+      delSlugs[String(md.slug)] = true;
+      pushDelKey("slug:" + String(md.slug));
+    }
+    if (md.gh_run_id) {
+      delRunIds[String(md.gh_run_id)] = true;
+      pushDelKey("run:" + String(md.gh_run_id));
+    }
+    if (md.gh_run_number) delRunNums[String(md.gh_run_number)] = true;
+    var dt = String(md.title || m.title || "Test Video");
+    delTitles[dt] = true;
+    if (m.event === "test_video_ready" || matches.length === 1) deletedTitles.push(dt);
+  });
+  if (deletedTitles.length === 0) deletedTitles = Object.keys(delTitles);
+
+  var hasPublishedSlug = {};
+  feed.forEach(function (it) {
+    if (it && (it.event === "episode_scheduled" || it.event === "episode_published")) {
+      var sl = String((it.metadata && it.metadata.slug) || "");
+      if (sl) hasPublishedSlug[sl] = true;
+    }
+  });
+
+  var isCompanionMatch = function (it) {
+    if (!it) return false;
+    var ev = String(it.event || "");
+    if (ev === "episode_scheduled" || ev === "episode_published" || ev === "night_summary" || ev.indexOf("morning_") === 0) return false;
+    var md = it.metadata || {};
+    if (purgeAll && (ev === "test_video_ready" || ev === "episode_dry_run" || md.dry_run)) return true;
+    if (it.id && delKeys.indexOf(String(it.id)) !== -1) return true;
+    if (md.tg_file_id && delKeys.indexOf(String(md.tg_file_id)) !== -1) return true;
+    if (md.preview_video_url && delKeys.indexOf(String(md.preview_video_url)) !== -1) return true;
+    if (md.gh_run_id && delRunIds[String(md.gh_run_id)]) return true;
+    var sl = String(md.slug || "");
+    var tt = String(md.title || it.title || "");
+    if ((ev === "test_video_ready" || ev === "episode_dry_run") && ((sl && delSlugs[sl]) || (tt && delTitles[tt]))) return true;
+    if (ev === "episode_started" && (md.dry_run || (sl && delSlugs[sl] && !hasPublishedSlug[sl]))) return true;
+    return false;
+  };
+
+  var purgedRows = feed.filter(isCompanionMatch);
+  purgedRows.forEach(function (pr) {
+    if (pr && pr.id) pushDelKey(pr.id);
+    var pmd = (pr && pr.metadata) || {};
+    if (pmd.gh_run_id) {
+      delRunIds[String(pmd.gh_run_id)] = true;
+      pushDelKey("run:" + String(pmd.gh_run_id));
+    }
+    if (pmd.gh_run_number) delRunNums[String(pmd.gh_run_number)] = true;
+  });
+
+  var botTok = (props.getProperty("TELEGRAM_BOT_TOKEN") || "").trim();
+  var allowedChats = (props.getProperty("ALLOWED_CHAT_ID") || "").split(",").map(function (s) { return s.trim(); }).filter(Boolean);
+  var tgDeleted = 0;
+  var tgMsgMap = {};
+  if (args && (args.tg_message_id || args.message_id)) {
+    tgMsgMap[String(args.tg_message_id || args.message_id)] = true;
+  }
+  matches.concat(purgedRows).forEach(function (rowObj) {
+    var md = (rowObj && rowObj.metadata) || {};
+    var singleMid = String(md.tg_message_id || rowObj.tg_message_id || "").trim();
+    if (singleMid) tgMsgMap[singleMid] = true;
+    ["tg_message_ids", "tg_thumb_message_ids"].forEach(function (lk) {
+      if (Array.isArray(md[lk])) md[lk].forEach(function (mv) { if (mv) tgMsgMap[String(mv)] = true; });
+    });
+  });
+
+  if (botTok && allowedChats.length > 0) {
+    Object.keys(tgMsgMap).forEach(function (midStr) {
+      var nMid = Number(midStr);
+      if (!nMid) return;
       allowedChats.forEach(function (cid) {
         try {
           var dr = UrlFetchApp.fetch("https://api.telegram.org/bot" + botTok + "/deleteMessage", {
             method: "post",
             contentType: "application/json",
-            payload: JSON.stringify({ chat_id: cid, message_id: Number(md.tg_message_id) }),
+            payload: JSON.stringify({ chat_id: cid, message_id: nMid }),
             muteHttpExceptions: true
           });
           if (dr.getResponseCode() === 200) tgDeleted += 1;
         } catch (e) {}
       });
-    }
-  });
+    });
+  }
+
+  var ghAssetsDeleted = 0;
+  var ghArtifactsDeleted = 0;
+  if (ghHeaders) {
+    var assetMap = {};
+    var urlNames = {};
+    matches.concat(purgedRows).forEach(function (m) {
+      var md = (m && m.metadata) || {};
+      ["gh_video_asset_id", "gh_thumb_asset_id"].forEach(function (ak) {
+        var aid = String(md[ak] || m[ak] || "").trim();
+        if (aid) assetMap[aid] = true;
+      });
+      var pu = String(md.preview_video_url || m.preview_video_url || "");
+      var tu = String(md.preview_thumb_url || m.preview_thumb_url || "");
+      [pu, tu].forEach(function (u) {
+        if (u) {
+          var b = u.split("?")[0].split("/").pop();
+          if (b) urlNames[b] = true;
+        }
+      });
+    });
+    try {
+      var relResp = UrlFetchApp.fetch("https://api.github.com/repos/" + repo + "/releases/tags/test-previews", { headers: ghHeaders, muteHttpExceptions: true });
+      if (relResp.getResponseCode() === 200) {
+        var assets = JSON.parse(relResp.getContentText()).assets || [];
+        assets.forEach(function (a) {
+          var aname = String((a && a.name) || "");
+          var aid = String((a && a.id) || "");
+          if (!aid) return;
+          var slugHit = Object.keys(delSlugs).some(function (sl) { return sl && aname.indexOf(sl) !== -1; });
+          if (purgeAll || urlNames[aname] || slugHit) assetMap[aid] = true;
+        });
+      }
+    } catch (e) {}
+    Object.keys(assetMap).forEach(function (aid) {
+      try {
+        var ad = UrlFetchApp.fetch("https://api.github.com/repos/" + repo + "/releases/assets/" + encodeURIComponent(aid), {
+          method: "delete",
+          headers: ghHeaders,
+          muteHttpExceptions: true
+        });
+        if (ad.getResponseCode() >= 200 && ad.getResponseCode() < 300) ghAssetsDeleted += 1;
+      } catch (e) {}
+    });
+
+    try {
+      var artResp = UrlFetchApp.fetch("https://api.github.com/repos/" + repo + "/actions/artifacts?per_page=100", { headers: ghHeaders, muteHttpExceptions: true });
+      if (artResp.getResponseCode() === 200) {
+        var arts = JSON.parse(artResp.getContentText()).artifacts || [];
+        arts.forEach(function (art) {
+          var aname = String((art && art.name) || "");
+          if (aname.indexOf("produced-video-") !== 0) return;
+          var rId = String((art.workflow_run && art.workflow_run.id) || "");
+          var rNum = aname.replace("produced-video-", "");
+          if (purgeAll || (rId && delRunIds[rId]) || (rNum && delRunNums[rNum])) {
+            try {
+              var adr = UrlFetchApp.fetch("https://api.github.com/repos/" + repo + "/actions/artifacts/" + encodeURIComponent(String(art.id)), {
+                method: "delete",
+                headers: ghHeaders,
+                muteHttpExceptions: true
+              });
+              if (adr.getResponseCode() >= 200 && adr.getResponseCode() < 300) ghArtifactsDeleted += 1;
+            } catch (e) {}
+          }
+        });
+      }
+    } catch (e) {}
+  }
 
   addDeletedTestVideoKeys_(delKeys);
+  var deletedMapNow = getDeletedTestVideoSet_();
+  scrubDeletedFromSnapshots_(deletedMapNow);
 
-  // Best-effort removal from GitHub notification_feed.json if PAT has Contents: write permission
   var ghSynced = false;
   try {
     if (ghHeaders) {
-      var getFeedResp = UrlFetchApp.fetch("https://api.github.com/repos/" + repo + "/contents/automation/notification_feed.json", {
-        headers: ghHeaders,
-        muteHttpExceptions: true
-      });
-      if (getFeedResp.getResponseCode() === 200) {
-        var metaObj = JSON.parse(getFeedResp.getContentText());
-        var decoded = Utilities.newBlob(Utilities.base64Decode(metaObj.content || "")).getDataAsString("UTF-8");
-        var arr = JSON.parse(decoded);
-        if (Array.isArray(arr)) {
-          var filtered = arr.filter(function (it) {
-            if (!it) return false;
-            if (it.id && delKeys.indexOf(String(it.id)) !== -1) return false;
-            if (it.metadata && it.metadata.tg_file_id && delKeys.indexOf(String(it.metadata.tg_file_id)) !== -1) return false;
-            if (it.metadata && it.metadata.preview_video_url && delKeys.indexOf(String(it.metadata.preview_video_url)) !== -1) return false;
-            return true;
-          });
-          var updResp = UrlFetchApp.fetch("https://api.github.com/repos/" + repo + "/contents/automation/notification_feed.json", {
-            method: "put",
-            headers: ghHeaders,
-            contentType: "application/json",
-            payload: JSON.stringify({
-              message: "Remove deleted test video from feed",
-              content: Utilities.base64Encode(Utilities.newBlob(JSON.stringify(filtered, null, 2) + "\n").getBytes()),
-              sha: metaObj.sha
-            }),
-            muteHttpExceptions: true
-          });
-          ghSynced = updResp.getResponseCode() >= 200 && updResp.getResponseCode() < 300;
+      if (!rawContentsObj || !Array.isArray(repoFeedArr)) {
+        var getFeedResp = UrlFetchApp.fetch("https://api.github.com/repos/" + repo + "/contents/automation/notification_feed.json", {
+          headers: ghHeaders,
+          muteHttpExceptions: true
+        });
+        if (getFeedResp.getResponseCode() === 200) {
+          rawContentsObj = JSON.parse(getFeedResp.getContentText());
+          var decoded2 = Utilities.newBlob(Utilities.base64Decode(rawContentsObj.content || "")).getDataAsString("UTF-8");
+          var parsed2 = JSON.parse(decoded2);
+          if (Array.isArray(parsed2)) repoFeedArr = parsed2;
         }
+      }
+      if (rawContentsObj && Array.isArray(repoFeedArr)) {
+        var filtered = repoFeedArr.filter(function (it) {
+          return !isCompanionMatch(it) && !isNotificationDeleted_(it, deletedMapNow);
+        });
+        var updResp = UrlFetchApp.fetch("https://api.github.com/repos/" + repo + "/contents/automation/notification_feed.json", {
+          method: "put",
+          headers: ghHeaders,
+          contentType: "application/json",
+          payload: JSON.stringify({
+            message: "Purge deleted test video, metadata, and thumbnail from repository feed",
+            content: Utilities.base64Encode(Utilities.newBlob(JSON.stringify(filtered, null, 2) + "\n").getBytes()),
+            sha: rawContentsObj.sha
+          }),
+          muteHttpExceptions: true
+        });
+        ghSynced = updResp.getResponseCode() >= 200 && updResp.getResponseCode() < 300;
       }
     }
   } catch (e) {}
 
-  appendWebActivityLog_("Test Video Deleted", deletedTitles.join(", "), "test_video_deleted");
+  invalidateStudioCaches_();
+  appendWebActivityLog_("Test Video Purged Everywhere", deletedTitles.join(", "), "test_video_deleted");
   return {
     ok: true,
-    deleted_count: matches.length,
+    deleted_count: deletedTitles.length,
+    purged_feed_rows: purgedRows.length,
     deleted_titles: deletedTitles,
     telegram_messages_deleted: tgDeleted,
+    github_release_assets_deleted: ghAssetsDeleted,
+    github_artifacts_deleted: ghArtifactsDeleted,
     github_feed_synced: ghSynced
   };
 }

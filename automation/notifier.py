@@ -757,6 +757,7 @@ def send_telegram_notification(
         try:
             all_ok = True
             last_status = 0
+            msg_ids: list[str] = []
             for chunk in chunks:
                 resp = requests.post(
                     api_url,
@@ -769,23 +770,38 @@ def send_telegram_notification(
                     timeout=20,
                 )
                 last_status = resp.status_code
-                if not resp.ok:
+                if resp.ok:
+                    try:
+                        mid = (resp.json().get("result") or {}).get("message_id")
+                        if mid:
+                            msg_ids.append(str(mid))
+                    except Exception:
+                        pass
+                else:
                     resp_plain = requests.post(
                         api_url,
                         json={"chat_id": chat_id, "text": message[:4000], "disable_web_page_preview": True},
                         timeout=20,
                     )
                     last_status = resp_plain.status_code
-                    if not resp_plain.ok:
+                    if resp_plain.ok:
+                        try:
+                            mid = (resp_plain.json().get("result") or {}).get("message_id")
+                            if mid:
+                                msg_ids.append(str(mid))
+                        except Exception:
+                            pass
+                    else:
                         all_ok = False
                         break
-            results.append({"provider": "telegram", "ok": all_ok, "status": last_status, "chat_id": chat_id})
+            results.append({"provider": "telegram", "ok": all_ok, "status": last_status, "chat_id": chat_id, "message_ids": msg_ids})
             print(f"TELEGRAM_NOTIFY_{'OK' if all_ok else 'WARN'} [telegram]: status={last_status}")
         except Exception as exc:
-            results.append({"provider": "telegram", "ok": False, "error": str(exc), "chat_id": chat_id})
+            results.append({"provider": "telegram", "ok": False, "error": str(exc), "chat_id": chat_id, "message_ids": []})
             print(f"TELEGRAM_NOTIFY_WARN [telegram]: {exc}")
 
-    return {"sent": any(r.get("ok") for r in results), "skipped": False, "providers": results}
+    all_mids = [mid for r in results for mid in (r.get("message_ids") or [])]
+    return {"sent": any(r.get("ok") for r in results), "skipped": False, "message_ids": all_mids, "providers": results}
 
 
 def _record_notification_feed(
@@ -1039,6 +1055,7 @@ def send_telegram_video(
     captured_file_id = ""
     captured_message_id = ""
     captured_thumb_id = ""
+    captured_thumb_msg_ids: list[str] = []
     compact_thumb_data_url = _build_compact_thumb_data_url(thumb_path)
     try:
         for chat_id in chat_ids:
@@ -1107,7 +1124,11 @@ def send_telegram_video(
                                 timeout=60,
                             )
                             if resp_ph.ok:
-                                photos = (resp_ph.json().get("result") or {}).get("photo") or []
+                                ph_res = resp_ph.json().get("result") or {}
+                                ph_mid = str(ph_res.get("message_id") or "")
+                                if ph_mid:
+                                    captured_thumb_msg_ids.append(ph_mid)
+                                photos = ph_res.get("photo") or []
                                 if photos:
                                     thumb_id = str((photos[-1] or {}).get("file_id") or "")
                     except Exception:
@@ -1135,8 +1156,16 @@ def send_telegram_video(
         meta["title"] = title or str(meta.get("title") or video_path.name)
         if captured_message_id:
             meta["tg_message_id"] = captured_message_id
+        if captured_thumb_msg_ids:
+            meta["tg_thumb_message_ids"] = captured_thumb_msg_ids
         if captured_thumb_id:
             meta["tg_thumb_file_id"] = captured_thumb_id
+        gh_rid = os.environ.get("GITHUB_RUN_ID", "").strip()
+        gh_rnum = os.environ.get("GITHUB_RUN_NUMBER", "").strip()
+        if gh_rid:
+            meta["gh_run_id"] = gh_rid
+        if gh_rnum:
+            meta["gh_run_number"] = gh_rnum
         if compact_thumb_data_url:
             meta["thumb_data_url"] = compact_thumb_data_url
         if gh_preview.get("preview_video_url"):
@@ -1173,9 +1202,19 @@ def send_notifications(
 ) -> dict[str, Any]:
     """Dispatch notifications via Telegram Bot and sync to the web notification feed."""
     del subject  # Email & WhatsApp intentionally unused; Telegram is the sole channel
-    if os.environ.get("SKIP_FEED_WRITE") != "1":
-        _record_notification_feed(message, event=event, metadata=metadata)
     tg_res = send_telegram_notification(message, event=event, metadata=metadata)
+    if os.environ.get("SKIP_FEED_WRITE") != "1":
+        enriched_meta: dict[str, Any] = dict(metadata) if isinstance(metadata, dict) else {}
+        gh_rid = os.environ.get("GITHUB_RUN_ID", "").strip()
+        gh_rnum = os.environ.get("GITHUB_RUN_NUMBER", "").strip()
+        if gh_rid and "gh_run_id" not in enriched_meta:
+            enriched_meta["gh_run_id"] = gh_rid
+        if gh_rnum and "gh_run_number" not in enriched_meta:
+            enriched_meta["gh_run_number"] = gh_rnum
+        if tg_res.get("message_ids"):
+            enriched_meta["tg_message_ids"] = list(tg_res["message_ids"])
+            enriched_meta.setdefault("tg_message_id", str(tg_res["message_ids"][0]))
+        _record_notification_feed(message, event=event, metadata=enriched_meta)
     return {
         "sent": bool(tg_res.get("sent")),
         "telegram": tg_res,
