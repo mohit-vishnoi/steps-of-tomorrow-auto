@@ -22,7 +22,8 @@
     snapTs: "sot_portal_last_snap_ts_v2",
     deletedTestKeys: "sot_deleted_test_keys_v1",
     thumbPrefix: "sot_thumb_v1_",
-    backupGeminiKey: "sot_portal_backup_gemini_key"
+    backupGeminiKey: "sot_portal_backup_gemini_key",
+    backupLlamaKey: "sot_portal_backup_llama_key"
   };
 
   const ICONS = {
@@ -1580,7 +1581,7 @@
     );
   }
 
-  async function callDirectBrowserGeminiFallback(question, apiKey, snap) {
+  async function callDirectBrowserAiFallback(question, geminiKey, llamaKey, snap) {
     const cleanSnap = snap ? {
       synced_at_ist: snap.synced_at_ist,
       channel: snap.channel,
@@ -1600,7 +1601,7 @@
       JSON.stringify(cleanSnap);
 
     const models = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-helium", "gemini-4-hydrogen"];
-    const keyList = String(apiKey || "").split(/[\s,]+/).filter(Boolean);
+    const keyList = String(geminiKey || "").split(/[\s,]+/).filter(Boolean);
     for (let kIdx = 0; kIdx < keyList.length; kIdx++) {
       for (let i = 0; i < models.length; i++) {
         try {
@@ -1620,6 +1621,41 @@
             const txt = (((data.candidates || [])[0] || {}).content || {}).parts || [];
             const out = txt.map(function (p) { return p.text || ""; }).join("\n").trim();
             if (out) return out + "\n\n(Answered via Direct Backup Gemini Key — Apps Script UrlFetch quota is resting)";
+          }
+        } catch (e) {}
+      }
+    }
+
+    const llamaList = String(llamaKey || "").split(/[\s,]+/).filter(Boolean);
+    for (let lIdx = 0; lIdx < llamaList.length; lIdx++) {
+      const lk = llamaList[lIdx];
+      let baseUrl = "https://api.llama.com/compat/v1";
+      let lModels = ["Llama-4-Maverick-17B-128E-Instruct-FP8", "Llama-4-Scout-17B-16E-Instruct-FP8"];
+      if (lk.indexOf("gsk_") === 0) {
+        baseUrl = "https://api.groq.com/openai/v1";
+        lModels = ["meta-llama/llama-4-maverick-17b-128e-instruct", "meta-llama/llama-4-scout-17b-16e-instruct"];
+      } else if (lk.indexOf("sk-or-") === 0) {
+        baseUrl = "https://openrouter.ai/api/v1";
+        lModels = ["meta-llama/llama-4-maverick:free", "meta-llama/llama-4-scout:free"];
+      } else if (lk.indexOf("csk-") === 0) {
+        baseUrl = "https://api.cerebras.ai/v1";
+        lModels = ["llama-4-scout-17b-16e-instruct", "llama-4-maverick-17b-128e-instruct"];
+      }
+      for (let mIdx = 0; mIdx < lModels.length; mIdx++) {
+        try {
+          const resp = await fetch(baseUrl + "/chat/completions", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "Authorization": "Bearer " + lk },
+            body: JSON.stringify({
+              model: lModels[mIdx],
+              messages: [{ role: "system", content: sysPrompt }, { role: "user", content: question }],
+              temperature: 0.35
+            })
+          });
+          if (resp.ok) {
+            const data = await resp.json();
+            const out = ((((data.choices || [])[0] || {}).message || {}).content || "").trim();
+            if (out) return out + "\n\n(Answered via Direct Meta Llama 4 Failover Key — Apps Script UrlFetch quota is resting)";
           }
         } catch (e) {}
       }
@@ -1654,6 +1690,25 @@
       } else {
         bStatus.className = "pill pill-warn";
         bStatus.textContent = "Not Set";
+      }
+    }
+    const lStatus = $("backup-llama-status");
+    if (lStatus) {
+      let hasLocalL = false;
+      try { hasLocalL = Boolean(localStorage.getItem(KEYS.backupLlamaKey)); } catch (e) {}
+      const hasCloudL = Boolean(cfg.LLAMA_API_KEY);
+      if (hasLocalL && hasCloudL) {
+        lStatus.className = "pill pill-ok";
+        lStatus.textContent = "Llama 4 Cloud + Browser Ready";
+      } else if (hasCloudL) {
+        lStatus.className = "pill pill-ok";
+        lStatus.textContent = "Llama 4 Cloud Ready";
+      } else if (hasLocalL) {
+        lStatus.className = "pill pill-warn";
+        lStatus.textContent = "Browser Local Only";
+      } else {
+        lStatus.className = "pill pill-warn";
+        lStatus.textContent = "Not Set";
       }
     }
   }
@@ -1722,9 +1777,11 @@
           const isQuota = Boolean(res && res.quota_urlfetch_exceeded) || /urlfetch|too many times/i.test(errStr);
           if (isQuota) {
             let bk = "";
+            let lk = "";
             try { bk = (localStorage.getItem(KEYS.backupGeminiKey) || "").trim(); } catch (e) {}
-            if (bk) {
-              const directAns = await callDirectBrowserGeminiFallback(q, bk, state.snapshot);
+            try { lk = (localStorage.getItem(KEYS.backupLlamaKey) || "").trim(); } catch (e) {}
+            if (bk || lk) {
+              const directAns = await callDirectBrowserAiFallback(q, bk, lk, state.snapshot);
               if (directAns) reply = directAns;
             }
             if (!reply) {
@@ -2108,6 +2165,7 @@
             '<p class="tiny muted" style="margin:0">Leave any field blank to keep the existing credential unchanged.</p>' +
             '<div class="field-group"><label for="sk-gemini">GEMINI_API_KEY</label><input id="sk-gemini" type="password" placeholder="AQ... or AIza..." /></div>' +
             '<div class="field-group"><label for="sk-gemini-backup">GEMINI_API_KEY_BACKUP (Auto-Switch Failover)</label><input id="sk-gemini-backup" type="password" placeholder="AQ... or AIza..." /></div>' +
+            '<div class="field-group"><label for="sk-llama">LLAMA_API_KEY (Meta Llama 4 3rd Failover)</label><input id="sk-llama" type="password" placeholder="LLM|... or gsk_... or sk-or-..." /></div>' +
             '<div class="field-group"><label for="sk-tg">TELEGRAM_BOT_TOKEN</label><input id="sk-tg" type="password" placeholder="12345:AAF..." /></div>' +
             '<div class="field-group"><label for="sk-gh">GH_PAT (Actions Read &amp; Write)</label><input id="sk-gh" type="password" placeholder="github_pat_..." /></div>' +
             '<div id="sk-alert" class="alert-box hidden" hidden role="alert"></div>' +
@@ -2123,6 +2181,7 @@
             const secrets = {};
             if ($("sk-gemini").value.trim()) secrets.GEMINI_API_KEY = $("sk-gemini").value.trim();
             if ($("sk-gemini-backup") && $("sk-gemini-backup").value.trim()) secrets.GEMINI_API_KEY_BACKUP = $("sk-gemini-backup").value.trim();
+            if ($("sk-llama") && $("sk-llama").value.trim()) secrets.LLAMA_API_KEY = $("sk-llama").value.trim();
             if ($("sk-tg").value.trim()) secrets.TELEGRAM_BOT_TOKEN = $("sk-tg").value.trim();
             if ($("sk-gh").value.trim()) secrets.GH_PAT = $("sk-gh").value.trim();
             const res = await apiPost("setup_sync_config", { secrets: secrets });
@@ -2225,6 +2284,39 @@
         }
         showGlobalAlert("Cleared Backup Gemini API key from browser and Cloud backend.", "ok");
         announce("Cleared backup direct AI key", true);
+        if (state.snapshot) renderSettingsPage(state.snapshot, { force: true });
+      });
+    }
+    if ($("save-backup-llama-btn")) {
+      $("save-backup-llama-btn").addEventListener("click", async function () {
+        const val = ($("backup-llama-key-input") && $("backup-llama-key-input").value.trim()) || "";
+        if (!val) {
+          showGlobalAlert("Enter your Meta Llama 4 / compatible API key before saving.", "err");
+          return;
+        }
+        try { localStorage.setItem(KEYS.backupLlamaKey, val); } catch (e) {}
+        $("backup-llama-key-input").value = "";
+        const syncRes = await apiPost("save_backup_llama_key", { llama_api_key: val });
+        if (syncRes && syncRes.ok) {
+          if (state.snapshot) state.snapshot.config_status = syncRes.config_status || state.snapshot.config_status;
+          showGlobalAlert("Saved Meta Llama 4 API key to browser AND Cloud backend (3-way failover ON).", "ok");
+          announce("Saved Meta Llama 4 API key to browser and cloud backend", true);
+        } else {
+          showGlobalAlert("Saved Llama 4 key locally in browser (Cloud sync pending until quota resets).", "warn");
+          announce("Saved Meta Llama 4 key in local browser storage", true);
+        }
+        if (state.snapshot) renderSettingsPage(state.snapshot, { force: true });
+      });
+    }
+    if ($("clear-backup-llama-btn")) {
+      $("clear-backup-llama-btn").addEventListener("click", async function () {
+        try { localStorage.removeItem(KEYS.backupLlamaKey); } catch (e) {}
+        const syncRes = await apiPost("save_backup_llama_key", { clear: true });
+        if (syncRes && syncRes.ok && state.snapshot) {
+          state.snapshot.config_status = syncRes.config_status || state.snapshot.config_status;
+        }
+        showGlobalAlert("Cleared Meta Llama 4 API key from browser and Cloud backend.", "ok");
+        announce("Cleared Meta Llama 4 key", true);
         if (state.snapshot) renderSettingsPage(state.snapshot, { force: true });
       });
     }

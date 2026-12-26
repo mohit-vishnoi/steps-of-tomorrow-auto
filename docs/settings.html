@@ -197,18 +197,29 @@
 
               <section class="wp-box" aria-labelledby="backup-ai-heading">
                 <div class="wp-box-head">
-                  <h2 id="backup-ai-heading" class="section-heading">Backup Gemini API Key (Main &harr; Backup Auto-Switch)</h2>
+                  <h2 id="backup-ai-heading" class="section-heading">Backup AI Keys (Main &harr; Backup Gemini &harr; Meta Llama 4 Auto-Switch)</h2>
                 </div>
                 <div class="wp-box-body stack-form">
-                  <p class="tiny muted" style="margin:0">Saves locally in your browser for direct quota bypass AND syncs to the Cloud AI backend so Main &harr; Backup keys automatically switch on quota errors. To also enable failover inside GitHub Actions video runs, store the same backup key as <code>GEMINI_API_KEY_BACKUP</code> in <a href="https://github.com/mohit-vishnoi/steps-of-tomorrow-auto/settings/secrets/actions" target="_blank" rel="noopener">GitHub Repository Secrets</a>.</p>
+                  <p class="tiny muted" style="margin:0">Saves locally in your browser for direct quota bypass AND syncs to the Cloud AI backend for seamless 3-way cyclic switching. Also store <code>GEMINI_API_KEY_BACKUP</code> and <code>LLAMA_API_KEY</code> in <a href="https://github.com/mohit-vishnoi/steps-of-tomorrow-auto/settings/secrets/actions" target="_blank" rel="noopener">GitHub Repository Secrets</a> so video builds switch mid-run automatically.</p>
                   <div class="field-group">
                     <label for="backup-gemini-key-input">Backup Gemini API Key (Browser + Cloud Sync)</label>
                     <input id="backup-gemini-key-input" type="password" placeholder="AQ... or AIza..." autocomplete="off" />
                   </div>
                   <div class="row-wrap">
-                    <button type="button" id="save-backup-gemini-btn" class="btn btn-primary btn-sm">Save &amp; Sync Key</button>
-                    <button type="button" id="clear-backup-gemini-btn" class="btn btn-secondary btn-sm">Clear Key</button>
+                    <button type="button" id="save-backup-gemini-btn" class="btn btn-primary btn-sm">Save &amp; Sync Gemini</button>
+                    <button type="button" id="clear-backup-gemini-btn" class="btn btn-secondary btn-sm">Clear Gemini</button>
                     <span id="backup-gemini-status" class="pill pill-info" role="status">Checking...</span>
+                  </div>
+                  <hr style="border:none;border-top:1px solid var(--border);margin:6px 0" />
+                  <p class="tiny muted" style="margin:0">Generate a Meta Llama 4 key at <a href="https://llama.developer.meta.com/" target="_blank" rel="noopener">Meta Llama Developer Portal</a> (or free-tier Groq / OpenRouter / Cerebras compatible key).</p>
+                  <div class="field-group">
+                    <label for="backup-llama-key-input">Meta Llama 4 API Key (3rd Cyclic Failover)</label>
+                    <input id="backup-llama-key-input" type="password" placeholder="LLM|... or gsk_... or sk-or-..." autocomplete="off" />
+                  </div>
+                  <div class="row-wrap">
+                    <button type="button" id="save-backup-llama-btn" class="btn btn-primary btn-sm">Save &amp; Sync Llama 4</button>
+                    <button type="button" id="clear-backup-llama-btn" class="btn btn-secondary btn-sm">Clear Llama 4</button>
+                    <span id="backup-llama-status" class="pill pill-info" role="status">Checking...</span>
                   </div>
                 </div>
               </section>

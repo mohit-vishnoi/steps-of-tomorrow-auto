@@ -14,7 +14,7 @@ from typing import Any
 from google import genai
 
 from .config import ROOT_DIR, TEXT_MODELS
-from .gemini_keyring import configure_keyring
+from .gemini_keyring import call_llama_chat_completion, configure_keyring, extract_json_object
 from .notifier import format_failure_message, send_notifications
 
 AUTOMATION_DIR = (ROOT_DIR / "automation").resolve()
@@ -260,8 +260,9 @@ def main() -> int:
     kr = configure_keyring(
         os.environ.get("GEMINI_API_KEY", ""),
         os.environ.get("GEMINI_API_KEY_BACKUP", ""),
+        os.environ.get("LLAMA_API_KEY", ""),
     )
-    if not kr.has_any:
+    if not kr.has_any_text:
         print("SELF_HEAL_NO_KEY: retrying once in case of transient runner glitch.")
         return 0
 
@@ -284,31 +285,43 @@ CODE SNIPPETS:
 """
 
     decision: dict[str, Any] | None = None
-    for model in TEXT_MODELS:
-        for key_try in range(max(1, kr.count)):
-            cur_label = kr.current_label()
-            try:
-                client = kr.get_client(timeout_ms=60_000)
+    tried_pairs: set[tuple[str, str]] = set()
+    schema_str = json.dumps(HEAL_SCHEMA, ensure_ascii=False)
+    for tgt in kr.iter_text_targets(TEXT_MODELS):
+        pair = (tgt.slot_label, tgt.model)
+        if pair in tried_pairs:
+            continue
+        tried_pairs.add(pair)
+        try:
+            if tgt.provider == "gemini":
+                client = kr.get_client_for_key(tgt.api_key, timeout_ms=60_000)
                 res = client.interactions.create(
-                    model=model,
+                    model=tgt.model,
                     input=prompt,
                     generation_config={"thinking_level": "low"},
                     response_format={"type": "text", "mime_type": "application/json", "schema": HEAL_SCHEMA},
                     timeout=60.0,
                 )
-                raw_txt = (res.output_text or "").strip()
-                if raw_txt.startswith("```"):
-                    raw_txt = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw_txt, flags=re.IGNORECASE | re.DOTALL).strip()
-                decision = json.loads(raw_txt)
-                print(f"SELF_HEAL_DIAGNOSIS ({model} [{cur_label}]): {decision.get('diagnosis_hi', '')}")
-                break
-            except Exception as exc:
-                print(f"SELF_HEAL_MODEL_WARN ({model} [{cur_label}]): {exc}")
-                if kr.count > 1 and kr.rotate_on_error(exc, reason=f"self_heal:{model}") and key_try + 1 < kr.count:
-                    continue
-                break
-        if decision is not None:
+                decision = extract_json_object(res.output_text or "")
+            else:
+                llama_res = call_llama_chat_completion(
+                    api_key=tgt.api_key,
+                    model=tgt.model,
+                    base_url=tgt.base_url,
+                    messages=[
+                        {"role": "system", "content": f"Return ONLY valid JSON matching schema:\n{schema_str}"},
+                        {"role": "user", "content": prompt},
+                    ],
+                    json_mode=True,
+                    temperature=0.2,
+                    timeout_sec=60.0,
+                )
+                decision = extract_json_object(llama_res["text"])
+            print(f"SELF_HEAL_DIAGNOSIS ({tgt.model} [{tgt.slot_label}]): {decision.get('diagnosis_hi', '')}")
             break
+        except Exception as exc:
+            print(f"SELF_HEAL_MODEL_WARN ({tgt.model} [{tgt.slot_label}]): {exc}")
+            kr.rotate_text_on_error(exc, reason=f"self_heal:{tgt.model}")
 
     if not decision:
         print("SELF_HEAL_FALLBACK: Gemini diagnosis unavailable; allowing safe transient retry.")

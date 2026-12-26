@@ -140,6 +140,9 @@ jobs:
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_API_KEY_BACKUP: ${{ secrets.GEMINI_API_KEY_BACKUP }}
+          LLAMA_API_KEY: ${{ secrets.LLAMA_API_KEY }}
+          LLAMA_BASE_URL: ${{ vars.LLAMA_BASE_URL || '' }}
+          LLAMA_MODEL: ${{ vars.LLAMA_MODEL || '' }}
           YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
           YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
@@ -182,6 +185,9 @@ jobs:
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_API_KEY_BACKUP: ${{ secrets.GEMINI_API_KEY_BACKUP }}
+          LLAMA_API_KEY: ${{ secrets.LLAMA_API_KEY }}
+          LLAMA_BASE_URL: ${{ vars.LLAMA_BASE_URL || '' }}
+          LLAMA_MODEL: ${{ vars.LLAMA_MODEL || '' }}
           GH_TOKEN: ${{ github.token }}
           PYTHONUNBUFFERED: '1'
         run: python -u -m automation.self_heal --mode heal --log-file /tmp/pipeline.log
@@ -192,6 +198,9 @@ jobs:
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_API_KEY_BACKUP: ${{ secrets.GEMINI_API_KEY_BACKUP }}
+          LLAMA_API_KEY: ${{ secrets.LLAMA_API_KEY }}
+          LLAMA_BASE_URL: ${{ vars.LLAMA_BASE_URL || '' }}
+          LLAMA_MODEL: ${{ vars.LLAMA_MODEL || '' }}
           YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
           YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}

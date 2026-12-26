@@ -832,6 +832,9 @@ function handleWebPortalApi_(payload) {
     var allowedKeys = [
       "GEMINI_API_KEY",
       "GEMINI_API_KEY_BACKUP",
+      "LLAMA_API_KEY",
+      "LLAMA_BASE_URL",
+      "LLAMA_MODEL",
       "YT_CLIENT_ID",
       "YT_CLIENT_SECRET",
       "YT_REFRESH_TOKEN",
@@ -974,9 +977,27 @@ function handleWebPortalApi_(payload) {
       if ((bkProps.getProperty("GEMINI_ACTIVE_SLOT") || "") === "BACKUP") {
         bkProps.setProperty("GEMINI_ACTIVE_SLOT", "MAIN");
       }
+      if ((bkProps.getProperty("AI_ACTIVE_SLOT") || "") === "BACKUP") {
+        bkProps.setProperty("AI_ACTIVE_SLOT", "MAIN");
+      }
       try { CacheService.getScriptCache().put("gemini_active_slot", "MAIN", 21600); } catch (e) {}
     } else {
       bkProps.setProperty("GEMINI_API_KEY_BACKUP", bkVal);
+    }
+    invalidateStudioCaches_();
+    return { ok: true, config_status: getConfigStatusMap_() };
+  }
+
+  if (action === "save_backup_llama_key") {
+    var llVal = String(payload.llama_api_key || "").trim();
+    var llProps = PropertiesService.getScriptProperties();
+    if (payload.clear || !llVal) {
+      llProps.deleteProperty("LLAMA_API_KEY");
+      if ((llProps.getProperty("AI_ACTIVE_SLOT") || "") === "LLAMA") {
+        llProps.setProperty("AI_ACTIVE_SLOT", "MAIN");
+      }
+    } else {
+      llProps.setProperty("LLAMA_API_KEY", llVal);
     }
     invalidateStudioCaches_();
     return { ok: true, config_status: getConfigStatusMap_() };
@@ -1223,6 +1244,7 @@ function getConfigStatusMap_() {
   var keys = [
     "GEMINI_API_KEY",
     "GEMINI_API_KEY_BACKUP",
+    "LLAMA_API_KEY",
     "YT_CLIENT_ID",
     "YT_CLIENT_SECRET",
     "YT_REFRESH_TOKEN",
@@ -1386,6 +1408,129 @@ function persistGeminiActiveSlot_(slot) {
   var clean = slot === "BACKUP" ? "BACKUP" : "MAIN";
   try { CacheService.getScriptCache().put("gemini_active_slot", clean, 21600); } catch (e) {}
   try { PropertiesService.getScriptProperties().setProperty("GEMINI_ACTIVE_SLOT", clean); } catch (e) {}
+}
+
+function getAiTextPool_() {
+  var props = PropertiesService.getScriptProperties();
+  var list = [];
+  var gemPool = getGeminiKeyPool_();
+  for (var i = 0; i < gemPool.length; i++) {
+    list.push({ slot: gemPool[i].slot, provider: "gemini", key: gemPool[i].key });
+  }
+  var kLlama = (props.getProperty("LLAMA_API_KEY") || props.getProperty("META_LLAMA_API_KEY") || "").trim();
+  if (kLlama) {
+    list.push({ slot: "LLAMA", provider: "llama", key: kLlama });
+  }
+  if (list.length <= 1) return list;
+  var savedSlot = "";
+  try { savedSlot = String(CacheService.getScriptCache().get("ai_active_slot") || "").trim(); } catch (e) {}
+  if (!savedSlot) savedSlot = String(props.getProperty("AI_ACTIVE_SLOT") || "").trim();
+  if (savedSlot) {
+    for (var sIdx = 0; sIdx < list.length; sIdx++) {
+      if (list[sIdx].slot === savedSlot) {
+        return list.slice(sIdx).concat(list.slice(0, sIdx));
+      }
+    }
+  }
+  return list;
+}
+
+function persistAiActiveSlot_(slot) {
+  var clean = slot === "LLAMA" ? "LLAMA" : (slot === "BACKUP" ? "BACKUP" : "MAIN");
+  try { CacheService.getScriptCache().put("ai_active_slot", clean, 21600); } catch (e) {}
+  try { PropertiesService.getScriptProperties().setProperty("AI_ACTIVE_SLOT", clean); } catch (e) {}
+  if (clean === "MAIN" || clean === "BACKUP") persistGeminiActiveSlot_(clean);
+}
+
+function detectLlamaBackendJs_(apiKey) {
+  var props = PropertiesService.getScriptProperties();
+  var envBase = (props.getProperty("LLAMA_BASE_URL") || "").trim().replace(/\/chat\/completions\/?$/i, "").replace(/\/+$/, "");
+  var envModel = (props.getProperty("LLAMA_MODEL") || "").trim();
+  var k = String(apiKey || "").trim();
+  var baseUrl = envBase;
+  var models = [];
+  if (!baseUrl) {
+    if (k.indexOf("gsk_") === 0) {
+      baseUrl = "https://api.groq.com/openai/v1";
+      models = ["meta-llama/llama-4-maverick-17b-128e-instruct", "meta-llama/llama-4-scout-17b-16e-instruct"];
+    } else if (k.indexOf("sk-or-") === 0) {
+      baseUrl = "https://openrouter.ai/api/v1";
+      models = ["meta-llama/llama-4-maverick:free", "meta-llama/llama-4-scout:free", "meta-llama/llama-4-maverick"];
+    } else if (k.indexOf("csk-") === 0) {
+      baseUrl = "https://api.cerebras.ai/v1";
+      models = ["llama-4-scout-17b-16e-instruct", "llama-4-maverick-17b-128e-instruct"];
+    } else if (k.indexOf("github_pat_") === 0 || k.indexOf("ghp_") === 0 || k.indexOf("gho_") === 0) {
+      baseUrl = "https://models.github.ai/inference";
+      models = ["meta/Llama-4-Maverick-17B-128E-Instruct-FP8", "meta/Llama-4-Scout-17B-16E-Instruct-FP8"];
+    } else {
+      baseUrl = "https://api.llama.com/compat/v1";
+      models = ["Llama-4-Maverick-17B-128E-Instruct-FP8", "Llama-4-Scout-17B-16E-Instruct-FP8"];
+    }
+  } else {
+    models = ["Llama-4-Maverick-17B-128E-Instruct-FP8", "Llama-4-Scout-17B-16E-Instruct-FP8"];
+  }
+  if (envModel && models.indexOf(envModel) === -1) models.unshift(envModel);
+  return { baseUrl: baseUrl, models: models };
+}
+
+function geminiToolsToOpenAiJs_(tools) {
+  var out = [];
+  for (var i = 0; i < (tools || []).length; i++) {
+    var t = tools[i];
+    if (!t || !t.name) continue;
+    out.push({
+      type: "function",
+      function: {
+        name: t.name,
+        description: t.description || "",
+        parameters: t.parameters || { type: "object", properties: {} }
+      }
+    });
+  }
+  return out;
+}
+
+function callLlamaChatJs_(apiKey, model, baseUrl, messages, openAiTools) {
+  var hdrs = { Authorization: "Bearer " + apiKey };
+  if (baseUrl.indexOf("github.ai") !== -1) hdrs.Accept = "application/vnd.github+json";
+  var body = { model: model, messages: messages, temperature: 0.35 };
+  if (openAiTools && openAiTools.length) {
+    body.tools = openAiTools;
+    body.tool_choice = "auto";
+  }
+  var resp = UrlFetchApp.fetch(baseUrl.replace(/\/+$/, "") + "/chat/completions", {
+    method: "post",
+    headers: hdrs,
+    contentType: "application/json",
+    payload: JSON.stringify(body),
+    muteHttpExceptions: true
+  });
+  var code = resp.getResponseCode();
+  var raw = resp.getContentText();
+  if (code < 200 || code >= 300) {
+    throw new Error("Llama HTTP " + code + ": " + raw.slice(0, 260));
+  }
+  var data = JSON.parse(raw);
+  var msg = (data.choices && data.choices[0] && data.choices[0].message) || {};
+  var rawCalls = msg.tool_calls || [];
+  var calls = [];
+  for (var i = 0; i < rawCalls.length; i++) {
+    var tc = rawCalls[i] || {};
+    var fn = tc.function || {};
+    var parsedArgs = {};
+    try {
+      parsedArgs = typeof fn.arguments === "string" ? JSON.parse(fn.arguments || "{}") : (fn.arguments || {});
+    } catch (e) {}
+    if (fn.name) {
+      calls.push({
+        id: tc.id || ("call_" + (i + 1)),
+        name: fn.name,
+        arguments: parsedArgs,
+        rawArguments: typeof fn.arguments === "string" ? fn.arguments : JSON.stringify(parsedArgs)
+      });
+    }
+  }
+  return { text: String(msg.content || "").trim(), toolCalls: calls };
 }
 
 function isGeminiKeyOrQuotaErr_(errText) {
@@ -1759,8 +1904,8 @@ function getAssistantTools_() {
 }
 
 function askGeminiResearchAgent_(question, previousInteractionId) {
-  var pool = getGeminiKeyPool_();
-  if (!pool.length) throw new Error("GEMINI_API_KEY is missing in Script Properties.");
+  var pool = getAiTextPool_();
+  if (!pool.length) throw new Error("Neither GEMINI_API_KEY, GEMINI_API_KEY_BACKUP, nor LLAMA_API_KEY is configured in Script Properties.");
 
   var nowIst = Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd HH:mm 'IST' (EEEE)");
   var sysInst =
@@ -1782,63 +1927,110 @@ function askGeminiResearchAgent_(question, previousInteractionId) {
     "5. HONESTY: Claim a run started/completed only after tool success (`ok: true`). State clearly that building a video takes ~3 to 5 minutes, and report honestly if `needs_gh_pat: true` or Analytics `available: false`.";
 
   var tools = getAssistantTools_();
+  var openAiTools = geminiToolsToOpenAiJs_(tools);
   var prevId = previousInteractionId || "";
   var lastErr = "";
 
-  for (var mIdx = 0; mIdx < GEMINI_TEXT_MODELS.length; mIdx++) {
-    var model = GEMINI_TEXT_MODELS[mIdx];
-    for (var kIdx = 0; kIdx < pool.length; kIdx++) {
-      var slotObj = pool[kIdx];
+  var geminiCount = GEMINI_TEXT_MODELS.length;
+  var llamaMaxModels = 3;
+  var maxTiers = Math.max(geminiCount, llamaMaxModels);
+
+  for (var tier = 0; tier < maxTiers; tier++) {
+    for (var sIdx = 0; sIdx < pool.length; sIdx++) {
+      var slotObj = pool[sIdx];
       var toolsUsed = [];
+      var model = "";
       try {
-        var body = {
-          model: model,
-          input: question,
-          system_instruction: sysInst,
-          tools: tools,
-          generation_config: { thinking_level: "medium" }
-        };
-        if (prevId) {
-          body.previous_interaction_id = prevId;
-        }
-
-        var data = callGeminiInteractions_(slotObj.key, body);
-        for (var round = 0; round < 7; round++) {
-          var calls = extractFunctionCalls_(data);
-          if (calls.length === 0) break;
-
-          var toolResults = [];
-          for (var c = 0; c < calls.length; c++) {
-            var fc = calls[c];
-            toolsUsed.push(fc.name);
-            var out = dispatchTool_(fc.name, fc.arguments || {}, question);
-            toolResults.push({
-              type: "function_result",
-              name: fc.name,
-              call_id: fc.id,
-              result: [{ type: "text", text: JSON.stringify(out) }]
-            });
-          }
-          data = callGeminiInteractions_(slotObj.key, {
+        if (slotObj.provider === "gemini") {
+          if (tier >= GEMINI_TEXT_MODELS.length) continue;
+          model = GEMINI_TEXT_MODELS[tier];
+          var body = {
             model: model,
-            input: toolResults,
+            input: question,
             system_instruction: sysInst,
             tools: tools,
-            previous_interaction_id: data.id,
             generation_config: { thinking_level: "medium" }
-          });
-        }
+          };
+          if (prevId) {
+            body.previous_interaction_id = prevId;
+          }
 
-        var answerTxt = stripEmojis_(extractFinalText_(data)).trim();
-        if (!answerTxt) throw new Error("Empty model answer from " + model);
-        persistGeminiActiveSlot_(slotObj.slot);
-        return {
-          answer: answerTxt,
-          model: model,
-          keySlot: slotObj.slot,
-          interactionId: data.id || "",
-          toolsUsed: toolsUsed
-        };
+          var data = callGeminiInteractions_(slotObj.key, body);
+          for (var round = 0; round < 7; round++) {
+            var calls = extractFunctionCalls_(data);
+            if (calls.length === 0) break;
+
+            var toolResults = [];
+            for (var c = 0; c < calls.length; c++) {
+              var fc = calls[c];
+              toolsUsed.push(fc.name);
+              var out = dispatchTool_(fc.name, fc.arguments || {}, question);
+              toolResults.push({
+                type: "function_result",
+                name: fc.name,
+                call_id: fc.id,
+                result: [{ type: "text", text: JSON.stringify(out) }]
+              });
+            }
+            data = callGeminiInteractions_(slotObj.key, {
+              model: model,
+              input: toolResults,
+              system_instruction: sysInst,
+              tools: tools,
+              previous_interaction_id: data.id,
+              generation_config: { thinking_level: "medium" }
+            });
+          }
+
+          var answerTxt = stripEmojis_(extractFinalText_(data)).trim();
+          if (!answerTxt) throw new Error("Empty model answer from " + model);
+          persistAiActiveSlot_(slotObj.slot);
+          return {
+            answer: answerTxt,
+            model: model,
+            keySlot: slotObj.slot,
+            interactionId: data.id || "",
+            toolsUsed: toolsUsed
+          };
+        } else {
+          var lCfg = detectLlamaBackendJs_(slotObj.key);
+          if (tier >= lCfg.models.length) continue;
+          model = lCfg.models[tier];
+          var messages = [
+            { role: "system", content: sysInst },
+            { role: "user", content: question }
+          ];
+          var llamaAnswer = "";
+          for (var lRound = 0; lRound < 7; lRound++) {
+            var lRes = callLlamaChatJs_(slotObj.key, model, lCfg.baseUrl, messages, openAiTools);
+            if (!lRes.toolCalls || lRes.toolCalls.length === 0) {
+              llamaAnswer = stripEmojis_(lRes.text).trim();
+              break;
+            }
+            messages.push({
+              role: "assistant",
+              content: lRes.text || "",
+              tool_calls: lRes.toolCalls.map(function (tc) {
+                return { id: tc.id, type: "function", function: { name: tc.name, arguments: tc.rawArguments } };
+              })
+            });
+            for (var lt = 0; lt < lRes.toolCalls.length; lt++) {
+              var ltc = lRes.toolCalls[lt];
+              toolsUsed.push(ltc.name);
+              var lOut = dispatchTool_(ltc.name, ltc.arguments || {}, question);
+              messages.push({ role: "tool", tool_call_id: ltc.id, content: JSON.stringify(lOut) });
+            }
+          }
+          if (!llamaAnswer) throw new Error("Empty model answer from " + model);
+          persistAiActiveSlot_(slotObj.slot);
+          return {
+            answer: llamaAnswer,
+            model: model,
+            keySlot: slotObj.slot,
+            interactionId: "",
+            toolsUsed: toolsUsed
+          };
+        }
       } catch (err) {
         lastErr = String(err);
         if (isUrlFetchQuotaError_(lastErr)) {
@@ -1848,17 +2040,15 @@ function askGeminiResearchAgent_(question, previousInteractionId) {
           prevId = "";
         }
         if (pool.length > 1 && isGeminiKeyOrQuotaErr_(lastErr)) {
-          var altObj = pool[(kIdx + 1) % pool.length];
-          console.log("GEMINI_KEY_SWITCH (agent): " + slotObj.slot + " -> " + altObj.slot + " | " + lastErr.slice(0, 120));
-          persistGeminiActiveSlot_(altObj.slot);
+          var altObj = pool[(sIdx + 1) % pool.length];
+          console.log("AI_KEY_SWITCH (agent): " + slotObj.slot + " -> " + altObj.slot + " | " + lastErr.slice(0, 120));
+          persistAiActiveSlot_(altObj.slot);
           prevId = "";
-          continue;
         }
-        break;
       }
     }
   }
-  throw new Error("All Gemini models failed: " + lastErr);
+  throw new Error("All AI providers failed: " + lastErr);
 }
 
 function callGeminiInteractions_(apiKey, payload) {

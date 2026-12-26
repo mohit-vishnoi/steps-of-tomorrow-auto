@@ -15,7 +15,11 @@ import requests
 from google import genai
 
 from .config import IST, NOTIFY_FEED_FILE, NOTIFY_STATE_FILE, ROOT_DIR, STATE_FILE, TEXT_MODELS
-from .gemini_keyring import configure_keyring
+from .gemini_keyring import (
+    call_llama_chat_completion,
+    configure_keyring,
+    gemini_tools_to_openai,
+)
 from .notifier import _markdown_to_telegram_html
 from .youtube_analytics import fetch_channel_analytics_bundle, query_analytics_report
 from .youtube_client import YouTubeClient, YouTubeCredentials
@@ -31,6 +35,7 @@ ALLOWED_WORKFLOW_FILES: tuple[str, ...] = (
     "automation/youtube_client.py",
     "automation/youtube_analytics.py",
     "automation/gemini_pipeline.py",
+    "automation/gemini_keyring.py",
     "automation/media_builder.py",
     "automation/self_heal.py",
     "automation/telegram_assistant.py",
@@ -913,13 +918,14 @@ def answer_channel_question(
     previous_interaction_id: str = "",
     yt_client: YouTubeClient | None = None,
 ) -> dict[str, Any]:
-    """Think, research live APIs/workflow, execute requested controls via Gemini, and return simple Hindi."""
+    """Think, research live APIs/workflow, execute requested controls via Gemini or Meta Llama 4, and return simple Hindi."""
     kr = configure_keyring(
         os.environ.get("GEMINI_API_KEY", ""),
         os.environ.get("GEMINI_API_KEY_BACKUP", ""),
+        os.environ.get("LLAMA_API_KEY", ""),
     )
-    if not kr.has_any:
-        raise RuntimeError("Neither GEMINI_API_KEY nor GEMINI_API_KEY_BACKUP is configured.")
+    if not kr.has_any_text:
+        raise RuntimeError("Neither GEMINI_API_KEY, GEMINI_API_KEY_BACKUP, nor LLAMA_API_KEY is configured.")
 
     q_text = str(question or "").strip()
     if not q_text:
@@ -927,17 +933,23 @@ def answer_channel_question(
 
     sys_inst = build_assistant_system_instruction()
     local_yt = yt_client if yt_client is not None else _build_yt_client()
+    openai_tools = gemini_tools_to_openai(ASSISTANT_TOOLS)
 
     last_err: Exception | None = None
     prev_id = previous_interaction_id
-    for model in TEXT_MODELS:
-        for key_try in range(max(1, kr.count)):
-            cur_label = kr.current_label()
-            client = kr.get_client(timeout_ms=60_000)
-            tools_used: list[str] = []
-            try:
+    targets = kr.iter_text_targets(TEXT_MODELS)
+    tried_pairs: set[tuple[str, str]] = set()
+    for tgt in targets:
+        pair = (tgt.slot_label, tgt.model)
+        if pair in tried_pairs:
+            continue
+        tried_pairs.add(pair)
+        tools_used: list[str] = []
+        try:
+            if tgt.provider == "gemini":
+                client = kr.get_client_for_key(tgt.api_key, timeout_ms=60_000)
                 kwargs: dict[str, Any] = {
-                    "model": model,
+                    "model": tgt.model,
                     "input": q_text,
                     "system_instruction": sys_inst,
                     "tools": ASSISTANT_TOOLS,
@@ -966,7 +978,7 @@ def answer_channel_question(
                             }
                         )
                     interaction = client.interactions.create(
-                        model=model,
+                        model=tgt.model,
                         input=results_payload,
                         system_instruction=sys_inst,
                         tools=ASSISTANT_TOOLS,
@@ -976,27 +988,71 @@ def answer_channel_question(
                     )
 
                 answer_raw = (getattr(interaction, "output_text", None) or "").strip()
-                if not answer_raw:
-                    raise RuntimeError(f"Empty response from model {model}")
-                clean_answer = _strip_emojis(answer_raw).strip()
-                return {
-                    "answer": clean_answer,
-                    "model": model,
-                    "key_slot": cur_label,
-                    "interaction_id": str(getattr(interaction, "id", "") or ""),
-                    "tools_used": tools_used,
-                }
-            except Exception as exc:
-                last_err = exc
-                if prev_id and ("interaction" in str(exc).lower() or "not found" in str(exc).lower()):
-                    prev_id = ""
-                if kr.count > 1 and kr.rotate_on_error(exc, reason=f"assistant:{model}"):
-                    prev_id = ""
-                    if key_try + 1 < kr.count:
-                        continue
-                break
+                out_interaction_id = str(getattr(interaction, "id", "") or "")
+            else:
+                messages: list[dict[str, Any]] = [
+                    {"role": "system", "content": sys_inst},
+                    {"role": "user", "content": q_text},
+                ]
+                answer_raw = ""
+                for _ in range(7):
+                    llama_res = call_llama_chat_completion(
+                        api_key=tgt.api_key,
+                        model=tgt.model,
+                        base_url=tgt.base_url,
+                        messages=messages,
+                        tools=openai_tools,
+                        temperature=0.35,
+                        timeout_sec=65.0,
+                    )
+                    calls = llama_res.get("tool_calls") or []
+                    if not calls:
+                        answer_raw = str(llama_res.get("text") or "").strip()
+                        break
+                    assistant_msg: dict[str, Any] = {
+                        "role": "assistant",
+                        "content": llama_res.get("text") or "",
+                        "tool_calls": [
+                            {
+                                "id": fc["id"],
+                                "type": "function",
+                                "function": {"name": fc["name"], "arguments": fc["raw_arguments"]},
+                            }
+                            for fc in calls
+                        ],
+                    }
+                    messages.append(assistant_msg)
+                    for fc in calls:
+                        tools_used.append(fc["name"])
+                        res = execute_assistant_tool(fc["name"], fc["arguments"], yt_client=local_yt)
+                        messages.append(
+                            {
+                                "role": "tool",
+                                "tool_call_id": fc["id"],
+                                "content": json.dumps(res, ensure_ascii=False),
+                            }
+                        )
+                out_interaction_id = ""
 
-    raise RuntimeError(f"All Gemini models failed for Telegram assistant: {last_err}")
+            if not answer_raw:
+                raise RuntimeError(f"Empty response from model {tgt.model}")
+            kr.activate_text_slot(tgt.slot_label)
+            clean_answer = _strip_emojis(answer_raw).strip()
+            return {
+                "answer": clean_answer,
+                "model": tgt.model,
+                "key_slot": tgt.slot_label,
+                "interaction_id": out_interaction_id,
+                "tools_used": tools_used,
+            }
+        except Exception as exc:
+            last_err = exc
+            if prev_id and ("interaction" in str(exc).lower() or "not found" in str(exc).lower()):
+                prev_id = ""
+            if kr.rotate_text_on_error(exc, reason=f"assistant:{tgt.model}"):
+                prev_id = ""
+
+    raise RuntimeError(f"All AI models failed for Telegram assistant: {last_err}")
 
 
 def _send_telegram_reply(token: str, chat_id: str, text: str) -> None:

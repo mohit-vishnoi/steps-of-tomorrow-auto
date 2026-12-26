@@ -669,13 +669,21 @@ def main() -> int:
     kr = configure_keyring(
         os.environ.get("GEMINI_API_KEY", ""),
         os.environ.get("GEMINI_API_KEY_BACKUP", ""),
+        os.environ.get("LLAMA_API_KEY", ""),
     )
-    if not kr.has_any and not is_night_summary:
-        print("ERROR: Neither GEMINI_API_KEY nor GEMINI_API_KEY_BACKUP is set in environment/GitHub Secrets.", file=sys.stderr)
+    if not kr.has_any_text and not is_night_summary:
+        print(
+            "ERROR: None of GEMINI_API_KEY, GEMINI_API_KEY_BACKUP, or LLAMA_API_KEY is set in environment/GitHub Secrets.",
+            file=sys.stderr,
+        )
         return 1
-    if kr.has_any:
+    if kr.has_any_text:
         print(f"GEMINI_KEYRING_READY: slots={kr.summary()} | auto_switch={'MAIN<->BACKUP' if kr.count > 1 else 'SINGLE'}")
-    api_key = kr.current_key()
+        print(
+            f"AI_KEYRING_READY: text_slots={kr.text_summary()} | "
+            f"auto_switch={'MAIN<->BACKUP<->LLAMA' if kr.text_count >= 3 else ('DUAL' if kr.text_count == 2 else 'SINGLE')}"
+        )
+    api_key = kr.current_key() if kr.has_any else ""
 
     history = _load_topic_history()
     known_titles = [item.get("title", "") for item in history if item.get("title")]
