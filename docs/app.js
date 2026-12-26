@@ -8,7 +8,7 @@
 (function () {
   "use strict";
 
-  const PORTAL_API_URL = "https://script.google.com/macros/s/AKfycbwzEZjWLDEgq_Yu5knX8-CsQPbpY7PCkaR1fCKvsQHkv7Qjgnc-FGgqee80wVeuwys1/exec";
+  const PORTAL_API_URL = "https://steps-of-tomorrow-api.pwdmohitvishnoi.workers.dev";
   const GITHUB_REPO = "mohit-vishnoi/steps-of-tomorrow-auto";
 
   const KEYS = {
@@ -21,10 +21,7 @@
     snapshot: "sot_portal_last_snapshot_v2",
     snapTs: "sot_portal_last_snap_ts_v2",
     deletedTestKeys: "sot_deleted_test_keys_v1",
-    thumbPrefix: "sot_thumb_v1_",
-    backupGeminiKey: "sot_portal_backup_gemini_key",
-    backupLlamaKey: "sot_portal_backup_llama_key",
-    backupGhPat: "sot_portal_backup_gh_pat"
+    thumbPrefix: "sot_thumb_v1_"
   };
 
   const ICONS = {
@@ -138,176 +135,6 @@
     return false;
   }
 
-  async function tryDirectGitHubDispatch(params) {
-    let pat = "";
-    try { pat = (localStorage.getItem(KEYS.backupGhPat) || "").trim(); } catch (e) {}
-    if (!pat) return null;
-    const p = params || {};
-    const bstr = function (v) { return v ? "true" : "false"; };
-    const inputs = {
-      video_type: String(p.video_type || "auto"),
-      topic: String(p.topic || ""),
-      viral_time_ist: String(p.viral_time_ist || "auto"),
-      publish_at: p.dry_run ? "" : String(p.publish_at || ""),
-      target_duration_sec: String(p.target_duration_sec || ""),
-      custom_prompt: String(p.custom_prompt || ""),
-      force_run: p.dry_run ? "true" : bstr(p.force_run),
-      auto_bgm: bstr(p.auto_bgm),
-      dry_run: bstr(p.dry_run),
-      publish_now: p.dry_run ? "false" : bstr(p.publish_now),
-      send_to_telegram: p.dry_run ? "true" : bstr(p.send_to_telegram),
-      notify_lang: String(p.notify_lang || "auto"),
-      audit_only: bstr(p.audit_only),
-      night_summary: bstr(p.night_summary)
-    };
-    const resp = await fetch(
-      "https://api.github.com/repos/" + GITHUB_REPO + "/actions/workflows/auto-video.yml/dispatches",
-      {
-        method: "POST",
-        headers: {
-          "Accept": "application/vnd.github+json",
-          "Authorization": "Bearer " + pat,
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({ ref: "main", inputs: inputs })
-      }
-    );
-    if (!resp.ok) {
-      const txt = await resp.text().catch(function () { return ""; });
-      return { ok: false, error: "Direct GitHub dispatch failed (HTTP " + resp.status + "): " + txt.slice(0, 140) };
-    }
-    return { ok: true, dispatched: true, direct_github: true, inputs: inputs };
-  }
-
-  async function tryDirectGitHubCancel(runId) {
-    let pat = "";
-    try { pat = (localStorage.getItem(KEYS.backupGhPat) || "").trim(); } catch (e) {}
-    if (!pat || !runId) return null;
-    const resp = await fetch(
-      "https://api.github.com/repos/" + GITHUB_REPO + "/actions/runs/" + encodeURIComponent(String(runId)) + "/cancel",
-      {
-        method: "POST",
-        headers: {
-          "Accept": "application/vnd.github+json",
-          "Authorization": "Bearer " + pat
-        }
-      }
-    );
-    return resp.ok ? { ok: true, direct_github: true } : { ok: false, error: "Direct GitHub cancel HTTP " + resp.status };
-  }
-
-  async function tryDirectGitHubPurgeTest(payload) {
-    let pat = "";
-    try { pat = (localStorage.getItem(KEYS.backupGhPat) || "").trim(); } catch (e) {}
-    if (!pat) return null;
-    const hdr = {
-      "Accept": "application/vnd.github+json",
-      "Authorization": "Bearer " + pat
-    };
-    const req = payload || {};
-    const purgeAll = String(req.target || "").toLowerCase() === "all";
-    const matchFeedId = String(req.id || req.feed_id || "").trim();
-    const matchFid = String(req.tg_file_id || req.file_id || "").trim();
-    const matchPurl = String(req.preview_video_url || "").trim();
-    const matchSlug = String(req.slug || "").trim();
-    const matchRunId = String(req.gh_run_id || "").trim();
-    const allSlugs = matchSlug ? [matchSlug] : [];
-    const allRunIds = matchRunId ? [matchRunId] : [];
-    const allAssetIds = [];
-    let feedUpdated = false;
-    try {
-      const gf = await fetch("https://api.github.com/repos/" + GITHUB_REPO + "/contents/automation/notification_feed.json", { headers: hdr });
-      if (gf.ok) {
-        const meta = await gf.json();
-        const binStr = window.atob(String(meta.content || "").replace(/\s+/g, ""));
-        const bytes = new Uint8Array(binStr.length);
-        for (let i = 0; i < binStr.length; i++) bytes[i] = binStr.charCodeAt(i);
-        const decoded = new TextDecoder("utf-8").decode(bytes);
-        const arr = JSON.parse(decoded);
-        if (Array.isArray(arr)) {
-          const filtered = arr.filter(function (it) {
-            if (!it) return false;
-            const ev = String(it.event || "");
-            if (ev === "episode_scheduled" || ev === "episode_published" || ev === "night_summary" || ev.indexOf("morning_") === 0) return true;
-            const md = it.metadata || {};
-            const isTestRel = (ev === "test_video_ready" || ev === "episode_dry_run" || Boolean(md.dry_run));
-            const delHit = (purgeAll && isTestRel) ||
-              (matchFeedId && it.id === matchFeedId) ||
-              (matchFid && (it.tg_file_id === matchFid || md.tg_file_id === matchFid)) ||
-              (matchPurl && (it.preview_video_url === matchPurl || md.preview_video_url === matchPurl)) ||
-              (matchRunId && String(md.gh_run_id || "") === matchRunId) ||
-              (matchSlug && String(md.slug || "") === matchSlug && isTestRel);
-            if (delHit) {
-              if (md.slug && allSlugs.indexOf(String(md.slug)) === -1) allSlugs.push(String(md.slug));
-              if (md.gh_run_id && allRunIds.indexOf(String(md.gh_run_id)) === -1) allRunIds.push(String(md.gh_run_id));
-              const va = it.gh_video_asset_id || md.gh_video_asset_id;
-              const ta = it.gh_thumb_asset_id || md.gh_thumb_asset_id;
-              if (va) allAssetIds.push(String(va));
-              if (ta) allAssetIds.push(String(ta));
-              return false;
-            }
-            return true;
-          });
-          const outText = JSON.stringify(filtered, null, 2) + "\n";
-          const outBytes = new TextEncoder().encode(outText);
-          let binOut = "";
-          for (let i = 0; i < outBytes.length; i++) binOut += String.fromCharCode(outBytes[i]);
-          const upd = await fetch("https://api.github.com/repos/" + GITHUB_REPO + "/contents/automation/notification_feed.json", {
-            method: "PUT",
-            headers: Object.assign({}, hdr, { "Content-Type": "application/json" }),
-            body: JSON.stringify({
-              message: "Purge deleted test video from repository feed via Studio",
-              content: window.btoa(binOut),
-              sha: meta.sha
-            })
-          });
-          feedUpdated = upd.ok;
-        }
-      }
-    } catch (e) {}
-
-    let assetsDeleted = 0;
-    try {
-      const relResp = await fetch("https://api.github.com/repos/" + GITHUB_REPO + "/releases/tags/test-previews", { headers: hdr });
-      if (relResp.ok) {
-        const relObj = await relResp.json();
-        const assets = Array.isArray(relObj.assets) ? relObj.assets : [];
-        for (let ai = 0; ai < assets.length; ai++) {
-          const a = assets[ai];
-          if (!a || !a.id) continue;
-          const aid = String(a.id);
-          const aname = String(a.name || "");
-          const hitA = purgeAll || allAssetIds.indexOf(aid) !== -1 || allSlugs.some(function (s) { return s && aname.indexOf(s) !== -1; });
-          if (hitA) {
-            const dr = await fetch("https://api.github.com/repos/" + GITHUB_REPO + "/releases/assets/" + encodeURIComponent(aid), { method: "DELETE", headers: hdr });
-            if (dr.ok) assetsDeleted++;
-          }
-        }
-      }
-    } catch (e) {}
-
-    let artifactsDeleted = 0;
-    try {
-      const artResp = await fetch("https://api.github.com/repos/" + GITHUB_REPO + "/actions/artifacts?per_page=100", { headers: hdr });
-      if (artResp.ok) {
-        const artObj = await artResp.json();
-        const arts = Array.isArray(artObj.artifacts) ? artObj.artifacts : [];
-        for (let ki = 0; ki < arts.length; ki++) {
-          const art = arts[ki];
-          if (!art || !art.id || String(art.name || "").indexOf("produced-video-") !== 0) continue;
-          const wfRunId = art.workflow_run && art.workflow_run.id ? String(art.workflow_run.id) : "";
-          const hitArt = purgeAll || (wfRunId && allRunIds.indexOf(wfRunId) !== -1) || allSlugs.some(function (s) { return s && String(art.name).indexOf(s) !== -1; });
-          if (hitArt) {
-            const da = await fetch("https://api.github.com/repos/" + GITHUB_REPO + "/actions/artifacts/" + encodeURIComponent(String(art.id)), { method: "DELETE", headers: hdr });
-            if (da.ok) artifactsDeleted++;
-          }
-        }
-      }
-    } catch (e) {}
-
-    return feedUpdated ? { ok: true, direct_github: true, github_feed_synced: true, github_assets_deleted: assetsDeleted, github_artifacts_deleted: artifactsDeleted } : null;
-  }
-
   async function apiPost(action, data, timeoutMs) {
     const body = Object.assign({ action: action }, data || {});
     if (state.token && !body.token) body.token = state.token;
@@ -330,7 +157,7 @@
       return {
         ok: false,
         timed_out: Boolean(err && err.name === "AbortError"),
-        error: err && err.name === "AbortError" ? "Apps Script request timed out." : (err && err.message ? err.message : "Network error.")
+        error: err && err.name === "AbortError" ? "Cloudflare Worker request timed out." : (err && err.message ? err.message : "Network error.")
       };
     }
     if (timer) clearTimeout(timer);
@@ -339,22 +166,6 @@
       parsed = JSON.parse(text);
     } catch (e) {
       parsed = { ok: false, error: "Invalid server response." };
-    }
-    if (parsed && !parsed.ok && (parsed.quota_urlfetch_exceeded || /urlfetch|too many times/i.test(String(parsed.error || "")))) {
-      parsed.quota_urlfetch_exceeded = true;
-      if (action === "control_trigger") {
-        const directRes = await tryDirectGitHubDispatch(body.params);
-        if (directRes) return directRes;
-      } else if (action === "control_cancel_run") {
-        const directCn = await tryDirectGitHubCancel(body.params && body.params.run_id);
-        if (directCn) return directCn;
-      }
-    }
-    if (action === "delete_test_video" && parsed && !parsed.github_feed_synced) {
-      const ghPurge = await tryDirectGitHubPurgeTest(body);
-      if (ghPurge && ghPurge.github_feed_synced) {
-        return Object.assign({}, parsed, ghPurge, { partial_quota: false });
-      }
     }
     return parsed;
   }
@@ -1216,7 +1027,7 @@
             if (fId) state.videoBlobCache.delete(fId);
             closeModal();
             if (res.partial_quota && !res.github_feed_synced) {
-              showGlobalAlert("Deleted from studio cache; Apps Script quota is resting so save GH_PAT in Settings or delete via Telegram/GitHub to purge remote storage.", "warn");
+              showGlobalAlert("Deleted from studio cache; cloud cleanup will finalize on next sync.", "warn");
             } else {
               showGlobalAlert("Purged test video, metadata, thumbnail, release assets, artifacts, and repository feed.", "ok");
             }
@@ -1800,8 +1611,8 @@
     const isHindi = /[\u0900-\u097F]/.test(String(question || ""));
     if (!snap) {
       return isHindi
-        ? "अभी Apps Script का UrlFetch कोटा पूरा है और स्थानीय कैश उपलब्ध नहीं है। Settings में Backup Gemini API Key जोड़कर तुरंत जारी रखें।"
-        : "Google Apps Script's daily UrlFetch quota is temporarily reached and no cached studio data is available yet. Add a Backup Gemini API Key in Settings to bypass this limit.";
+        ? "अभी Cloudflare बैकएंड से लाइव डेटा प्राप्त नहीं हो सका और कोई स्थानीय कैश उपलब्ध नहीं है। कृपया थोड़ी देर में दोबारा प्रयास करें।"
+        : "Unable to reach the Cloudflare backend and no cached studio data is saved yet. Please retry shortly.";
     }
     const ch = snap.channel || {};
     const sd = snap.schedule_decision || {};
@@ -1810,104 +1621,20 @@
     const nextUp = upList.length ? (upList[0].title + " (" + upList[0].publish_ist + ")") : (sd.scheduled_until || "None");
     if (isHindi) {
       return (
-        "Apps Script UrlFetch कोटा सीमा के कारण कैश डेटा से जवाब (अंतिम सिंक: " + (snap.synced_at_ist || "recent") + "):\n\n" +
+        "कैश डेटा से त्वरित अपडेट (अंतिम सिंक: " + (snap.synced_at_ist || "recent") + "):\n\n" +
         "• चैनल: " + (ch.title || "Steps of Tomorrow") + " | सब्सक्राइबर्स: " + fmtNum(ch.subscribers) + " | कुल व्यूज़: " + fmtNum(ch.total_views) + "\n" +
         "• आज की वीडियो स्थिति (" + (sd.today_ist || "") + "): " + (sd.will_produce_today ? "आज नई वीडियो बनानी शेष है" : "आज की शेड्यूल्ड वीडियो पूरी तरह कवर्ड है") + "\n" +
         "• अगली वीडियो: " + nextUp + "\n" +
-        "• 28-दिन: " + fmtNum(s28.views) + " व्यूज़, " + fmtNum(Math.round(s28.estimatedMinutesWatched || 0)) + " वॉच मिनट\n\n" +
-        "Settings में अपनी Backup Gemini API Key सेव करने पर लाइव AI बिना कोटा रुकावट जवाब देगा।"
+        "• 28-दिन: " + fmtNum(s28.views) + " व्यूज़, " + fmtNum(Math.round(s28.estimatedMinutesWatched || 0)) + " वॉच मिनट"
       );
     }
     return (
-      "Cached Studio Summary (Apps Script UrlFetch quota reached; synced " + (snap.synced_at_ist || "recently") + "):\n\n" +
+      "Cached Studio Summary (synced " + (snap.synced_at_ist || "recently") + "):\n\n" +
       "- Channel: " + (ch.title || "Steps of Tomorrow") + " | Subscribers: " + fmtNum(ch.subscribers) + " | Total Views: " + fmtNum(ch.total_views) + "\n" +
       "- Today (" + (sd.today_ist || "") + "): " + (sd.will_produce_today ? "Production needed today (" + (sd.formats_needed_today || ["short"]).join(", ") + ")" : "Today's release is already covered on YouTube") + "\n" +
       "- Next Scheduled Video: " + nextUp + "\n" +
-      "- 28-Day Analytics: " + fmtNum(s28.views) + " views, " + fmtNum(Math.round(s28.estimatedMinutesWatched || 0)) + " watch min\n\n" +
-      "Tip: Save a Backup Gemini API Key in Settings for full direct AI responses during Apps Script quota windows."
+      "- 28-Day Analytics: " + fmtNum(s28.views) + " views, " + fmtNum(Math.round(s28.estimatedMinutesWatched || 0)) + " watch min"
     );
-  }
-
-  async function callDirectBrowserAiFallback(question, geminiKey, llamaKey, snap) {
-    const cleanSnap = snap ? {
-      synced_at_ist: snap.synced_at_ist,
-      channel: snap.channel,
-      schedule_decision: snap.schedule_decision,
-      analytics_summary_28d: snap.analytics && snap.analytics.summary_28d,
-      recent_videos: (snap.videos || []).slice(0, 12).map(function (v) {
-        return { title: v.title, format: v.format, privacy: v.privacy, views: v.views, scheduled_publish_ist: v.scheduled_publish_ist, published_ist: v.published_ist };
-      }),
-      recent_runs: getWorkflowRuns(snap).slice(0, 5).map(function (r) {
-        return { id: r.id, status: r.status, conclusion: r.conclusion, created_at_ist: r.created_at_ist, active_step: r.active_step };
-      })
-    } : {};
-
-    const sysPrompt =
-      "You are Studio AI for YouTube channel 'Steps of Tomorrow'. Respond strictly in the SAME language/script as the user (Hindi Devanagari if Hindi, English if English, Hinglish if Hinglish). " +
-      "Never use emojis (screen-reader accessibility). Use ONLY this cached studio context below and clarify if user wants to launch a new GitHub workflow from Create Video when Apps Script quota is exhausted:\n" +
-      JSON.stringify(cleanSnap);
-
-    const models = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-helium", "gemini-4-hydrogen"];
-    const keyList = String(geminiKey || "").split(/[\s,]+/).filter(Boolean);
-    for (let kIdx = 0; kIdx < keyList.length; kIdx++) {
-      for (let i = 0; i < models.length; i++) {
-        try {
-          const resp = await fetch(
-            "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(models[i]) + ":generateContent?key=" + encodeURIComponent(keyList[kIdx]),
-            {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                systemInstruction: { parts: [{ text: sysPrompt }] },
-                contents: [{ role: "user", parts: [{ text: question }] }]
-              })
-            }
-          );
-          if (resp.ok) {
-            const data = await resp.json();
-            const txt = (((data.candidates || [])[0] || {}).content || {}).parts || [];
-            const out = txt.map(function (p) { return p.text || ""; }).join("\n").trim();
-            if (out) return out + "\n\n(Answered via Direct Backup Gemini Key — Apps Script UrlFetch quota is resting)";
-          }
-        } catch (e) {}
-      }
-    }
-
-    const llamaList = String(llamaKey || "").split(/[\s,]+/).filter(Boolean);
-    for (let lIdx = 0; lIdx < llamaList.length; lIdx++) {
-      const lk = llamaList[lIdx];
-      let baseUrl = "https://api.llama.com/compat/v1";
-      let lModels = ["Llama-4-Maverick-17B-128E-Instruct-FP8", "Llama-4-Scout-17B-16E-Instruct-FP8"];
-      if (lk.indexOf("gsk_") === 0) {
-        baseUrl = "https://api.groq.com/openai/v1";
-        lModels = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b", "meta-llama/llama-4-maverick-17b-128e-instruct"];
-      } else if (lk.indexOf("sk-or-") === 0) {
-        baseUrl = "https://openrouter.ai/api/v1";
-        lModels = ["meta-llama/llama-4-maverick:free", "meta-llama/llama-4-scout:free"];
-      } else if (lk.indexOf("csk-") === 0) {
-        baseUrl = "https://api.cerebras.ai/v1";
-        lModels = ["llama-4-scout-17b-16e-instruct", "llama-4-maverick-17b-128e-instruct"];
-      }
-      for (let mIdx = 0; mIdx < lModels.length; mIdx++) {
-        try {
-          const resp = await fetch(baseUrl + "/chat/completions", {
-            method: "POST",
-            headers: { "Content-Type": "application/json", "Authorization": "Bearer " + lk },
-            body: JSON.stringify({
-              model: lModels[mIdx],
-              messages: [{ role: "system", content: sysPrompt }, { role: "user", content: question }],
-              temperature: 0.35
-            })
-          });
-          if (resp.ok) {
-            const data = await resp.json();
-            const out = ((((data.choices || [])[0] || {}).message || {}).content || "").trim();
-            if (out) return out + "\n\n(Answered via Direct Meta Llama 4 Failover Key — Apps Script UrlFetch quota is resting)";
-          }
-        } catch (e) {}
-      }
-    }
-    return "";
   }
 
   function renderSettingsPage(snap, opts) {
@@ -1919,59 +1646,6 @@
         const ok = Boolean(cfg[k]);
         return '<span class="pill ' + (ok ? "pill-ok" : "pill-danger") + '">' + escapeHtml(k) + ': ' + (ok ? "Configured" : "Missing") + '</span>';
       }).join("");
-    }
-    const bStatus = $("backup-gemini-status");
-    if (bStatus) {
-      let hasLocal = false;
-      try { hasLocal = Boolean(localStorage.getItem(KEYS.backupGeminiKey)); } catch (e) {}
-      const hasCloud = Boolean(cfg.GEMINI_API_KEY_BACKUP);
-      if (hasLocal && hasCloud) {
-        bStatus.className = "pill pill-ok";
-        bStatus.textContent = "Cloud + Browser Ready (Auto-Switch ON)";
-      } else if (hasCloud) {
-        bStatus.className = "pill pill-ok";
-        bStatus.textContent = "Cloud Auto-Switch Ready";
-      } else if (hasLocal) {
-        bStatus.className = "pill pill-warn";
-        bStatus.textContent = "Browser Local Only";
-      } else {
-        bStatus.className = "pill pill-warn";
-        bStatus.textContent = "Not Set";
-      }
-    }
-    const lStatus = $("backup-llama-status");
-    if (lStatus) {
-      let hasLocalL = false;
-      try { hasLocalL = Boolean(localStorage.getItem(KEYS.backupLlamaKey)); } catch (e) {}
-      const hasCloudL = Boolean(cfg.LLAMA_API_KEY);
-      if (hasLocalL && hasCloudL) {
-        lStatus.className = "pill pill-ok";
-        lStatus.textContent = "Llama 4 Cloud + Browser Ready";
-      } else if (hasCloudL) {
-        lStatus.className = "pill pill-ok";
-        lStatus.textContent = "Llama 4 Cloud Ready";
-      } else if (hasLocalL) {
-        lStatus.className = "pill pill-warn";
-        lStatus.textContent = "Browser Local Only";
-      } else {
-        lStatus.className = "pill pill-warn";
-        lStatus.textContent = "Not Set";
-      }
-    }
-    const ghPatStatus = $("backup-gh-pat-status");
-    if (ghPatStatus) {
-      let hasLocalPat = false;
-      try { hasLocalPat = Boolean(localStorage.getItem(KEYS.backupGhPat)); } catch (e) {}
-      if (hasLocalPat) {
-        ghPatStatus.className = "pill pill-ok";
-        ghPatStatus.textContent = "Direct Browser Shield Active";
-      } else if (cfg.GH_PAT) {
-        ghPatStatus.className = "pill pill-ok";
-        ghPatStatus.textContent = "Cloud Configured (Add Local Optional)";
-      } else {
-        ghPatStatus.className = "pill pill-warn";
-        ghPatStatus.textContent = "Not Set";
-      }
     }
   }
 
@@ -2043,38 +1717,8 @@
           }
         } else {
           const errStr = String((res && res.error) || "");
-          const isQuota = Boolean(res && res.quota_urlfetch_exceeded) || /urlfetch|too many times/i.test(errStr);
-          if (isQuota) {
-            const qLow = q.toLowerCase();
-            const asksDelAll = /(delete|remove|purge|clear|डिलीट|हटा|साफ)/i.test(qLow) && /(test|preview|टेस्ट|प्रीव्यू)/i.test(qLow) && /(all|every|सब|सभी|सारे|सारी)/i.test(qLow);
-            let ghPatSaved = "";
-            try { ghPatSaved = (localStorage.getItem(KEYS.backupGhPat) || "").trim(); } catch (e) {}
-            if (asksDelAll && ghPatSaved) {
-              const ghRes = await tryDirectGitHubPurgeTest({ target: "all" });
-              if (ghRes && ghRes.github_feed_synced) {
-                purgeTestFromLocalSnapshot([], [], true);
-                state.videoBlobCache.clear();
-                refreshDashboard({ force: true, bypass_cooldown: true, manual: false });
-                const isHiQ = /[\u0900-\u097F]/.test(q);
-                reply = isHiQ
-                  ? "सेव किए गए GitHub PAT के जरिए सभी टेस्ट प्रीव्यू वीडियो, थंबनेल, रिलीज़ एसेट्स, वर्कफ़्लो आर्टिफैक्ट्स और रिपॉजिटरी फ़ीड को हटा दिया गया है। (Telegram चैट मैसेज क्लीनअप Apps Script कोटा रीसेट पर या मैन्युअल रूप से होगा।)"
-                  : "All test previews, thumbnails, release assets, workflow artifacts, and repository feed entries have been purged using your saved GitHub PAT. (Telegram chat message deletion requires Apps Script quota reset.)";
-              }
-            }
-            let bk = "";
-            let lk = "";
-            try { bk = (localStorage.getItem(KEYS.backupGeminiKey) || "").trim(); } catch (e) {}
-            try { lk = (localStorage.getItem(KEYS.backupLlamaKey) || "").trim(); } catch (e) {}
-            if (!reply && (bk || lk)) {
-              const directAns = await callDirectBrowserAiFallback(q, bk, lk, state.snapshot);
-              if (directAns) reply = directAns;
-            }
-            if (!reply) {
-              const hasRichSnap = Boolean(state.snapshot && state.snapshot.channel && state.snapshot.channel.title);
-              reply = hasRichSnap
-                ? buildLocalSnapshotFallbackAnswer(q, state.snapshot)
-                : ((res && res.fallback_answer) || buildLocalSnapshotFallbackAnswer(q, state.snapshot));
-            }
+          if (state.snapshot && state.snapshot.channel && state.snapshot.channel.title) {
+            reply = (res && res.fallback_answer) || buildLocalSnapshotFallbackAnswer(q, state.snapshot);
           } else {
             reply = errStr || "Assistant could not produce a response.";
           }
@@ -2330,7 +1974,7 @@
             closeModal();
             if (res && res.ok) {
               if (res.partial_quota && !res.github_feed_synced) {
-                showGlobalAlert("Purged from studio cache; save GH_PAT in Settings or delete via Telegram/GitHub to finish remote cloud purge while Apps Script quota rests.", "warn");
+                showGlobalAlert("Purged from studio cache; cloud cleanup will finalize on next sync.", "warn");
               } else {
                 showGlobalAlert("Purged all test previews, metadata, thumbnails, release assets, artifacts, and repository feed.", "ok");
               }
@@ -2416,8 +2060,9 @@
 
   function renderWebhookInfoBox(box, info, viaGitHub) {
     if (!box || !info) return;
-    const badgeCls = info.is_exec ? "pill-ok" : "pill-danger";
-    const badgeTxt = info.is_exec ? "/exec Connected" : "Wrong URL";
+    const isCf = Boolean(info.is_cloudflare || info.is_exec);
+    const badgeCls = isCf ? "pill-ok" : "pill-danger";
+    const badgeTxt = isCf ? "/telegram Connected" : "Wrong URL";
     const syncNote = viaGitHub ? " • Verified via GitHub snapshot" : "";
     box.innerHTML =
       '<div><strong>Bot:</strong> ' + escapeHtml(info.bot_username || "@Stepsoftomorrowbot") + ' &nbsp; ' +
@@ -2434,7 +2079,7 @@
       renderWebhookInfoBox(box, cachedWh, true);
       return;
     }
-    if (box) box.textContent = repair ? "Syncing Telegram webhook to /exec..." : "Checking Telegram Bot API...";
+    if (box) box.textContent = repair ? "Syncing Telegram webhook to Cloudflare Worker..." : "Checking Telegram Bot API...";
     const res = await apiPost("webhook_health", { repair: Boolean(repair), drop_pending: Boolean(dropPending) }, 8000);
     if (!box) return;
     if (!res || !res.info || !res.info.ok) {
@@ -2474,49 +2119,6 @@
     $("check-webhook-btn").addEventListener("click", function () { fetchWebhookHealth(false, false); });
     $("repair-webhook-btn").addEventListener("click", function () { fetchWebhookHealth(true, false); });
     $("flush-webhook-btn").addEventListener("click", function () { fetchWebhookHealth(true, true); });
-
-    $("open-api-keys-modal-btn").addEventListener("click", function () {
-      openModal({
-        title: "Update Apps Script Credentials",
-        html:
-          '<form id="keys-sync-form" class="stack-form">' +
-            '<p class="tiny muted" style="margin:0">Leave any field blank to keep the existing credential unchanged.</p>' +
-            '<div class="field-group"><label for="sk-gemini">GEMINI_API_KEY</label><input id="sk-gemini" type="password" placeholder="AQ... or AIza..." /></div>' +
-            '<div class="field-group"><label for="sk-gemini-backup">GEMINI_API_KEY_BACKUP (Auto-Switch Failover)</label><input id="sk-gemini-backup" type="password" placeholder="AQ... or AIza..." /></div>' +
-            '<div class="field-group"><label for="sk-llama">LLAMA_API_KEY (Meta Llama 4 3rd Failover)</label><input id="sk-llama" type="password" placeholder="LLM|... or gsk_... or sk-or-..." /></div>' +
-            '<div class="field-group"><label for="sk-tg">TELEGRAM_BOT_TOKEN</label><input id="sk-tg" type="password" placeholder="12345:AAF..." /></div>' +
-            '<div class="field-group"><label for="sk-gh">GH_PAT (Actions Read &amp; Write)</label><input id="sk-gh" type="password" placeholder="github_pat_..." /></div>' +
-            '<div id="sk-alert" class="alert-box hidden" hidden role="alert"></div>' +
-            '<div class="row-wrap" style="justify-content:flex-end">' +
-              '<button type="button" id="sk-cancel-btn" class="btn btn-secondary">Cancel</button>' +
-              '<button type="submit" id="sk-save-btn" class="btn btn-primary" data-autofocus>Sync Credentials</button>' +
-            '</div>' +
-          '</form>',
-        onMount: function () {
-          $("sk-cancel-btn").addEventListener("click", closeModal);
-          $("keys-sync-form").addEventListener("submit", async function (e) {
-            e.preventDefault();
-            const secrets = {};
-            if ($("sk-gemini").value.trim()) secrets.GEMINI_API_KEY = $("sk-gemini").value.trim();
-            if ($("sk-gemini-backup") && $("sk-gemini-backup").value.trim()) secrets.GEMINI_API_KEY_BACKUP = $("sk-gemini-backup").value.trim();
-            if ($("sk-llama") && $("sk-llama").value.trim()) secrets.LLAMA_API_KEY = $("sk-llama").value.trim();
-            if ($("sk-tg").value.trim()) secrets.TELEGRAM_BOT_TOKEN = $("sk-tg").value.trim();
-            if ($("sk-gh").value.trim()) secrets.GH_PAT = $("sk-gh").value.trim();
-            const res = await apiPost("setup_sync_config", { secrets: secrets });
-            if (res && res.ok) {
-              closeModal();
-              showGlobalAlert("Updated credentials cleanly.", "ok");
-              refreshDashboard({ force: true });
-            } else {
-              const a = $("sk-alert");
-              a.className = "alert-box err";
-              a.textContent = (res && res.error) || "Update failed.";
-              setVisible(a, true);
-            }
-          });
-        }
-      });
-    });
 
     $("open-password-modal-btn").addEventListener("click", function () {
       openModal({
@@ -2572,94 +2174,6 @@
 
     $("settings-logout-btn").addEventListener("click", handleLogout);
 
-    if ($("save-backup-gemini-btn")) {
-      $("save-backup-gemini-btn").addEventListener("click", async function () {
-        const val = ($("backup-gemini-key-input") && $("backup-gemini-key-input").value.trim()) || "";
-        if (!val) {
-          showGlobalAlert("Enter your Gemini API key before saving.", "err");
-          return;
-        }
-        try { localStorage.setItem(KEYS.backupGeminiKey, val); } catch (e) {}
-        $("backup-gemini-key-input").value = "";
-        const syncRes = await apiPost("save_backup_gemini_key", { backup_gemini_key: val });
-        if (syncRes && syncRes.ok) {
-          if (state.snapshot) state.snapshot.config_status = syncRes.config_status || state.snapshot.config_status;
-          showGlobalAlert("Saved Backup Gemini API key to browser AND Cloud AI backend (Main <-> Backup auto-switch ON).", "ok");
-          announce("Saved backup Gemini key to browser and cloud backend", true);
-        } else {
-          showGlobalAlert("Saved locally in browser (Cloud backend sync pending until quota resets).", "warn");
-          announce("Saved backup Gemini key in local browser storage", true);
-        }
-        if (state.snapshot) renderSettingsPage(state.snapshot, { force: true });
-      });
-    }
-    if ($("clear-backup-gemini-btn")) {
-      $("clear-backup-gemini-btn").addEventListener("click", async function () {
-        try { localStorage.removeItem(KEYS.backupGeminiKey); } catch (e) {}
-        const syncRes = await apiPost("save_backup_gemini_key", { clear: true });
-        if (syncRes && syncRes.ok && state.snapshot) {
-          state.snapshot.config_status = syncRes.config_status || state.snapshot.config_status;
-        }
-        showGlobalAlert("Cleared Backup Gemini API key from browser and Cloud backend.", "ok");
-        announce("Cleared backup direct AI key", true);
-        if (state.snapshot) renderSettingsPage(state.snapshot, { force: true });
-      });
-    }
-    if ($("save-backup-llama-btn")) {
-      $("save-backup-llama-btn").addEventListener("click", async function () {
-        const val = ($("backup-llama-key-input") && $("backup-llama-key-input").value.trim()) || "";
-        if (!val) {
-          showGlobalAlert("Enter your Meta Llama 4 / compatible API key before saving.", "err");
-          return;
-        }
-        try { localStorage.setItem(KEYS.backupLlamaKey, val); } catch (e) {}
-        $("backup-llama-key-input").value = "";
-        const syncRes = await apiPost("save_backup_llama_key", { llama_api_key: val });
-        if (syncRes && syncRes.ok) {
-          if (state.snapshot) state.snapshot.config_status = syncRes.config_status || state.snapshot.config_status;
-          showGlobalAlert("Saved Meta Llama 4 API key to browser AND Cloud backend (3-way failover ON).", "ok");
-          announce("Saved Meta Llama 4 API key to browser and cloud backend", true);
-        } else {
-          showGlobalAlert("Saved Llama 4 key locally in browser (Cloud sync pending until quota resets).", "warn");
-          announce("Saved Meta Llama 4 key in local browser storage", true);
-        }
-        if (state.snapshot) renderSettingsPage(state.snapshot, { force: true });
-      });
-    }
-    if ($("clear-backup-llama-btn")) {
-      $("clear-backup-llama-btn").addEventListener("click", async function () {
-        try { localStorage.removeItem(KEYS.backupLlamaKey); } catch (e) {}
-        const syncRes = await apiPost("save_backup_llama_key", { clear: true });
-        if (syncRes && syncRes.ok && state.snapshot) {
-          state.snapshot.config_status = syncRes.config_status || state.snapshot.config_status;
-        }
-        showGlobalAlert("Cleared Meta Llama 4 API key from browser and Cloud backend.", "ok");
-        announce("Cleared Meta Llama 4 key", true);
-        if (state.snapshot) renderSettingsPage(state.snapshot, { force: true });
-      });
-    }
-    if ($("save-backup-gh-pat-btn")) {
-      $("save-backup-gh-pat-btn").addEventListener("click", function () {
-        const val = ($("backup-gh-pat-input") && $("backup-gh-pat-input").value.trim()) || "";
-        if (!val) {
-          showGlobalAlert("Enter your GitHub PAT before saving.", "err");
-          return;
-        }
-        try { localStorage.setItem(KEYS.backupGhPat, val); } catch (e) {}
-        $("backup-gh-pat-input").value = "";
-        showGlobalAlert("Saved direct GitHub Dispatch token in this browser.", "ok");
-        announce("Saved direct GitHub dispatch token locally", true);
-        if (state.snapshot) renderSettingsPage(state.snapshot, { force: true });
-      });
-    }
-    if ($("clear-backup-gh-pat-btn")) {
-      $("clear-backup-gh-pat-btn").addEventListener("click", function () {
-        try { localStorage.removeItem(KEYS.backupGhPat); } catch (e) {}
-        showGlobalAlert("Cleared direct GitHub Dispatch token from browser.", "ok");
-        announce("Cleared direct GitHub dispatch token", true);
-        if (state.snapshot) renderSettingsPage(state.snapshot, { force: true });
-      });
-    }
     const cachedWhInit = state.snapshot && state.snapshot.webhook_info;
     if (state.snapshot && state.snapshot.quota_warning && cachedWhInit && cachedWhInit.ok && $("webhook-status-box")) {
       renderWebhookInfoBox($("webhook-status-box"), cachedWhInit, true);
@@ -3118,12 +2632,11 @@
         } catch (e) {}
         renderPageFromSnapshot(finalSnap, { background: Boolean(opts.background) });
         if (finalSnap.quota_warning && opts.manual) {
-          showGlobalAlert("Apps Script UrlFetch quota is resting (~1:30 PM IST reset) — showing live GitHub feed & direct CDN previews cleanly.", "warn");
+          showGlobalAlert("Cloudflare live sync unavailable temporarily — showing live GitHub feed & direct CDN previews.", "warn");
         }
       } else {
         const seedSnap = Object.assign({}, state.snapshot || {}, {
-          quota_warning: true,
-          quota_urlfetch_exceeded: Boolean(snap && snap.quota_urlfetch_exceeded)
+          quota_warning: true
         });
         if (snap && snap.email) seedSnap.email = snap.email;
         if (snap && snap.portal_prefs) seedSnap.portal_prefs = snap.portal_prefs;
@@ -3136,8 +2649,8 @@
           try { localStorage.setItem(KEYS.snapshot, JSON.stringify(fallbackMerged)); } catch (e) {}
           renderPageFromSnapshot(fallbackMerged, { background: Boolean(opts.background) });
         }
-        if (snap && snap.quota_urlfetch_exceeded && opts.manual) {
-          showGlobalAlert(snap.error || "Apps Script daily UrlFetch quota resting — GitHub live previews and cached metrics remain active.", "warn");
+        if (snap && snap.error && opts.manual) {
+          showGlobalAlert(snap.error, "warn");
         }
       }
     } catch (e) {

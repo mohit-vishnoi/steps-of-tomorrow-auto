@@ -21,6 +21,7 @@ NOTIFY_FEED_FILE = ROOT_DIR / "automation" / "notification_feed.json"
 IST = timezone(timedelta(hours=5, minutes=30))
 
 CHANNEL_NAME = "Steps of Tomorrow"
+CLOUDFLARE_WORKER_URL = "https://steps-of-tomorrow-api.pwdmohitvishnoi.workers.dev"
 DEFAULT_LANGUAGE = "hi"
 DEFAULT_CATEGORY_ID = "28"  # Science & Technology (or general edu/story)
 DEFAULT_FALLBACK_VIRAL_HOUR_IST = 17  # 5:00 PM IST fallback based on top channel views

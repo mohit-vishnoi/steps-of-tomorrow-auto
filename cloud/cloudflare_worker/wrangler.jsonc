@@ -1,0 +1,32 @@
+{
+  "$schema": "https://developers.cloudflare.com/workers/wrangler/config-schema.json",
+  "name": "steps-of-tomorrow-api",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-26",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 0.1
+    }
+  },
+  "vars": {
+    "GITHUB_REPO": "mohit-vishnoi/steps-of-tomorrow-auto",
+    "WORKFLOW_FILENAME": "auto-video.yml",
+    "DEFAULT_TIMEZONE": "Asia/Kolkata"
+  },
+  "kv_namespaces": [
+    {
+      "binding": "STUDIO_KV",
+      "id": "f4c9c8d3986045f59709d38ba76f727a"
+    }
+  ],
+  "ai": {
+    "binding": "AI"
+  }
+}

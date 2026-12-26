@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import base64
+import hashlib
 import html as html_lib
 import json
 import math
@@ -10,7 +12,9 @@ import random
 import re
 import struct
 import subprocess
+import threading
 import wave
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote_plus
@@ -21,6 +25,7 @@ from playwright.sync_api import Page, sync_playwright
 
 from .config import (
     BGM_TRACKS,
+    CLOUDFLARE_WORKER_URL,
     DEFAULT_TRANSITION_SFX_PATH,
     LOGO_PATH,
     LONG_IMAGES_PER_PHOTO_BEAT,
@@ -1169,8 +1174,182 @@ def _try_browser_image_search(query: str, dest: Path, page: Page) -> bool:
     return False
 
 
-def _download_topic_image(query: str, dest: Path, page: Page, seed: int) -> Path:
-    """Multi-source universal image downloader for any topic (Space, History, Motivation, Tech, etc.)."""
+_URL_LOCK = threading.Lock()
+
+
+def _get_cloudflare_worker_url() -> str:
+    return (
+        os.environ.get("CLOUDFLARE_WORKER_URL", "").strip()
+        or os.environ.get("PORTAL_API_URL", "").strip()
+        or CLOUDFLARE_WORKER_URL
+    ).rstrip("/")
+
+
+def _build_cf_pipeline_auth() -> str:
+    secret = (
+        os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+        or os.environ.get("GH_PAT", "").strip()
+    )
+    if not secret:
+        return ""
+    return hashlib.sha256(f"sot-ai-img:{secret}".encode("utf-8")).hexdigest()
+
+
+def _try_cloudflare_ai_image(
+    prompt: str,
+    dest: Path,
+    *,
+    is_portrait: bool = False,
+    style_guide: str = "",
+    seed: int | None = None,
+    min_luma: float = 16.0,
+) -> bool:
+    """Generate a photorealistic custom image via Cloudflare Workers AI (matching real-photo style)."""
+    clean_p = str(prompt or "").strip()
+    if not clean_p:
+        return False
+    style_suffix = (
+        f"{style_guide.strip()}, "
+        if style_guide.strip()
+        else "natural 35mm documentary photography, film realism, balanced contrast, "
+    )
+    full_prompt = (
+        f"{clean_p}. {style_suffix}"
+        "Photorealistic real-world DSLR camera shot, authentic textures, cinematic atmospheric depth, "
+        "no cartoon, no anime, no text overlay, no watermark."
+    )[:1180]
+    w, h = (720, 1280) if is_portrait else (1280, 720)
+    aspect = "9:16" if is_portrait else "16:9"
+
+    # 1. Preferred path: our Cloudflare Worker edge endpoint with bound Workers AI (env.AI)
+    worker_url = _get_cloudflare_worker_url()
+    pipe_auth = _build_cf_pipeline_auth()
+    if worker_url and pipe_auth:
+        try:
+            body: dict[str, Any] = {
+                "action": "generate_ai_image",
+                "prompt": full_prompt,
+                "aspect_ratio": aspect,
+                "width": w,
+                "height": h,
+                "pipeline_auth": pipe_auth,
+            }
+            if seed is not None:
+                body["seed"] = int(seed)
+            resp = requests.post(
+                f"{worker_url}/ai_image",
+                json=body,
+                headers={"X-Pipeline-Auth": pipe_auth, "Content-Type": "application/json"},
+                timeout=45,
+            )
+            if resp.ok:
+                data = resp.json()
+                b64_img = str(data.get("image_base64") or "").strip()
+                if data.get("ok") and b64_img:
+                    raw_bytes = base64.b64decode(b64_img)
+                    if _validate_and_save_image(
+                        raw_bytes,
+                        dest,
+                        min_w=512,
+                        min_h=512,
+                        min_luma=min_luma,
+                        require_portrait_center=is_portrait,
+                    ):
+                        print(f"IMG_OK [CloudflareAI:{data.get('model', 'flux')}]: {clean_p[:70]}")
+                        return True
+        except Exception as exc:
+            print(f"CF_WORKER_IMG_WARN ({clean_p[:50]}): {exc}")
+
+    # 2. Optional direct Cloudflare REST API fallback if credentials are configured
+    cf_acct = os.environ.get("CLOUDFLARE_ACCOUNT_ID", "").strip()
+    cf_tok = os.environ.get("CLOUDFLARE_API_TOKEN", "").strip()
+    if cf_acct and cf_tok:
+        for model in ("@cf/black-forest-labs/flux-2-klein-9b", "@cf/black-forest-labs/flux-2-klein-4b"):
+            try:
+                files = {
+                    "prompt": (None, full_prompt),
+                    "width": (None, str(w)),
+                    "height": (None, str(h)),
+                }
+                if seed is not None:
+                    files["seed"] = (None, str(int(seed)))
+                resp = requests.post(
+                    f"https://api.cloudflare.com/client/v4/accounts/{cf_acct}/ai/run/{model}",
+                    headers={"Authorization": f"Bearer {cf_tok}"},
+                    files=files,
+                    timeout=45,
+                )
+                if resp.ok:
+                    ctype = (resp.headers.get("Content-Type") or "").lower()
+                    if "json" in ctype:
+                        b64_img = str(((resp.json().get("result") or {}).get("image")) or "")
+                        raw_bytes = base64.b64decode(b64_img) if b64_img else b""
+                    else:
+                        raw_bytes = resp.content
+                    if raw_bytes and _validate_and_save_image(
+                        raw_bytes,
+                        dest,
+                        min_w=512,
+                        min_h=512,
+                        min_luma=min_luma,
+                        require_portrait_center=is_portrait,
+                    ):
+                        print(f"IMG_OK [CloudflareDirect:{model}]: {clean_p[:70]}")
+                        return True
+            except Exception as exc:
+                print(f"CF_DIRECT_IMG_WARN ({model}): {exc}")
+    return False
+
+
+def _download_nonbrowser_image(
+    query: str,
+    dest: Path,
+    *,
+    ai_prompt: str = "",
+    style_guide: str = "",
+    prefer_ai: bool = False,
+    is_portrait: bool = False,
+    seed: int = 0,
+) -> bool:
+    """Thread-safe fast image resolver using Cloudflare Workers AI + NASA + Stock + Wikimedia APIs."""
+    q_low = query.lower()
+    is_space = any(kw in q_low for kw in SPACE_KEYWORDS)
+    if prefer_ai and _try_cloudflare_ai_image(
+        ai_prompt or query, dest, is_portrait=is_portrait, style_guide=style_guide, seed=seed
+    ):
+        return True
+    if is_space and _try_nasa_api(query, dest):
+        print(f"IMG_OK [NASA]: {query}")
+        return True
+    if _try_pexels_or_pixabay_api(query, dest):
+        print(f"IMG_OK [StockAPI]: {query}")
+        return True
+    if _try_wikimedia_api(query, dest):
+        print(f"IMG_OK [Wikimedia]: {query}")
+        return True
+    if not is_space and _try_nasa_api(query, dest):
+        print(f"IMG_OK [NASA-Fallback]: {query}")
+        return True
+    return False
+
+
+def _download_topic_image(
+    query: str,
+    dest: Path,
+    page: Page | None,
+    seed: int,
+    *,
+    ai_prompt: str = "",
+    style_guide: str = "",
+    prefer_ai: bool = False,
+    is_portrait: bool = False,
+) -> Path:
+    """Multi-source image resolver blending web photos, stock APIs, and Cloudflare Workers AI realism."""
+    if prefer_ai and _try_cloudflare_ai_image(
+        ai_prompt or query, dest, is_portrait=is_portrait, style_guide=style_guide, seed=seed
+    ):
+        return dest
+
     q_low = query.lower()
     is_space = any(kw in q_low for kw in SPACE_KEYWORDS)
 
@@ -1180,7 +1359,7 @@ def _download_topic_image(query: str, dest: Path, page: Page, seed: int) -> Path
     if _try_pexels_or_pixabay_api(query, dest):
         print(f"IMG_OK [StockAPI]: {query}")
         return dest
-    if _try_browser_image_search(query, dest, page):
+    if page is not None and _try_browser_image_search(query, dest, page):
         print(f"IMG_OK [Browser]: {query}")
         return dest
     if _try_wikimedia_api(query, dest):
@@ -1188,6 +1367,10 @@ def _download_topic_image(query: str, dest: Path, page: Page, seed: int) -> Path
         return dest
     if not is_space and _try_nasa_api(query, dest):
         print(f"IMG_OK [NASA-Fallback]: {query}")
+        return dest
+    if not prefer_ai and _try_cloudflare_ai_image(
+        ai_prompt or query, dest, is_portrait=is_portrait, style_guide=style_guide, seed=seed
+    ):
         return dest
 
     print(f"IMG_FALLBACK [Procedural]: {query}")
@@ -1628,7 +1811,7 @@ def prepare_media_and_audio_assets(
                 page = context.new_page()
             return page
 
-        # 1. Visuals for every beat (blend HD/4K motion stock video clips + multi-image photorealistic B-roll)
+        # 1. Visuals for every beat (parallel pre-fetch of Cloudflare AI custom scenes, API images & HD video B-roll)
         images_per_photo_beat = (
             SHORT_IMAGES_PER_PHOTO_BEAT if profile.kind == "short" else LONG_IMAGES_PER_PHOTO_BEAT
         )
@@ -1638,6 +1821,11 @@ def prepare_media_and_audio_assets(
         max_video_clips = (5 if has_stock_video_keys else 3) if profile.kind == "short" else (8 if has_stock_video_keys else 4)
         video_clips_fetched = 0
         is_portrait = profile.kind == "short"
+        style_guide = str(plan.get("visual_style_guide") or "").strip()
+
+        beat_slots: list[dict[str, Any]] = []
+        image_tasks: list[tuple[int, int, str, Path, str, bool, int, bool]] = []
+        planned_video_indices: list[tuple[int, str, Path]] = []
 
         for idx, beat in enumerate(plan["beats"]):
             bid = beat["id"]
@@ -1645,6 +1833,8 @@ def prepare_media_and_audio_assets(
             is_plate = (beat.get("visual_kind") == "plate") or is_last
             q_main = (beat.get("image_query") or beat.get("nasa_query") or plan.get("title") or "cosmos").strip()
             q_video = (beat.get("video_query") or q_main).strip()
+            ai_prompt = str(beat.get("ai_image_prompt") or "").strip()
+            use_ai = (not is_plate) and bool(beat.get("use_ai_image", False)) and bool(ai_prompt or q_main)
 
             beat_queries = [q_main]
             if not is_plate:
@@ -1660,29 +1850,90 @@ def prepare_media_and_audio_assets(
                     beat_queries.append(f"{q_main} {mod}")
                 beat_queries = beat_queries[:images_per_photo_beat]
 
-            paths_for_beat: list[Path] = []
+            slot_dests: list[Path] = []
             for sub_idx, q in enumerate(beat_queries):
                 if is_plate and q in cache_by_query:
                     dest = cache_by_query[q]
                 else:
                     suffix_tag = "" if sub_idx == 0 else f"_{sub_idx}"
                     dest = img_dir / f"img_{idx:02d}{suffix_tag}.jpg"
-                    try:
-                        _download_topic_image(q, dest, _ensure_page(), seed=100 + idx * 10 + sub_idx)
-                    except Exception as exc:
-                        print(f"IMG_SAFE_FALLBACK ({q}): {exc}")
-                        _create_fallback_cosmos_image(dest, seed=100 + idx * 10 + sub_idx)
                     if sub_idx == 0:
                         cache_by_query[q] = dest
-                paths_for_beat.append(dest)
+                    prefer_ai_shot = bool(use_ai and sub_idx == 0)
+                    shot_ai_prompt = ai_prompt if (sub_idx == 0 and ai_prompt) else f"{q}, {ai_prompt or 'realistic documentary photograph'}"
+                    image_tasks.append((idx, sub_idx, q, dest, shot_ai_prompt, prefer_ai_shot, 100 + idx * 10 + sub_idx, is_plate))
+                slot_dests.append(dest)
 
-            # Try fetching a genuine HD motion MP4 clip to replace the first shot on alternating photo beats
-            if not is_plate and video_clips_fetched < max_video_clips and (has_stock_video_keys or idx % 2 == 0):
-                vid_dest = img_dir / f"broll_{idx:02d}.mp4"
-                if _try_download_stock_video(q_video, vid_dest, is_portrait=is_portrait):
-                    paths_for_beat[0] = vid_dest
-                    video_clips_fetched += 1
+            if not is_plate and not use_ai and len(planned_video_indices) < max_video_clips and (has_stock_video_keys or idx % 2 == 0):
+                planned_video_indices.append((idx, q_video, img_dir / f"broll_{idx:02d}.mp4"))
 
+            beat_slots.append({
+                "idx": idx,
+                "bid": bid,
+                "is_plate": is_plate,
+                "queries": beat_queries,
+                "dests": slot_dests,
+                "ai_prompt": ai_prompt,
+                "use_ai": use_ai,
+            })
+
+        prefetch_ok: set[str] = set()
+        vid_ok: dict[int, Path] = {}
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            futs: list[tuple[str, Any, Any]] = []
+            for _idx, _sidx, q, dest, shot_ai_prompt, prefer_ai_shot, sd, _is_pl in image_tasks:
+                if dest.exists() and str(dest) in prefetch_ok:
+                    continue
+                fut = pool.submit(
+                    _download_nonbrowser_image,
+                    q,
+                    dest,
+                    ai_prompt=shot_ai_prompt,
+                    style_guide=style_guide,
+                    prefer_ai=prefer_ai_shot,
+                    is_portrait=is_portrait,
+                    seed=sd,
+                )
+                futs.append(("img", str(dest), fut))
+            for vidx, q_video, vdest in planned_video_indices:
+                vfut = pool.submit(_try_download_stock_video, q_video, vdest, is_portrait)
+                futs.append(("vid", (vidx, vdest), vfut))
+
+            for kind_tag, ref, fut in futs:
+                try:
+                    ok_res = bool(fut.result(timeout=55))
+                    if ok_res and kind_tag == "img":
+                        prefetch_ok.add(str(ref))
+                    elif ok_res and kind_tag == "vid":
+                        vid_ok[ref[0]] = ref[1]
+                except Exception as exc:
+                    print(f"PREFETCH_WARN ({kind_tag}): {exc}")
+
+        for idx, sub_idx, q, dest, shot_ai_prompt, prefer_ai_shot, sd, _is_pl in image_tasks:
+            if str(dest) in prefetch_ok and dest.exists():
+                continue
+            try:
+                _download_topic_image(
+                    q,
+                    dest,
+                    _ensure_page(),
+                    seed=sd,
+                    ai_prompt=shot_ai_prompt,
+                    style_guide=style_guide,
+                    prefer_ai=False,
+                    is_portrait=is_portrait,
+                )
+            except Exception as exc:
+                print(f"IMG_SAFE_FALLBACK ({q}): {exc}")
+                _create_fallback_cosmos_image(dest, seed=sd)
+
+        for slot in beat_slots:
+            idx = slot["idx"]
+            bid = slot["bid"]
+            paths_for_beat = list(slot["dests"])
+            if idx in vid_ok and vid_ok[idx].exists():
+                paths_for_beat[0] = vid_ok[idx]
+                video_clips_fetched += 1
             beat_images[bid] = paths_for_beat[0]
             beat_image_lists[bid] = paths_for_beat
 
@@ -2547,7 +2798,16 @@ def repair_bad_beat_visuals(
                 try:
                     if page.is_closed():
                         page = context.new_page()
-                    _download_topic_image(repair_q, repair_dest, page, seed=900 + attempt * 50 + idx * 10 + sub_idx)
+                    _download_topic_image(
+                        repair_q,
+                        repair_dest,
+                        page,
+                        seed=900 + attempt * 50 + idx * 10 + sub_idx,
+                        ai_prompt=str(beat.get("ai_image_prompt") or repair_q),
+                        style_guide=str(plan.get("visual_style_guide") or ""),
+                        prefer_ai=(attempt >= 1),
+                        is_portrait=(profile.kind == "short"),
+                    )
                 except Exception:
                     _create_fallback_cosmos_image(repair_dest, seed=900 + attempt * 50 + idx * 10 + sub_idx)
                 repaired_list.append(repair_dest)

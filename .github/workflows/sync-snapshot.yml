@@ -2,7 +2,7 @@ name: Sync Studio Telemetry Snapshot
 
 on:
   schedule:
-    - cron: '23 */2 * * *' # Every 2 hours off-peak so Web & Android always have fresh live stats even if Apps Script UrlFetch rests
+    - cron: '23 */2 * * *' # Every 2 hours off-peak so Web & Android always have fresh live telemetry snapshot
   workflow_dispatch:
 
 permissions:

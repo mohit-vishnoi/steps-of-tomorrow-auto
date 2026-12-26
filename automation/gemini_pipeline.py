@@ -55,6 +55,7 @@ EPISODE_SCHEMA: dict[str, Any] = {
         "title": {"type": "string"},
         "topic_summary": {"type": "string"},
         "trend_source": {"type": "string"},
+        "visual_style_guide": {"type": "string"},
         "bgm_id": {"type": "string", "enum": [*list(BGM_TRACKS.keys()), "auto_download"]},
         "bgm_query": {"type": "string"},
         "description_intro": {"type": "string"},
@@ -96,6 +97,8 @@ EPISODE_SCHEMA: dict[str, Any] = {
                     "visual_kind": {"type": "string", "enum": ["image", "plate"]},
                     "video_query": {"type": "string"},
                     "image_query": {"type": "string"},
+                    "use_ai_image": {"type": "boolean"},
+                    "ai_image_prompt": {"type": "string"},
                     "extra_image_queries": {"type": "array", "items": {"type": "string"}},
                     "sfx_mood": {"type": "string", "enum": list(SFX_MOODS)},
                     "sfx_query": {"type": "string"},
@@ -130,6 +133,8 @@ EPISODE_SCHEMA: dict[str, Any] = {
                     "visual_kind",
                     "video_query",
                     "image_query",
+                    "use_ai_image",
+                    "ai_image_prompt",
                     "extra_image_queries",
                     "sfx_mood",
                     "sfx_query",
@@ -316,6 +321,10 @@ def _normalize_episode_plan(plan: dict[str, Any], *, target_beats: int) -> dict[
         out["bgm_id"] = "auto_download"
     out.setdefault("bgm_query", "cinematic dark ambient space")
     out.setdefault("trend_source", "Science & Space")
+    out.setdefault(
+        "visual_style_guide",
+        "natural 35mm documentary realism, dramatic cinema lighting, authentic photographic grain, high detail, balanced contrast",
+    )
     out.setdefault("description_intro", str(out.get("topic_summary") or out.get("title") or ""))
     out.setdefault("sources", "NASA / JPL / ESA / ISRO public scientific releases")
     if not isinstance(out.get("key_points"), list):
@@ -372,6 +381,8 @@ def _normalize_episode_plan(plan: dict[str, Any], *, target_beats: int) -> dict[
                 "visual_kind": vkind,
                 "video_query": str(b.get("video_query") or b.get("image_query") or "deep space galaxy stars"),
                 "image_query": str(b.get("image_query") or "deep space stars photography"),
+                "use_ai_image": bool(b.get("use_ai_image", False)),
+                "ai_image_prompt": str(b.get("ai_image_prompt") or "").strip(),
                 "extra_image_queries": list(b.get("extra_image_queries") or []),
                 "sfx_mood": mood,
                 "sfx_query": str(b.get("sfx_query") or ""),
@@ -571,10 +582,12 @@ STRICT PRODUCTION & RETENTION RULES:
    - `hashtags`: 4-6 concise hashtags without spaces (e.g., `#SpaceFactsHindi`, `#StepsOfTomorrow`).
    - `engagement_comment`: 1 short, intriguing Hindi question for the comment section asking viewers their opinion/guess about the video's mystery (to boost comments!).
    - `bgm_query`: short English mood/genre keywords for BGM fallback or fresh download (e.g. `"dark ambient space"`, `"cinematic mystery"`).
-3. Stock Motion Video B-Roll, Realistic Photos & Mood SFX:
+3. Stock Motion Video B-Roll, Realistic Photos, Cloudflare AI Custom Scenes & Mood SFX:
+   - `visual_style_guide`: one crisp English cinematography style phrase (lens, lighting, color palette) shared across the episode so stock photos, video clips, and AI-generated realistic visuals look visually unified and matching.
    - Mix `visual_kind`: {"use `'plate'` on ONLY 2 beats (`beat_04` for a concise scientific comparison card, and `beat_10` for the closing endcard) and use `'image'` on ALL other 8 beats for dramatic real-world / NASA / stock video visuals!" if is_short else "use `'plate'` on 3 to 4 key beats (including final endcard) and `'image'` on all other beats."}
    - `video_query`: 2 to 4 concise English keywords optimized for real stock motion video B-roll (e.g. `"galaxy stars deep space"`, `"scientist telescope night"`, `"ocean waves storm"`, `"planet mars orbit"`).
    - `image_query`: concise, descriptive English search keywords for a **REAL, photorealistic photograph or genuine NASA/JPL/ESO scientific space visual** matching the first half of that beat (NO cartoon, NO illustration charts, NO poster text). Every beat MUST have a unique `image_query`.
+   - `use_ai_image` & `ai_image_prompt`: Keep real web images and stock video B-roll as the backbone, AND set `"use_ai_image": true` on {"2 to 3" if is_short else "3 to 5"} `'image'` beats where a bespoke, hyper-realistic scene (e.g. an imagined cosmic surface, historical reconstruction, futuristic rover close-up, or rare event not cleanly found on stock sites) makes the video look dramatically more lifelike! Provide a vivid **photorealistic real-camera `ai_image_prompt`** on ALL `'image'` beats (e.g. `"Raw 35mm DSLR documentary photograph of ..., natural atmospheric light, realistic surface texture, consistent color palette, zero cartoon, zero text"`) — even when `use_ai_image` is `false` (used automatically via Cloudflare Workers AI if web image search finds no realistic photo!). Set `use_ai_image: false` and `ai_image_prompt: ""` on `'plate'` beats.
    - `extra_image_queries`: provide {1 if is_short else 2} MORE distinct real photograph search query({"s" if not is_short else ""}) for EVERY `'image'` beat (set `[]` only for `'plate'` beats).
    - `sfx_mood`: choose `"boom"` (major reveal/shock/opening hook), `"tick"` (data/plate/fact reveal), `"rise"` (tension build), `"whoosh"` (normal visual transition), or `"none"`.
    - `sfx_query`: set `""` (empty string).

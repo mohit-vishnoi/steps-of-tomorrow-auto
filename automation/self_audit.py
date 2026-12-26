@@ -223,7 +223,8 @@ def run_self_audit(check_youtube: bool = False) -> dict[str, Any]:
     )
     wf_force_pub = _build_workflow_dispatch_inputs({"video_type": "short", "force_run": True, "publish_now": True})
     _assert(wf_force_pub["publish_now"] == "true" and wf_force_pub["send_to_telegram"] == "false", f"Immediate publish flags invalid: {wf_force_pub}")
-    _assert((ROOT_DIR / "cloud" / "telegram_apps_script" / "Code.gs").exists(), "Missing Apps Script webhook Code.gs")
+    _assert((ROOT_DIR / "cloud" / "cloudflare_worker" / "worker.js").exists(), "Missing Cloudflare Worker worker.js")
+    _assert((ROOT_DIR / "cloud" / "cloudflare_worker" / "wrangler.jsonc").exists(), "Missing Cloudflare Worker wrangler.jsonc")
     _assert("Steps of Tomorrow" in build_assistant_system_instruction() and callable(_compute_today_decision_fields), "Assistant prompt invalid")
 
     # Verify non-monotonic / out-of-order ASR fallback stays strictly monotonic and rejects invalid audio files
@@ -476,9 +477,11 @@ def run_self_audit(check_youtube: bool = False) -> dict[str, Any]:
         styles_css = (ROOT_DIR / "docs" / "styles.css").read_text(encoding="utf-8")
         _assert("backdrop-filter:" not in styles_css and ".bg-orb" not in styles_css and '[data-theme="light"]' in styles_css, "Check light/dark theme or TalkBack overlay CSS in docs/styles.css")
         _assert("--sidebar-bg:" in styles_css and "--header-bg:" in styles_css, "docs/styles.css missing distinct sidebar/header background tokens")
-        code_gs = (ROOT_DIR / "cloud" / "telegram_apps_script" / "Code.gs").read_text(encoding="utf-8")
-        for gs_marker in ("notify_lang", "LANGUAGE MIRRORING", "setup_sync_config", "DEFAULT_WEB_APP_URL", "delete_test_video", "save_portal_prefs", "thumbnail_url", "video_details", "analytics_breakdown", "webhook_health", "LAST_DISPATCH_HISTORY", "recent_runs", "LAST_GOOD_SNAP_N", "preview_video_url", "GEMINI_API_KEY_BACKUP", "save_backup_gemini_key", "save_backup_llama_key", "LLAMA_API_KEY", "getAiTextPool_", "callLlamaChatJs_", "getGeminiKeyPool_", "github_artifacts_deleted", "scrubDeletedFromSnapshots_", "partial_quota", "tg_webhook_info_v1", "getConfigStatusMap_"):
-            _assert(gs_marker in code_gs, f"Apps Script Code.gs missing {gs_marker}")
+        cf_worker_js = (ROOT_DIR / "cloud" / "cloudflare_worker" / "worker.js").read_text(encoding="utf-8")
+        cf_wrangler = (ROOT_DIR / "cloud" / "cloudflare_worker" / "wrangler.jsonc").read_text(encoding="utf-8")
+        _assert('"binding": "AI"' in cf_wrangler and '"binding": "STUDIO_KV"' in cf_wrangler, "wrangler.jsonc missing AI or STUDIO_KV binding")
+        for cf_marker in ("notify_lang", "LANGUAGE MIRRORING", "delete_test_video", "save_portal_prefs", "thumbnail_url", "video_details", "analytics_breakdown", "webhook_health", "preview_video_url", "GEMINI_API_KEY_BACKUP", "LLAMA_API_KEY", "getAiTextPool", "callLlamaChatJs", "getGeminiKeyPool", "github_artifacts_deleted", "getConfigStatusMap", "generateWorkersAiImage", "/ai_image", "/telegram"):
+            _assert(cf_marker in cf_worker_js, f"Cloudflare worker.js missing {cf_marker}")
         _assert((ROOT_DIR / "automation" / "export_snapshot.py").exists(), "Missing automation/export_snapshot.py")
         sync_wf = ROOT_DIR / ".github" / "workflows" / "sync-snapshot.yml"
         _assert(sync_wf.exists(), "Missing .github/workflows/sync-snapshot.yml")
@@ -495,16 +498,16 @@ def run_self_audit(check_youtube: bool = False) -> dict[str, Any]:
         _assert(km.rotate_text_on_error("HTTP 429 rate_limit") and km.current_text_label() == "MAIN", "Expected LLAMA -> MAIN wrap rotation")
         _assert(detect_llama_provider("gsk_abc")[0] == "groq" and detect_llama_provider("sk-or-abc")[0] == "openrouter" and detect_llama_provider("LLM|123")[0] == "meta", "Llama provider auto-detection mismatch")
         app_js = (ROOT_DIR / "docs" / "app.js").read_text(encoding="utf-8")
-        _assert('https://script.google.com/macros/s/' in app_js and '/exec";' in app_js and 'aria-modal' in app_js and 'fetchTestVideoBlobChunked' in app_js and 'shouldSkipDomRewrite' in app_js and 'CONCURRENCY = 3' in app_js and 'getItemFileId' in app_js and 'res.answer || res.reply' in app_js and 'formatWorkflowInputsChips' in app_js and 'preview_video_url' in app_js and 'syncPublicGitHubTelemetry' in app_js and 'callDirectBrowserAiFallback' in app_js and 'backupLlamaKey' in app_js and 'studio_snapshot.json' in app_js and 'tryDirectGitHubPurgeTest' in app_js and 'backupGhPat' in app_js, "docs/app.js missing required controls, snapshot sync, or direct GitHub failover")
+        _assert('https://steps-of-tomorrow-api.pwdmohitvishnoi.workers.dev' in app_js and 'aria-modal' in app_js and 'fetchTestVideoBlobChunked' in app_js and 'shouldSkipDomRewrite' in app_js and 'CONCURRENCY = 3' in app_js and 'getItemFileId' in app_js and 'res.answer || res.reply' in app_js and 'formatWorkflowInputsChips' in app_js and 'preview_video_url' in app_js and 'syncPublicGitHubTelemetry' in app_js and 'studio_snapshot.json' in app_js, "docs/app.js missing Cloudflare Worker URL or required controls")
         settings_html = (ROOT_DIR / "docs" / "settings.html").read_text(encoding="utf-8")
-        _assert("backup-llama-key-input" in settings_html and "save-backup-llama-btn" in settings_html and "backup-gh-pat-input" in settings_html, "docs/settings.html missing Llama 4 or GitHub PAT key UI")
-        for removed_js in ("backend-url-input", "save-backend-btn", "STORAGE_API_KEY", "updateBackendStatusHint"):
-            _assert(removed_js not in app_js, f"Found removed backend config JS marker in docs/app.js: {removed_js}")
+        _assert("settings-config-status" in settings_html and "open-password-modal-btn" in settings_html and "backup-llama-key-input" not in settings_html and "backup-gemini-key-input" not in settings_html and "backup-gh-pat-input" not in settings_html, "docs/settings.html still contains removed backup key inputs or missing security controls")
+        for removed_js in ("script.google.com/macros", "backend-url-input", "save-backend-btn", "STORAGE_API_KEY", "updateBackendStatusHint", "backupGeminiKey", "backupLlamaKey", "backupGhPat", "callDirectBrowserAiFallback"):
+            _assert(removed_js not in app_js, f"Found removed legacy JS marker in docs/app.js: {removed_js}")
         notifier_py = (ROOT_DIR / "automation" / "notifier.py").read_text(encoding="utf-8")
         _assert('"160k"' in notifier_py and '"48000"' in notifier_py and '_upload_preview_assets_to_github' in notifier_py, "notifier.py must preserve HD 160k/48kHz audio and direct GitHub release preview upload")
         gp_py = (ROOT_DIR / "automation" / "gemini_pipeline.py").read_text(encoding="utf-8")
         mb_py = (ROOT_DIR / "automation" / "media_builder.py").read_text(encoding="utf-8")
-        _assert("start_threshold=-70dB" in gp_py and "afade=t=out" in gp_py and "_generate_json_with_failover" in gp_py and "tail_clone_sec" in mb_py, "Pipeline missing smooth tail fade, 3-way JSON failover, or dynamic video tail padding")
+        _assert("start_threshold=-70dB" in gp_py and "afade=t=out" in gp_py and "_generate_json_with_failover" in gp_py and "use_ai_image" in gp_py and "ai_image_prompt" in gp_py and "visual_style_guide" in gp_py and "_try_cloudflare_ai_image" in mb_py and "ThreadPoolExecutor" in mb_py and "tail_clone_sec" in mb_py, "Pipeline missing tail fade, 3-way failover, Cloudflare AI image generation, or parallel prefetch")
         en_morning = format_morning_schedule_message(monday, [{"format": "short", "time_ist": "2027-01-04 17:00 IST", "title": "S"}], [], lang="en")
         en_prod = format_production_message({"status": "public", "video_type": "short", "title": "Space Fact", "duration_sec": 135}, lang="en")
         en_night = format_night_summary_message(today_ist=monday, recent_videos=[], history=[], analytics=sample_analytics, lang="en")

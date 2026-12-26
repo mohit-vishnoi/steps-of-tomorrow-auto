@@ -1145,7 +1145,7 @@ def main() -> int:
     parser.add_argument("--ask", default="", help="Ask one channel/analytics/workflow question or command.")
     parser.add_argument("--poll-once", action="store_true", help="Fetch pending Telegram updates once and reply.")
     parser.add_argument("--serve", action="store_true", help="Run continuous Telegram long-polling loop.")
-    parser.add_argument("--set-webhook", default="", help="Register HTTPS webhook URL (e.g. Google Apps Script).")
+    parser.add_argument("--set-webhook", default="", help="Register HTTPS webhook URL (e.g. Cloudflare Worker /telegram).")
     parser.add_argument("--webhook-info", action="store_true", help="Inspect current Telegram webhook status.")
     parser.add_argument("--delete-webhook", action="store_true", help="Remove active Telegram webhook.")
     args = parser.parse_args()

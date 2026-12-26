@@ -10,15 +10,13 @@ from typing import Any
 
 import requests
 
-from .config import IST, ROOT_DIR
+from .config import CLOUDFLARE_WORKER_URL, IST, ROOT_DIR
 from .youtube_analytics import fetch_channel_analytics_bundle, query_analytics_report
 from .youtube_client import YouTubeClient, YouTubeCredentials
 
 STUDIO_SNAPSHOT_FILE = ROOT_DIR / "automation" / "studio_snapshot.json"
-DEFAULT_WEB_APP_URL = (
-    "https://script.google.com/macros/s/"
-    "AKfycbwzEZjWLDEgq_Yu5knX8-CsQPbpY7PCkaR1fCKvsQHkv7Qjgnc-FGgqee80wVeuwys1/exec"
-)
+DEFAULT_WEB_APP_URL = CLOUDFLARE_WORKER_URL
+DEFAULT_TELEGRAM_WEBHOOK_URL = f"{CLOUDFLARE_WORKER_URL}/telegram"
 
 
 def _fmt_ist(dt: datetime | None) -> str:
@@ -54,11 +52,13 @@ def _build_webhook_health() -> dict[str, Any]:
         _fmt_ist(datetime.fromtimestamp(last_err_ts, tz=IST)) if last_err_ts > 0 else ""
     )
     uname = str(me_obj.get("username") or "").strip()
+    is_cf = wh_url.startswith(CLOUDFLARE_WORKER_URL) or wh_url.endswith("/telegram")
     return {
         "ok": True,
         "bot_username": f"@{uname}" if uname else "@Stepsoftomorrowbot",
         "url_tail": wh_url[-36:],
-        "is_exec": wh_url.endswith("/exec") or wh_url == DEFAULT_WEB_APP_URL,
+        "is_cloudflare": is_cf,
+        "is_exec": is_cf,
         "pending_update_count": int(wh_obj.get("pending_update_count") or 0),
         "last_error_date_ist": last_err_ist,
         "last_error_message": str(wh_obj.get("last_error_message") or ""),
@@ -205,7 +205,7 @@ def build_studio_snapshot(max_videos: int = 40) -> dict[str, Any]:
         "upcoming_scheduled_videos": upcoming[:15],
     }
 
-    # Build 7d, 28d, 90d analytics breakdowns so Analytics charts & filters work even during Apps Script cooldown
+    # Pre-compute 7d, 28d, 90d analytics breakdowns for instant chart/filter switching in Studio UI
     an_28 = fetch_channel_analytics_bundle(yt, days=28, today_ist=now_ist.date())
     breakdowns: dict[str, Any] = {}
     end_str = now_ist.date().isoformat()

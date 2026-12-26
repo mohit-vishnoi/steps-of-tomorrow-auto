@@ -154,8 +154,8 @@
                 <div class="field-group">
                   <label for="pref-refresh-sec">Background Sync Interval</label>
                   <select id="pref-refresh-sec">
-                    <option value="90" selected>Every 90 seconds (Recommended — Saves Quota)</option>
-                    <option value="120">Every 120 seconds (Ultra Low Quota)</option>
+                    <option value="90" selected>Every 90 seconds (Recommended)</option>
+                    <option value="120">Every 120 seconds (Battery Saver)</option>
                     <option value="60">Every 60 seconds</option>
                     <option value="0">Manual refresh only (Strict TalkBack stability)</option>
                   </select>
@@ -182,55 +182,15 @@
 
               <section class="wp-box" aria-labelledby="security-heading">
                 <div class="wp-box-head">
-                  <h2 id="security-heading" class="section-heading">Credentials &amp; Account Security</h2>
+                  <h2 id="security-heading" class="section-heading">Cloudflare Secrets &amp; Account Security</h2>
                 </div>
                 <div class="wp-box-body stack-form">
                   <p class="small" style="margin:0">Signed in as <strong id="settings-user-email">owner</strong></p>
+                  <p class="tiny muted" style="margin:0">Server-side 3-way cyclic AI keys (Main Gemini &harr; Backup Gemini &harr; Llama 4 / Groq) and Cloudflare Workers AI are managed automatically in encrypted Cloudflare Worker &amp; GitHub Secrets.</p>
                   <div id="settings-config-status" class="row-wrap"></div>
                   <div class="row-wrap">
-                    <button type="button" id="open-api-keys-modal-btn" class="btn btn-secondary btn-sm">Update API Keys</button>
                     <button type="button" id="open-password-modal-btn" class="btn btn-secondary btn-sm">Change Password</button>
                     <button type="button" id="settings-logout-btn" class="btn btn-danger btn-sm">Sign Out</button>
-                  </div>
-                </div>
-              </section>
-
-              <section class="wp-box" aria-labelledby="backup-ai-heading">
-                <div class="wp-box-head">
-                  <h2 id="backup-ai-heading" class="section-heading">Backup AI Keys (Main &harr; Backup Gemini &harr; Meta Llama 4 Auto-Switch)</h2>
-                </div>
-                <div class="wp-box-body stack-form">
-                  <p class="tiny muted" style="margin:0">Saves locally in your browser for direct quota bypass AND syncs to the Cloud AI backend for seamless 3-way cyclic switching. Also store <code>GEMINI_API_KEY_BACKUP</code> and <code>LLAMA_API_KEY</code> in <a href="https://github.com/mohit-vishnoi/steps-of-tomorrow-auto/settings/secrets/actions" target="_blank" rel="noopener">GitHub Repository Secrets</a> so video builds switch mid-run automatically.</p>
-                  <div class="field-group">
-                    <label for="backup-gemini-key-input">Backup Gemini API Key (Browser + Cloud Sync)</label>
-                    <input id="backup-gemini-key-input" type="password" placeholder="AQ... or AIza..." autocomplete="off" />
-                  </div>
-                  <div class="row-wrap">
-                    <button type="button" id="save-backup-gemini-btn" class="btn btn-primary btn-sm">Save &amp; Sync Gemini</button>
-                    <button type="button" id="clear-backup-gemini-btn" class="btn btn-secondary btn-sm">Clear Gemini</button>
-                    <span id="backup-gemini-status" class="pill pill-info" role="status">Checking...</span>
-                  </div>
-                  <hr style="border:none;border-top:1px solid var(--border);margin:6px 0" />
-                  <p class="tiny muted" style="margin:0">Generate a Meta Llama 4 key at <a href="https://llama.developer.meta.com/" target="_blank" rel="noopener">Meta Llama Developer Portal</a> (or free-tier Groq / OpenRouter / Cerebras compatible key).</p>
-                  <div class="field-group">
-                    <label for="backup-llama-key-input">Meta Llama 4 API Key (3rd Cyclic Failover)</label>
-                    <input id="backup-llama-key-input" type="password" placeholder="LLM|... or gsk_... or sk-or-..." autocomplete="off" />
-                  </div>
-                  <div class="row-wrap">
-                    <button type="button" id="save-backup-llama-btn" class="btn btn-primary btn-sm">Save &amp; Sync Llama 4</button>
-                    <button type="button" id="clear-backup-llama-btn" class="btn btn-secondary btn-sm">Clear Llama 4</button>
-                    <span id="backup-llama-status" class="pill pill-info" role="status">Checking...</span>
-                  </div>
-                  <hr style="border:none;border-top:1px solid var(--border);margin:6px 0" />
-                  <p class="tiny muted" style="margin:0">Optional direct browser fallback for launching or cancelling GitHub Actions runs if Apps Script daily quota rests (stored only in this browser).</p>
-                  <div class="field-group">
-                    <label for="backup-gh-pat-input">Direct GitHub Dispatch PAT (Optional Browser Shield)</label>
-                    <input id="backup-gh-pat-input" type="password" placeholder="github_pat_... (Actions Read &amp; Write)" autocomplete="off" />
-                  </div>
-                  <div class="row-wrap">
-                    <button type="button" id="save-backup-gh-pat-btn" class="btn btn-primary btn-sm">Save Direct PAT</button>
-                    <button type="button" id="clear-backup-gh-pat-btn" class="btn btn-secondary btn-sm">Clear PAT</button>
-                    <span id="backup-gh-pat-status" class="pill pill-info" role="status">Checking...</span>
                   </div>
                 </div>
               </section>
