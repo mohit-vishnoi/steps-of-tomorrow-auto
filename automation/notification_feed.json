@@ -1,5 +1,43 @@
 [
   {
+    "id": "feed_1798250298838_episode_dry_run",
+    "timestamp_ist": "2026-12-26T07:28:18+05:30",
+    "event": "episode_dry_run",
+    "title": "Steps of Tomorrow — Test Video Ready (Not Uploaded)",
+    "message": "*Steps of Tomorrow — Test Video Ready (Not Uploaded)*\n\nYour test video passed all QA checks and has been delivered for preview.\n\n- Format: Long Documentary Video\n- Title: मंगल ग्रह पर मिला विशाल महासागर का रहस्य! | Mars Lost Oceans in Hindi\n- Duration: 5m 20s",
+    "source": "pipeline",
+    "metadata": {
+      "slug": "mars-lost-ocean-secrets",
+      "title": "मंगल ग्रह पर मिला विशाल महासागर का रहस्य! | Mars Lost Oceans in Hindi"
+    }
+  },
+  {
+    "id": "feed_1798250298836_test_video_ready",
+    "timestamp_ist": "2026-12-26T07:28:18+05:30",
+    "event": "test_video_ready",
+    "title": "मंगल ग्रह पर मिला विशाल महासागर का रहस्य! | Mars Lost Oceans in Hindi",
+    "message": "*मंगल ग्रह पर मिला विशाल महासागर का रहस्य! | Mars Lost Oceans in Hindi*\nअवधि: 319.92 सेकंड",
+    "source": "pipeline",
+    "metadata": {
+      "tg_file_id": "BAACAgUAAxkDAANeay8fOtP4sEUD3R-5mluMH-3-ZEAAAu0lAAItKXhVBWiHU6IJuy49BA",
+      "filename": "mars-lost-ocean-secrets.mp4",
+      "title": "मंगल ग्रह पर मिला विशाल महासागर का रहस्य! | Mars Lost Oceans in Hindi",
+      "tg_message_id": "94"
+    }
+  },
+  {
+    "id": "feed_1798249010758_episode_started",
+    "timestamp_ist": "2026-12-26T07:06:50+05:30",
+    "event": "episode_started",
+    "title": "Steps of Tomorrow — Video Production Started",
+    "message": "*Steps of Tomorrow — Video Production Started*\n\nTopic selected and automated creation has started (Long Documentary Video). Estimated completion time: 3 to 5 minutes.\n\n- Type: Long Documentary Video\n- Title: मंगल ग्रह पर मिला विशाल महासागर का रहस्य! | Mars Lost Oceans in Hindi\n- Target Publish: 26 Dec, 5:00 PM IST\n- Summary: मंगल ग्रह का खोया महासागर\n\nVoiceover, stock motion visuals, subtitles, music mixing, and broadcast QA checks are running now.",
+    "source": "pipeline",
+    "metadata": {
+      "slug": "mars-lost-ocean-secrets",
+      "title": "मंगल ग्रह पर मिला विशाल महासागर का रहस्य! | Mars Lost Oceans in Hindi"
+    }
+  },
+  {
     "id": "feed_1798226946622_morning_skip_covered",
     "timestamp_ist": "2026-12-26T00:59:06+05:30",
     "event": "morning_skip_covered",
