@@ -1633,7 +1633,7 @@
       let lModels = ["Llama-4-Maverick-17B-128E-Instruct-FP8", "Llama-4-Scout-17B-16E-Instruct-FP8"];
       if (lk.indexOf("gsk_") === 0) {
         baseUrl = "https://api.groq.com/openai/v1";
-        lModels = ["meta-llama/llama-4-maverick-17b-128e-instruct", "meta-llama/llama-4-scout-17b-16e-instruct"];
+        lModels = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b", "meta-llama/llama-4-maverick-17b-128e-instruct"];
       } else if (lk.indexOf("sk-or-") === 0) {
         baseUrl = "https://openrouter.ai/api/v1";
         lModels = ["meta-llama/llama-4-maverick:free", "meta-llama/llama-4-scout:free"];

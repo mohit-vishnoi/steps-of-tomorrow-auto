@@ -64,11 +64,13 @@ LLAMA_PROVIDER_PRESETS: dict[str, dict[str, Any]] = {
         ],
     },
     "groq": {
-        "name": "Groq Llama 4",
+        "name": "Groq Open Models / Llama 4",
         "base_url": "https://api.groq.com/openai/v1",
         "models": [
+            "openai/gpt-oss-120b",
+            "qwen/qwen3.8-27b",
+            "openai/gpt-oss-20b",
             "meta-llama/llama-4-maverick-17b-128e-instruct",
-            "meta-llama/llama-4-scout-17b-16e-instruct",
         ],
     },
     "openrouter": {

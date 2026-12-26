@@ -1452,7 +1452,7 @@ function detectLlamaBackendJs_(apiKey) {
   if (!baseUrl) {
     if (k.indexOf("gsk_") === 0) {
       baseUrl = "https://api.groq.com/openai/v1";
-      models = ["meta-llama/llama-4-maverick-17b-128e-instruct", "meta-llama/llama-4-scout-17b-16e-instruct"];
+      models = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b", "meta-llama/llama-4-maverick-17b-128e-instruct"];
     } else if (k.indexOf("sk-or-") === 0) {
       baseUrl = "https://openrouter.ai/api/v1";
       models = ["meta-llama/llama-4-maverick:free", "meta-llama/llama-4-scout:free", "meta-llama/llama-4-maverick"];
@@ -1932,7 +1932,7 @@ function askGeminiResearchAgent_(question, previousInteractionId) {
   var lastErr = "";
 
   var geminiCount = GEMINI_TEXT_MODELS.length;
-  var llamaMaxModels = 3;
+  var llamaMaxModels = 4;
   var maxTiers = Math.max(geminiCount, llamaMaxModels);
 
   for (var tier = 0; tier < maxTiers; tier++) {
