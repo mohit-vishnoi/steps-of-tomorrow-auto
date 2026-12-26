@@ -3091,7 +3091,16 @@
           showGlobalAlert("Apps Script UrlFetch quota is resting (~1:30 PM IST reset) — showing live GitHub feed & direct CDN previews cleanly.", "warn");
         }
       } else {
-        const fallbackMerged = await syncPublicGitHubTelemetry(state.snapshot);
+        const seedSnap = Object.assign({}, state.snapshot || {}, {
+          quota_warning: true,
+          quota_urlfetch_exceeded: Boolean(snap && snap.quota_urlfetch_exceeded)
+        });
+        if (snap && snap.email) seedSnap.email = snap.email;
+        if (snap && snap.portal_prefs) seedSnap.portal_prefs = snap.portal_prefs;
+        if (snap && snap.config_status) {
+          seedSnap.config_status = Object.assign({}, seedSnap.config_status || {}, snap.config_status);
+        }
+        const fallbackMerged = await syncPublicGitHubTelemetry(seedSnap);
         if (fallbackMerged) {
           state.snapshot = fallbackMerged;
           try { localStorage.setItem(KEYS.snapshot, JSON.stringify(fallbackMerged)); } catch (e) {}
