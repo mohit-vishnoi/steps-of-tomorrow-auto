@@ -1,8 +1,8 @@
 {
   "ok": true,
   "snapshot_source": "github_actions_sync",
-  "synced_at_ist": "26 Dec 2026, 17:13:43 IST",
-  "synced_epoch_ms": 1798285423992,
+  "synced_at_ist": "26 Dec 2026, 17:14:12 IST",
+  "synced_epoch_ms": 1798285452336,
   "channel": {
     "id": "UCY5eQAkGQFKhR6SldB_oNng",
     "title": "Steps of Tomorrow",
@@ -1223,7 +1223,7 @@
       "privacy": "public",
       "scheduled_publish_ist": "",
       "published_ist": "2026-12-24 17:00 IST",
-      "views": 1009,
+      "views": 1008,
       "likes": 32,
       "comments": 0,
       "description": "क्या ब्रह्मांड की कोई दीवार है? जानिए धरती से लेकर लानियाकिया सुपरक्लस्टर और 93 अरब प्रकाश-वर्ष के Observable Universe तक ब्रह्मांड की असली लंबाई — और क्यों 13.8 अरब साल पुराने ब्रह्मांड की चौड़ाई 93 अरब प्रकाश-वर्ष है!\n\n🌌 पूरी 20+ मिनट की हिंदी डॉक्यूमेंट्री हमारे चैनल Steps of Tomorrow पर देखें!\n\n🎵 Music Credit (CC BY 4.0):\n\"Martian Cowboy\" & \"Lightless Dawn\" by Kevin MacLeod (incompetech.com)\nhttp://creativecommons.org/licenses/by/4.0/\n\n🖼️ Visuals: NASA / JWST / Hubble / ESA Planck / Wikimedia Commons (Public Domain)\n\n#Shorts #UniverseSize #SpaceFactsHindi #StepsOfTomorrow #Astronomy #93BillionLightYears #CosmosHindi",
@@ -1841,7 +1841,8 @@
     "ok": true,
     "bot_username": "@Stepsoftomorrowbot",
     "url_tail": "CKvsQHkv7Qjgnc-FGgqee80wVeuwys1/exec",
-    "is_exec": true,
+    "is_cloudflare": false,
+    "is_exec": false,
     "pending_update_count": 0,
     "last_error_date_ist": "",
     "last_error_message": ""
