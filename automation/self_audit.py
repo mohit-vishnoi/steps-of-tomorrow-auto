@@ -537,6 +537,25 @@ def run_self_audit(check_youtube: bool = False) -> dict[str, Any]:
             }
             print(f"AUDIT_YT_OK: {yt_info}")
 
+        import os
+        if (os.environ.get("AUDIT_ONLY", "").strip().lower() == "true" or "--ai-image" in sys.argv) and (
+            os.environ.get("TELEGRAM_BOT_TOKEN", "").strip() or os.environ.get("GH_PAT", "").strip()
+        ):
+            from .media_builder import _try_cloudflare_ai_image
+
+            cf_probe = audit_dir / "cf_ai_probe.jpg"
+            cf_ok = _try_cloudflare_ai_image(
+                "photorealistic Andromeda spiral galaxy nebula in deep space, astronomy telescope photo, crisp starfield",
+                cf_probe,
+                is_portrait=False,
+                seed=42,
+            )
+            _assert(
+                cf_ok and cf_probe.exists() and cf_probe.stat().st_size > 8000,
+                f"Live Cloudflare Workers AI /ai_image probe failed: ok={cf_ok}",
+            )
+            print(f"AUDIT_CF_AI_OK: bytes={cf_probe.stat().st_size} path={cf_probe.name}")
+
         print(
             f"SELF_AUDIT_ALL_OK: clean_luma={good_qa['avg_luma']} | lufs={good_qa['lufs']} | "
             f"tp={good_qa['true_peak_db']}dBTP | blackout_caught={black_qa['issues']} | "
