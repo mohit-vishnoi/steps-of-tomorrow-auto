@@ -308,15 +308,32 @@
     return feedUpdated ? { ok: true, direct_github: true, github_feed_synced: true, github_assets_deleted: assetsDeleted, github_artifacts_deleted: artifactsDeleted } : null;
   }
 
-  async function apiPost(action, data) {
+  async function apiPost(action, data, timeoutMs) {
     const body = Object.assign({ action: action }, data || {});
     if (state.token && !body.token) body.token = state.token;
-    const resp = await fetch(PORTAL_API_URL, {
-      method: "POST",
-      headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify(body)
-    });
-    const text = await resp.text();
+    const isLongAction = (action === "chat_ask" || action === "get_test_video" || action === "control_trigger" || action === "control_update_video" || action === "delete_test_video" || action === "setup_sync_config");
+    const limitMs = Number(timeoutMs || (isLongAction ? 45000 : 12000));
+    const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, limitMs) : null;
+    let text = "";
+    try {
+      const fetchOpts = {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(body)
+      };
+      if (ctrl) fetchOpts.signal = ctrl.signal;
+      const resp = await fetch(PORTAL_API_URL, fetchOpts);
+      text = await resp.text();
+    } catch (err) {
+      if (timer) clearTimeout(timer);
+      return {
+        ok: false,
+        timed_out: Boolean(err && err.name === "AbortError"),
+        error: err && err.name === "AbortError" ? "Apps Script request timed out." : (err && err.message ? err.message : "Network error.")
+      };
+    }
+    if (timer) clearTimeout(timer);
     let parsed = null;
     try {
       parsed = JSON.parse(text);
@@ -1217,85 +1234,94 @@
   }
 
   function openVideoDetailsModal(videoId) {
+    function snapVideoToResponse(snapVid) {
+      return {
+        ok: true,
+        video: {
+          id: snapVid.video_id,
+          url: snapVid.url || ("https://youtu.be/" + videoId),
+          thumbnail_url: snapVid.thumbnail_url,
+          title: snapVid.title,
+          privacy: snapVid.privacy,
+          publish_at: snapVid.scheduled_publish_ist || snapVid.published_ist || "",
+          description: snapVid.description || "",
+          tags: snapVid.tags || [],
+          statistics: {
+            viewCount: snapVid.views || 0,
+            likeCount: snapVid.likes || 0,
+            commentCount: snapVid.comments || 0
+          }
+        },
+        top_comments: snapVid.top_comments || []
+      };
+    }
+
+    function renderDetailsBody(body, res) {
+      if (!document.contains(body)) return;
+      const v = res.video;
+      const st = v.statistics || {};
+      const comments = res.top_comments || [];
+      const tagsHtml = (v.tags || []).slice(0, 14).map(function (t) {
+        return '<span class="pill">' + escapeHtml(t) + '</span>';
+      }).join("");
+      const commentsHtml = comments.length
+        ? comments.map(function (c) {
+            return (
+              '<div class="card-subtle">' +
+                '<div class="row-between"><strong class="small">' + escapeHtml(c.author || "Viewer") + '</strong><span class="tiny muted">' + escapeHtml(c.published_ist || "") + ' • ' + fmtNum(c.likes) + ' likes</span></div>' +
+                '<p class="small" style="margin:6px 0 0">' + escapeHtml(c.text || "") + '</p>' +
+              '</div>'
+            );
+          }).join("")
+        : '<p class="muted small">No viewer comments found on this video yet.</p>';
+
+      const thumbSrc = v.thumbnail_url || ("https://i.ytimg.com/vi/" + encodeURIComponent(videoId) + "/hqdefault.jpg");
+      body.innerHTML =
+        '<div class="stack-form">' +
+          '<div class="card-subtle" style="text-align:center"><img src="' + escapeHtml(thumbSrc) + '" alt="Thumbnail for ' + escapeHtml(v.title) + '" class="test-detail-thumb" /></div>' +
+          '<div><h3 class="section-heading">' + escapeHtml(v.title) + '</h3>' +
+          '<p class="tiny muted" style="margin:4px 0 0">Status: ' + escapeHtml(v.privacy) + (v.publish_at ? " • Scheduled " + escapeHtml(v.publish_at) : "") + '</p></div>' +
+          '<div class="grid-3">' +
+            '<div class="card-subtle"><span class="kpi-label">Views</span><div class="kpi-value" style="font-size:1.25rem">' + fmtNum(st.viewCount) + '</div></div>' +
+            '<div class="card-subtle"><span class="kpi-label">Likes</span><div class="kpi-value" style="font-size:1.25rem">' + fmtNum(st.likeCount) + '</div></div>' +
+            '<div class="card-subtle"><span class="kpi-label">Comments</span><div class="kpi-value" style="font-size:1.25rem">' + fmtNum(st.commentCount) + '</div></div>' +
+          '</div>' +
+          '<div class="row-wrap">' +
+            '<button type="button" id="copy-yt-link-btn" class="btn btn-secondary btn-sm">' + ICONS.copy + '<span>Copy YouTube Link</span></button>' +
+            '<a href="' + escapeHtml(v.url) + '" target="_blank" rel="noopener" class="btn btn-primary btn-sm">' + ICONS.external + '<span>Open on YouTube</span></a>' +
+          '</div>' +
+          (v.description ? '<div class="field-group"><span class="sub-heading">Description</span><pre class="feed-detail-pre">' + escapeHtml(v.description) + '</pre></div>' : '') +
+          (tagsHtml ? '<div class="field-group"><span class="sub-heading">Tags</span><div class="row-wrap">' + tagsHtml + '</div></div>' : '') +
+          '<div class="field-group"><span class="sub-heading">Top Viewer Comments (' + comments.length + ')</span><div class="stack-form">' + commentsHtml + '</div></div>' +
+        '</div>';
+
+      const cpBtn = $("copy-yt-link-btn");
+      if (cpBtn) {
+        cpBtn.addEventListener("click", function () {
+          navigator.clipboard.writeText(v.url).then(function () {
+            cpBtn.innerHTML = ICONS.copy + '<span>Copied!</span>';
+            announce("YouTube link copied to clipboard");
+          });
+        });
+      }
+    }
+
     openModal({
       title: "Video Insights & Comments",
       wide: true,
       html: '<p class="muted small">Loading YouTube metadata and audience comments...</p>',
       onMount: async function (body) {
-        let res = await apiPost("video_details", { video_id: videoId });
-        if (!document.contains(body)) return;
-        if (!res || !res.ok || !res.video) {
-          const snapVid = ((state.snapshot && state.snapshot.videos) || []).find(function (x) { return x.video_id === videoId; });
-          if (snapVid) {
-            res = {
-              ok: true,
-              video: {
-                id: snapVid.video_id,
-                url: snapVid.url || ("https://youtu.be/" + videoId),
-                thumbnail_url: snapVid.thumbnail_url,
-                title: snapVid.title,
-                privacy: snapVid.privacy,
-                publish_at: snapVid.scheduled_publish_ist || snapVid.published_ist || "",
-                description: snapVid.description || "",
-                tags: snapVid.tags || [],
-                statistics: {
-                  viewCount: snapVid.views || 0,
-                  likeCount: snapVid.likes || 0,
-                  commentCount: snapVid.comments || 0
-                }
-              },
-              top_comments: snapVid.top_comments || []
-            };
-          } else {
-            body.innerHTML = '<div class="alert-box err">' + escapeHtml((res && res.error) || "Could not load video details.") + '</div>';
-            return;
-          }
+        const snapVid = ((state.snapshot && state.snapshot.videos) || []).find(function (x) { return x.video_id === videoId; });
+        if (snapVid) {
+          renderDetailsBody(body, snapVideoToResponse(snapVid));
+          if (state.snapshot && (state.snapshot.quota_warning || state.snapshot.quota_urlfetch_exceeded)) return;
         }
-        const v = res.video;
-        const st = v.statistics || {};
-        const comments = res.top_comments || [];
-        const tagsHtml = (v.tags || []).slice(0, 14).map(function (t) {
-          return '<span class="pill">' + escapeHtml(t) + '</span>';
-        }).join("");
-        const commentsHtml = comments.length
-          ? comments.map(function (c) {
-              return (
-                '<div class="card-subtle">' +
-                  '<div class="row-between"><strong class="small">' + escapeHtml(c.author || "Viewer") + '</strong><span class="tiny muted">' + escapeHtml(c.published_ist || "") + ' • ' + fmtNum(c.likes) + ' likes</span></div>' +
-                  '<p class="small" style="margin:6px 0 0">' + escapeHtml(c.text || "") + '</p>' +
-                '</div>'
-              );
-            }).join("")
-          : '<p class="muted small">No viewer comments found on this video yet.</p>';
-
-        const thumbSrc = v.thumbnail_url || ("https://i.ytimg.com/vi/" + encodeURIComponent(videoId) + "/hqdefault.jpg");
-        body.innerHTML =
-          '<div class="stack-form">' +
-            '<div class="card-subtle" style="text-align:center"><img src="' + escapeHtml(thumbSrc) + '" alt="Thumbnail for ' + escapeHtml(v.title) + '" class="test-detail-thumb" /></div>' +
-            '<div><h3 class="section-heading">' + escapeHtml(v.title) + '</h3>' +
-            '<p class="tiny muted" style="margin:4px 0 0">Status: ' + escapeHtml(v.privacy) + (v.publish_at ? " • Scheduled " + escapeHtml(v.publish_at) : "") + '</p></div>' +
-            '<div class="grid-3">' +
-              '<div class="card-subtle"><span class="kpi-label">Views</span><div class="kpi-value" style="font-size:1.25rem">' + fmtNum(st.viewCount) + '</div></div>' +
-              '<div class="card-subtle"><span class="kpi-label">Likes</span><div class="kpi-value" style="font-size:1.25rem">' + fmtNum(st.likeCount) + '</div></div>' +
-              '<div class="card-subtle"><span class="kpi-label">Comments</span><div class="kpi-value" style="font-size:1.25rem">' + fmtNum(st.commentCount) + '</div></div>' +
-            '</div>' +
-            '<div class="row-wrap">' +
-              '<button type="button" id="copy-yt-link-btn" class="btn btn-secondary btn-sm">' + ICONS.copy + '<span>Copy YouTube Link</span></button>' +
-              '<a href="' + escapeHtml(v.url) + '" target="_blank" rel="noopener" class="btn btn-primary btn-sm">' + ICONS.external + '<span>Open on YouTube</span></a>' +
-            '</div>' +
-            (v.description ? '<div class="field-group"><span class="sub-heading">Description</span><pre class="feed-detail-pre">' + escapeHtml(v.description) + '</pre></div>' : '') +
-            (tagsHtml ? '<div class="field-group"><span class="sub-heading">Tags</span><div class="row-wrap">' + tagsHtml + '</div></div>' : '') +
-            '<div class="field-group"><span class="sub-heading">Top Viewer Comments (' + comments.length + ')</span><div class="stack-form">' + commentsHtml + '</div></div>' +
-          '</div>';
-
-        const cpBtn = $("copy-yt-link-btn");
-        if (cpBtn) {
-          cpBtn.addEventListener("click", function () {
-            navigator.clipboard.writeText(v.url).then(function () {
-              cpBtn.innerHTML = ICONS.copy + '<span>Copied!</span>';
-              announce("YouTube link copied to clipboard");
-            });
-          });
+        const res = await apiPost("video_details", { video_id: videoId }, 9000);
+        if (!document.contains(body)) return;
+        if (res && res.ok && res.video) {
+          renderDetailsBody(body, res);
+        } else if (!snapVid) {
+          body.innerHTML = '<div class="alert-box err">' + escapeHtml((res && res.error) || "Could not load video details.") + '</div>';
         }
       }
     });
@@ -2404,8 +2430,12 @@
   async function fetchWebhookHealth(repair, dropPending) {
     const box = $("webhook-status-box");
     const cachedWh = state.snapshot && state.snapshot.webhook_info;
+    if (!repair && state.snapshot && (state.snapshot.quota_warning || state.snapshot.quota_urlfetch_exceeded) && cachedWh && cachedWh.ok && box) {
+      renderWebhookInfoBox(box, cachedWh, true);
+      return;
+    }
     if (box) box.textContent = repair ? "Syncing Telegram webhook to /exec..." : "Checking Telegram Bot API...";
-    const res = await apiPost("webhook_health", { repair: Boolean(repair), drop_pending: Boolean(dropPending) });
+    const res = await apiPost("webhook_health", { repair: Boolean(repair), drop_pending: Boolean(dropPending) }, 8000);
     if (!box) return;
     if (!res || !res.info || !res.info.ok) {
       if (!repair && cachedWh && cachedWh.ok) {
