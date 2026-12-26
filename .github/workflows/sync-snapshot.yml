@@ -1,0 +1,54 @@
+name: Sync Studio Telemetry Snapshot
+
+on:
+  schedule:
+    - cron: '23 */2 * * *' # Every 2 hours off-peak so Web & Android always have fresh live stats even if Apps Script UrlFetch rests
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-studio-snapshot
+  cancel-in-progress: true
+
+jobs:
+  sync-snapshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Python HTTP client
+        run: pip install requests
+
+      - name: Export Live YouTube & Webhook Snapshot
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_API_KEY_BACKUP: ${{ secrets.GEMINI_API_KEY_BACKUP }}
+          LLAMA_API_KEY: ${{ secrets.LLAMA_API_KEY }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          GITHUB_TOKEN: ${{ github.token }}
+          PYTHONUNBUFFERED: '1'
+        run: python -u -m automation.export_snapshot
+
+      - name: Commit Updated Snapshot to Main
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add automation/studio_snapshot.json
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: sync live studio telemetry snapshot [skip ci]"
+            git pull --rebase
+            git push
+          fi

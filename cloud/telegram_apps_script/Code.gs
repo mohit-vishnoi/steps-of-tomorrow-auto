@@ -136,29 +136,62 @@ function clearPendingWebhookQueueAndReset() {
 }
 
 function getTelegramWebhookSnapshot_() {
+  var cachedWh = cacheGetJson_("tg_webhook_info_v1");
+  if (cachedWh && cachedWh.ok) return cachedWh;
+
   var props = PropertiesService.getScriptProperties();
   var token = (props.getProperty("TELEGRAM_BOT_TOKEN") || "").trim();
   if (!token) return { ok: false, error: "TELEGRAM_BOT_TOKEN missing" };
   var meJson = {};
   var whJson = {};
+  var whErr = "";
   try {
     var meResp = UrlFetchApp.fetch("https://api.telegram.org/bot" + token + "/getMe", { muteHttpExceptions: true });
-    meJson = JSON.parse(meResp.getContentText()).result || {};
-  } catch (e) {}
+    if (meResp.getResponseCode() === 200) {
+      meJson = JSON.parse(meResp.getContentText()).result || {};
+    }
+  } catch (e) {
+    if (isUrlFetchQuotaError_(e)) {
+      return {
+        ok: false,
+        quota_urlfetch_exceeded: true,
+        error: "Apps Script daily UrlFetch quota resting — webhook health uses cached GitHub telemetry."
+      };
+    }
+  }
   try {
     var whResp = UrlFetchApp.fetch("https://api.telegram.org/bot" + token + "/getWebhookInfo", { muteHttpExceptions: true });
-    whJson = JSON.parse(whResp.getContentText()).result || {};
-  } catch (e) {}
+    if (whResp.getResponseCode() === 200) {
+      whJson = JSON.parse(whResp.getContentText()).result || {};
+    } else {
+      whErr = "Telegram HTTP " + whResp.getResponseCode();
+    }
+  } catch (e2) {
+    var msg2 = String(e2 && e2.message ? e2.message : e2);
+    if (isUrlFetchQuotaError_(msg2)) {
+      return {
+        ok: false,
+        quota_urlfetch_exceeded: true,
+        error: "Apps Script daily UrlFetch quota resting — webhook health uses cached GitHub telemetry."
+      };
+    }
+    whErr = msg2;
+  }
+  if (whErr && !whJson.url) {
+    return { ok: false, error: whErr || "Could not query Telegram webhook." };
+  }
   var whUrl = String(whJson.url || "");
-  return {
+  var out = {
     ok: true,
-    bot_username: meJson.username ? "@" + meJson.username : "",
+    bot_username: meJson.username ? "@" + meJson.username : "@Stepsoftomorrowbot",
     url_tail: whUrl.slice(-36),
     is_exec: whUrl.slice(-5) === "/exec",
     pending_update_count: Number(whJson.pending_update_count || 0),
     last_error_date_ist: whJson.last_error_date ? fmtIst_(new Date(whJson.last_error_date * 1000).toISOString()) : "",
     last_error_message: whJson.last_error_message || ""
   };
+  cachePutSafe_("tg_webhook_info_v1", out, 600);
+  return out;
 }
 
 function debugTelegramWebhook() {
@@ -921,8 +954,10 @@ function handleWebPortalApi_(payload) {
     if (cachedSnap && cachedSnap.ok) {
       var lastTs = Number(CacheService.getScriptCache().get("dash_snap_burst_ts") || "0");
       var ageSec = lastTs ? (Date.now() - lastTs) / 1000 : 9999;
-      if (!forceSnap || (!bypassBurst && ageSec < 25)) {
+      if (!forceSnap || (!bypassBurst && ageSec < 60)) {
+        cachedSnap.config_status = getConfigStatusMap_();
         cachedSnap.portal_prefs = loadPortalPrefs_(sess.email);
+        cachedSnap.email = sess.email;
         return cachedSnap;
       }
     }
@@ -949,8 +984,8 @@ function handleWebPortalApi_(payload) {
       var hasActiveRun = wfRuns.some(function (r) {
         return ["in_progress", "queued", "pending", "waiting", "requested"].indexOf(String((r && r.status) || "")) !== -1;
       });
-      cachePutSafe_("dash_snap_v3", snapOut, hasActiveRun ? 25 : 150);
-      try { CacheService.getScriptCache().put("dash_snap_burst_ts", String(Date.now()), 30); } catch (e) {}
+      cachePutSafe_("dash_snap_v3", snapOut, hasActiveRun ? 120 : 300);
+      try { CacheService.getScriptCache().put("dash_snap_burst_ts", String(Date.now()), 65); } catch (e) {}
       saveSnapshotFallback_(snapOut);
       return snapOut;
     } catch (snapErr) {
@@ -958,12 +993,18 @@ function handleWebPortalApi_(payload) {
         var fb = loadSnapshotFallback_(sess.email);
         if (fb) {
           fb.quota_error = String(snapErr).slice(0, 180);
+          fb.config_status = getConfigStatusMap_();
+          fb.portal_prefs = loadPortalPrefs_(sess.email);
+          fb.email = sess.email;
           return fb;
         }
         return {
           ok: false,
           quota_urlfetch_exceeded: true,
-          error: "Google Apps Script daily UrlFetch quota exceeded (resets ~1:30 PM IST)."
+          email: sess.email,
+          config_status: getConfigStatusMap_(),
+          portal_prefs: loadPortalPrefs_(sess.email),
+          error: "Apps Script daily UrlFetch quota resting; loading live GitHub telemetry snapshot."
         };
       }
       throw snapErr;
@@ -971,7 +1012,16 @@ function handleWebPortalApi_(payload) {
   }
 
   if (action === "video_details") {
-    return toolVideoCommentsAndDetails_({ video_id: payload.video_id });
+    try {
+      return toolVideoCommentsAndDetails_({ video_id: payload.video_id });
+    } catch (vdErr) {
+      var vdMsg = String(vdErr && vdErr.message ? vdErr.message : vdErr);
+      return {
+        ok: false,
+        quota_urlfetch_exceeded: isUrlFetchQuotaError_(vdMsg),
+        error: vdMsg.slice(0, 220)
+      };
+    }
   }
 
   if (action === "analytics_breakdown") {
@@ -1001,12 +1051,22 @@ function handleWebPortalApi_(payload) {
   }
 
   if (action === "webhook_health") {
-    if (payload.repair) {
-      var repRes = syncTelegramWebhookInternal_(Boolean(payload.drop_pending));
-      appendWebActivityLog_("Telegram Webhook Repaired", "Synced webhook to /exec endpoint" + (payload.drop_pending ? " (dropped stale queue)" : ""), "webhook_repair");
-      return { ok: Boolean(repRes.ok), repair_result: repRes, info: getTelegramWebhookSnapshot_() };
+    try {
+      if (payload.repair) {
+        var repRes = syncTelegramWebhookInternal_(Boolean(payload.drop_pending));
+        try { CacheService.getScriptCache().remove("tg_webhook_info_v1"); } catch (e) {}
+        appendWebActivityLog_("Telegram Webhook Repaired", "Synced webhook to /exec endpoint" + (payload.drop_pending ? " (dropped stale queue)" : ""), "webhook_repair");
+        return { ok: Boolean(repRes.ok), repair_result: repRes, info: getTelegramWebhookSnapshot_() };
+      }
+      var whInfo = getTelegramWebhookSnapshot_();
+      if (!whInfo.ok && whInfo.quota_urlfetch_exceeded) {
+        return { ok: false, quota_urlfetch_exceeded: true, error: whInfo.error, info: whInfo };
+      }
+      return { ok: Boolean(whInfo.ok), info: whInfo, error: whInfo.error || "" };
+    } catch (whErr) {
+      var whErrStr = String(whErr && whErr.message ? whErr.message : whErr);
+      return { ok: false, quota_urlfetch_exceeded: isUrlFetchQuotaError_(whErrStr), error: whErrStr.slice(0, 220) };
     }
-    return { ok: true, info: getTelegramWebhookSnapshot_() };
   }
 
   if (action === "save_portal_prefs") {
@@ -1066,6 +1126,7 @@ function handleWebPortalApi_(payload) {
       if (res.interactionId) {
         props.setProperty(key, res.interactionId);
       }
+      var outResp = { ok: true, answer: res.answer, reply: res.answer, model: res.model, tools_used: res.toolsUsed || [] };
       if (res.toolsUsed && (
         res.toolsUsed.indexOf("trigger_video_workflow") !== -1 ||
         res.toolsUsed.indexOf("update_youtube_video_schedule") !== -1 ||
@@ -1073,8 +1134,13 @@ function handleWebPortalApi_(payload) {
       )) {
         invalidateStudioCaches_();
         appendWebActivityLog_("AI Web Command Executed", msgTxt + "\n\n" + res.answer.slice(0, 350), "web_ai_command");
+        if (res.toolsUsed.indexOf("delete_test_video") !== -1) {
+          var dkList = [];
+          try { dkList = JSON.parse(props.getProperty("DELETED_TEST_KEYS_JSON") || "[]"); } catch (_dke) {}
+          outResp.deleted_test_keys = Array.isArray(dkList) ? dkList.slice(0, 80) : [];
+        }
       }
-      return { ok: true, answer: res.answer, reply: res.answer, model: res.model, tools_used: res.toolsUsed || [] };
+      return outResp;
     } catch (chatErr) {
       var errMsg = String(chatErr && chatErr.message ? chatErr.message : chatErr);
       if (isUrlFetchQuotaError_(errMsg)) {
@@ -1095,35 +1161,50 @@ function handleWebPortalApi_(payload) {
   }
 
   if (action === "control_trigger") {
-    var trig = toolTriggerVideoWorkflow_(payload.params || {});
-    if (trig.ok) {
-      invalidateStudioCaches_();
-      appendWebActivityLog_(
-        "Workflow Triggered from Web Portal",
-        "Mode: " + JSON.stringify(trig.inputs) + "\nRun URL: " + trig.run_url,
-        "web_control_trigger"
-      );
+    try {
+      var trig = toolTriggerVideoWorkflow_(payload.params || {});
+      if (trig.ok) {
+        invalidateStudioCaches_();
+        appendWebActivityLog_(
+          "Workflow Triggered from Web Portal",
+          "Mode: " + JSON.stringify(trig.inputs) + "\nRun URL: " + trig.run_url,
+          "web_control_trigger"
+        );
+      }
+      return trig;
+    } catch (trErr) {
+      var trMsg = String(trErr && trErr.message ? trErr.message : trErr);
+      return { ok: false, quota_urlfetch_exceeded: isUrlFetchQuotaError_(trMsg), error: trMsg.slice(0, 220) };
     }
-    return trig;
   }
 
   if (action === "control_update_video") {
-    var upd = toolUpdateVideoSchedule_(payload.params || {});
-    if (upd.ok) {
-      invalidateStudioCaches_();
-      appendWebActivityLog_(
-        "YouTube Video Schedule Updated",
-        upd.title + " -> " + upd.privacy_status + (upd.publish_at ? " (" + upd.publish_at + ")" : " (Public)"),
-        "web_update_video"
-      );
+    try {
+      var upd = toolUpdateVideoSchedule_(payload.params || {});
+      if (upd.ok) {
+        invalidateStudioCaches_();
+        appendWebActivityLog_(
+          "YouTube Video Schedule Updated",
+          upd.title + " -> " + upd.privacy_status + (upd.publish_at ? " (" + upd.publish_at + ")" : " (Public)"),
+          "web_update_video"
+        );
+      }
+      return upd;
+    } catch (upErr) {
+      var upMsg = String(upErr && upErr.message ? upErr.message : upErr);
+      return { ok: false, quota_urlfetch_exceeded: isUrlFetchQuotaError_(upMsg), error: upMsg.slice(0, 220) };
     }
-    return upd;
   }
 
   if (action === "control_cancel_run") {
-    var cRes = toolCancelWorkflowRun_(payload.params || {});
-    if (cRes && cRes.ok) invalidateStudioCaches_();
-    return cRes;
+    try {
+      var cRes = toolCancelWorkflowRun_(payload.params || {});
+      if (cRes && cRes.ok) invalidateStudioCaches_();
+      return cRes;
+    } catch (cnErr) {
+      var cnMsg = String(cnErr && cnErr.message ? cnErr.message : cnErr);
+      return { ok: false, quota_urlfetch_exceeded: isUrlFetchQuotaError_(cnMsg), error: cnMsg.slice(0, 220) };
+    }
   }
 
   if (action === "get_test_video") {
@@ -2319,7 +2400,7 @@ function fetchRecentVideosCore_(maxCount) {
     videos: videos
   };
   __MEM_CORE_VIDEOS_ = out;
-  if (cnt <= 45) cachePutSafe_("core_videos_45_v2", out, 240);
+  if (cnt <= 45) cachePutSafe_("core_videos_45_v2", out, 600);
   return out;
 }
 
@@ -2465,7 +2546,7 @@ function toolYouTubeAnalytics_(args) {
       daily_trend: daily.available ? daily.rows : [],
       top_videos: topVids.available ? topVids.rows : []
     };
-    cachePutSafe_(anKey, anOut, 1800);
+    cachePutSafe_(anKey, anOut, 3600);
     return anOut;
   }
 
@@ -2618,7 +2699,7 @@ function toolWorkflowRunsAndState_(args) {
   var hasActiveWf = runs.some(function (r) {
     return ["queued", "in_progress", "pending", "waiting", "requested"].indexOf(String((r && r.status) || "")) !== -1;
   });
-  cachePutSafe_(wfCacheKey, wfOut, hasActiveWf ? 20 : 90);
+  cachePutSafe_(wfCacheKey, wfOut, hasActiveWf ? 45 : 300);
   return wfOut;
 }
 
@@ -2861,6 +2942,7 @@ function toolDeleteTestVideo_(args) {
   var ghHeaders = getGithubHeaders_(true);
   var rawContentsObj = null;
   var repoFeedArr = null;
+  var urlFetchQuotaHit = false;
   try {
     var cfUrl = "https://api.github.com/repos/" + repo + "/contents/automation/notification_feed.json";
     var cfResp = UrlFetchApp.fetch(cfUrl, { headers: ghHeaders || { "Accept": "application/vnd.github+json" }, muteHttpExceptions: true });
@@ -2870,7 +2952,9 @@ function toolDeleteTestVideo_(args) {
       var parsedArr = JSON.parse(decodedFeed);
       if (Array.isArray(parsedArr)) repoFeedArr = parsedArr;
     }
-  } catch (e) {}
+  } catch (e) {
+    if (isUrlFetchQuotaError_(e)) urlFetchQuotaHit = true;
+  }
 
   var feed = Array.isArray(repoFeedArr) ? repoFeedArr : fetchUnifiedNotificationFeed_();
   var testItems = feed.filter(function (it) {
@@ -3139,12 +3223,16 @@ function toolDeleteTestVideo_(args) {
         ghSynced = updResp.getResponseCode() >= 200 && updResp.getResponseCode() < 300;
       }
     }
-  } catch (e) {}
+  } catch (e) {
+    if (isUrlFetchQuotaError_(e)) urlFetchQuotaHit = true;
+  }
 
   invalidateStudioCaches_();
-  appendWebActivityLog_("Test Video Purged Everywhere", deletedTitles.join(", "), "test_video_deleted");
+  appendWebActivityLog_("Test Video Purged", deletedTitles.join(", "), "test_video_deleted");
   return {
     ok: true,
+    partial_quota: urlFetchQuotaHit || !ghSynced,
+    quota_urlfetch_exceeded: urlFetchQuotaHit,
     deleted_count: deletedTitles.length,
     purged_feed_rows: purgedRows.length,
     deleted_titles: deletedTitles,

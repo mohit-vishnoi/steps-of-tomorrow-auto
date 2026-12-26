@@ -221,6 +221,17 @@
                     <button type="button" id="clear-backup-llama-btn" class="btn btn-secondary btn-sm">Clear Llama 4</button>
                     <span id="backup-llama-status" class="pill pill-info" role="status">Checking...</span>
                   </div>
+                  <hr style="border:none;border-top:1px solid var(--border);margin:6px 0" />
+                  <p class="tiny muted" style="margin:0">Optional direct browser fallback for launching or cancelling GitHub Actions runs if Apps Script daily quota rests (stored only in this browser).</p>
+                  <div class="field-group">
+                    <label for="backup-gh-pat-input">Direct GitHub Dispatch PAT (Optional Browser Shield)</label>
+                    <input id="backup-gh-pat-input" type="password" placeholder="github_pat_... (Actions Read &amp; Write)" autocomplete="off" />
+                  </div>
+                  <div class="row-wrap">
+                    <button type="button" id="save-backup-gh-pat-btn" class="btn btn-primary btn-sm">Save Direct PAT</button>
+                    <button type="button" id="clear-backup-gh-pat-btn" class="btn btn-secondary btn-sm">Clear PAT</button>
+                    <span id="backup-gh-pat-status" class="pill pill-info" role="status">Checking...</span>
+                  </div>
                 </div>
               </section>
             </div>

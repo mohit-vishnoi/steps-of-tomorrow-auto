@@ -477,8 +477,13 @@ def run_self_audit(check_youtube: bool = False) -> dict[str, Any]:
         _assert("backdrop-filter:" not in styles_css and ".bg-orb" not in styles_css and '[data-theme="light"]' in styles_css, "Check light/dark theme or TalkBack overlay CSS in docs/styles.css")
         _assert("--sidebar-bg:" in styles_css and "--header-bg:" in styles_css, "docs/styles.css missing distinct sidebar/header background tokens")
         code_gs = (ROOT_DIR / "cloud" / "telegram_apps_script" / "Code.gs").read_text(encoding="utf-8")
-        for gs_marker in ("notify_lang", "LANGUAGE MIRRORING", "setup_sync_config", "DEFAULT_WEB_APP_URL", "delete_test_video", "save_portal_prefs", "thumbnail_url", "video_details", "analytics_breakdown", "webhook_health", "LAST_DISPATCH_HISTORY", "recent_runs", "LAST_GOOD_SNAP_N", "preview_video_url", "GEMINI_API_KEY_BACKUP", "save_backup_gemini_key", "save_backup_llama_key", "LLAMA_API_KEY", "getAiTextPool_", "callLlamaChatJs_", "getGeminiKeyPool_", "github_artifacts_deleted", "scrubDeletedFromSnapshots_"):
+        for gs_marker in ("notify_lang", "LANGUAGE MIRRORING", "setup_sync_config", "DEFAULT_WEB_APP_URL", "delete_test_video", "save_portal_prefs", "thumbnail_url", "video_details", "analytics_breakdown", "webhook_health", "LAST_DISPATCH_HISTORY", "recent_runs", "LAST_GOOD_SNAP_N", "preview_video_url", "GEMINI_API_KEY_BACKUP", "save_backup_gemini_key", "save_backup_llama_key", "LLAMA_API_KEY", "getAiTextPool_", "callLlamaChatJs_", "getGeminiKeyPool_", "github_artifacts_deleted", "scrubDeletedFromSnapshots_", "partial_quota", "tg_webhook_info_v1", "getConfigStatusMap_"):
             _assert(gs_marker in code_gs, f"Apps Script Code.gs missing {gs_marker}")
+        _assert((ROOT_DIR / "automation" / "export_snapshot.py").exists(), "Missing automation/export_snapshot.py")
+        sync_wf = ROOT_DIR / ".github" / "workflows" / "sync-snapshot.yml"
+        _assert(sync_wf.exists(), "Missing .github/workflows/sync-snapshot.yml")
+        auto_wf_txt = (ROOT_DIR / ".github" / "workflows" / "auto-video.yml").read_text(encoding="utf-8")
+        _assert("automation.export_snapshot" in auto_wf_txt and "studio_snapshot.json" in auto_wf_txt, "auto-video.yml missing studio_snapshot.json export step")
         kr_py = (ROOT_DIR / "automation" / "gemini_keyring.py").read_text(encoding="utf-8")
         _assert("GeminiKeyManager" in kr_py and "GEMINI_API_KEY_BACKUP" in kr_py and "GEMINI_KEY_SWITCH" in kr_py and "LLAMA_API_KEY" in kr_py and "AI_KEY_SWITCH" in kr_py and "call_llama_chat_completion" in kr_py, "gemini_keyring.py missing 3-way cyclic failover")
         from .gemini_keyring import GeminiKeyManager, detect_llama_provider
@@ -490,9 +495,9 @@ def run_self_audit(check_youtube: bool = False) -> dict[str, Any]:
         _assert(km.rotate_text_on_error("HTTP 429 rate_limit") and km.current_text_label() == "MAIN", "Expected LLAMA -> MAIN wrap rotation")
         _assert(detect_llama_provider("gsk_abc")[0] == "groq" and detect_llama_provider("sk-or-abc")[0] == "openrouter" and detect_llama_provider("LLM|123")[0] == "meta", "Llama provider auto-detection mismatch")
         app_js = (ROOT_DIR / "docs" / "app.js").read_text(encoding="utf-8")
-        _assert('https://script.google.com/macros/s/' in app_js and '/exec";' in app_js and 'aria-modal' in app_js and 'fetchTestVideoBlobChunked' in app_js and 'shouldSkipDomRewrite' in app_js and 'CONCURRENCY = 3' in app_js and 'getItemFileId' in app_js and 'res.answer || res.reply' in app_js and 'formatWorkflowInputsChips' in app_js and 'preview_video_url' in app_js and 'syncPublicGitHubTelemetry' in app_js and 'callDirectBrowserAiFallback' in app_js and 'backupLlamaKey' in app_js, "docs/app.js missing required controls or Llama failover")
+        _assert('https://script.google.com/macros/s/' in app_js and '/exec";' in app_js and 'aria-modal' in app_js and 'fetchTestVideoBlobChunked' in app_js and 'shouldSkipDomRewrite' in app_js and 'CONCURRENCY = 3' in app_js and 'getItemFileId' in app_js and 'res.answer || res.reply' in app_js and 'formatWorkflowInputsChips' in app_js and 'preview_video_url' in app_js and 'syncPublicGitHubTelemetry' in app_js and 'callDirectBrowserAiFallback' in app_js and 'backupLlamaKey' in app_js and 'studio_snapshot.json' in app_js and 'tryDirectGitHubPurgeTest' in app_js and 'backupGhPat' in app_js, "docs/app.js missing required controls, snapshot sync, or direct GitHub failover")
         settings_html = (ROOT_DIR / "docs" / "settings.html").read_text(encoding="utf-8")
-        _assert("backup-llama-key-input" in settings_html and "save-backup-llama-btn" in settings_html, "docs/settings.html missing Llama 4 key UI")
+        _assert("backup-llama-key-input" in settings_html and "save-backup-llama-btn" in settings_html and "backup-gh-pat-input" in settings_html, "docs/settings.html missing Llama 4 or GitHub PAT key UI")
         for removed_js in ("backend-url-input", "save-backend-btn", "STORAGE_API_KEY", "updateBackendStatusHint"):
             _assert(removed_js not in app_js, f"Found removed backend config JS marker in docs/app.js: {removed_js}")
         notifier_py = (ROOT_DIR / "automation" / "notifier.py").read_text(encoding="utf-8")

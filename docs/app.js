@@ -23,7 +23,8 @@
     deletedTestKeys: "sot_deleted_test_keys_v1",
     thumbPrefix: "sot_thumb_v1_",
     backupGeminiKey: "sot_portal_backup_gemini_key",
-    backupLlamaKey: "sot_portal_backup_llama_key"
+    backupLlamaKey: "sot_portal_backup_llama_key",
+    backupGhPat: "sot_portal_backup_gh_pat"
   };
 
   const ICONS = {
@@ -137,6 +138,176 @@
     return false;
   }
 
+  async function tryDirectGitHubDispatch(params) {
+    let pat = "";
+    try { pat = (localStorage.getItem(KEYS.backupGhPat) || "").trim(); } catch (e) {}
+    if (!pat) return null;
+    const p = params || {};
+    const bstr = function (v) { return v ? "true" : "false"; };
+    const inputs = {
+      video_type: String(p.video_type || "auto"),
+      topic: String(p.topic || ""),
+      viral_time_ist: String(p.viral_time_ist || "auto"),
+      publish_at: p.dry_run ? "" : String(p.publish_at || ""),
+      target_duration_sec: String(p.target_duration_sec || ""),
+      custom_prompt: String(p.custom_prompt || ""),
+      force_run: p.dry_run ? "true" : bstr(p.force_run),
+      auto_bgm: bstr(p.auto_bgm),
+      dry_run: bstr(p.dry_run),
+      publish_now: p.dry_run ? "false" : bstr(p.publish_now),
+      send_to_telegram: p.dry_run ? "true" : bstr(p.send_to_telegram),
+      notify_lang: String(p.notify_lang || "auto"),
+      audit_only: bstr(p.audit_only),
+      night_summary: bstr(p.night_summary)
+    };
+    const resp = await fetch(
+      "https://api.github.com/repos/" + GITHUB_REPO + "/actions/workflows/auto-video.yml/dispatches",
+      {
+        method: "POST",
+        headers: {
+          "Accept": "application/vnd.github+json",
+          "Authorization": "Bearer " + pat,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ ref: "main", inputs: inputs })
+      }
+    );
+    if (!resp.ok) {
+      const txt = await resp.text().catch(function () { return ""; });
+      return { ok: false, error: "Direct GitHub dispatch failed (HTTP " + resp.status + "): " + txt.slice(0, 140) };
+    }
+    return { ok: true, dispatched: true, direct_github: true, inputs: inputs };
+  }
+
+  async function tryDirectGitHubCancel(runId) {
+    let pat = "";
+    try { pat = (localStorage.getItem(KEYS.backupGhPat) || "").trim(); } catch (e) {}
+    if (!pat || !runId) return null;
+    const resp = await fetch(
+      "https://api.github.com/repos/" + GITHUB_REPO + "/actions/runs/" + encodeURIComponent(String(runId)) + "/cancel",
+      {
+        method: "POST",
+        headers: {
+          "Accept": "application/vnd.github+json",
+          "Authorization": "Bearer " + pat
+        }
+      }
+    );
+    return resp.ok ? { ok: true, direct_github: true } : { ok: false, error: "Direct GitHub cancel HTTP " + resp.status };
+  }
+
+  async function tryDirectGitHubPurgeTest(payload) {
+    let pat = "";
+    try { pat = (localStorage.getItem(KEYS.backupGhPat) || "").trim(); } catch (e) {}
+    if (!pat) return null;
+    const hdr = {
+      "Accept": "application/vnd.github+json",
+      "Authorization": "Bearer " + pat
+    };
+    const req = payload || {};
+    const purgeAll = String(req.target || "").toLowerCase() === "all";
+    const matchFeedId = String(req.id || req.feed_id || "").trim();
+    const matchFid = String(req.tg_file_id || req.file_id || "").trim();
+    const matchPurl = String(req.preview_video_url || "").trim();
+    const matchSlug = String(req.slug || "").trim();
+    const matchRunId = String(req.gh_run_id || "").trim();
+    const allSlugs = matchSlug ? [matchSlug] : [];
+    const allRunIds = matchRunId ? [matchRunId] : [];
+    const allAssetIds = [];
+    let feedUpdated = false;
+    try {
+      const gf = await fetch("https://api.github.com/repos/" + GITHUB_REPO + "/contents/automation/notification_feed.json", { headers: hdr });
+      if (gf.ok) {
+        const meta = await gf.json();
+        const binStr = window.atob(String(meta.content || "").replace(/\s+/g, ""));
+        const bytes = new Uint8Array(binStr.length);
+        for (let i = 0; i < binStr.length; i++) bytes[i] = binStr.charCodeAt(i);
+        const decoded = new TextDecoder("utf-8").decode(bytes);
+        const arr = JSON.parse(decoded);
+        if (Array.isArray(arr)) {
+          const filtered = arr.filter(function (it) {
+            if (!it) return false;
+            const ev = String(it.event || "");
+            if (ev === "episode_scheduled" || ev === "episode_published" || ev === "night_summary" || ev.indexOf("morning_") === 0) return true;
+            const md = it.metadata || {};
+            const isTestRel = (ev === "test_video_ready" || ev === "episode_dry_run" || Boolean(md.dry_run));
+            const delHit = (purgeAll && isTestRel) ||
+              (matchFeedId && it.id === matchFeedId) ||
+              (matchFid && (it.tg_file_id === matchFid || md.tg_file_id === matchFid)) ||
+              (matchPurl && (it.preview_video_url === matchPurl || md.preview_video_url === matchPurl)) ||
+              (matchRunId && String(md.gh_run_id || "") === matchRunId) ||
+              (matchSlug && String(md.slug || "") === matchSlug && isTestRel);
+            if (delHit) {
+              if (md.slug && allSlugs.indexOf(String(md.slug)) === -1) allSlugs.push(String(md.slug));
+              if (md.gh_run_id && allRunIds.indexOf(String(md.gh_run_id)) === -1) allRunIds.push(String(md.gh_run_id));
+              const va = it.gh_video_asset_id || md.gh_video_asset_id;
+              const ta = it.gh_thumb_asset_id || md.gh_thumb_asset_id;
+              if (va) allAssetIds.push(String(va));
+              if (ta) allAssetIds.push(String(ta));
+              return false;
+            }
+            return true;
+          });
+          const outText = JSON.stringify(filtered, null, 2) + "\n";
+          const outBytes = new TextEncoder().encode(outText);
+          let binOut = "";
+          for (let i = 0; i < outBytes.length; i++) binOut += String.fromCharCode(outBytes[i]);
+          const upd = await fetch("https://api.github.com/repos/" + GITHUB_REPO + "/contents/automation/notification_feed.json", {
+            method: "PUT",
+            headers: Object.assign({}, hdr, { "Content-Type": "application/json" }),
+            body: JSON.stringify({
+              message: "Purge deleted test video from repository feed via Studio",
+              content: window.btoa(binOut),
+              sha: meta.sha
+            })
+          });
+          feedUpdated = upd.ok;
+        }
+      }
+    } catch (e) {}
+
+    let assetsDeleted = 0;
+    try {
+      const relResp = await fetch("https://api.github.com/repos/" + GITHUB_REPO + "/releases/tags/test-previews", { headers: hdr });
+      if (relResp.ok) {
+        const relObj = await relResp.json();
+        const assets = Array.isArray(relObj.assets) ? relObj.assets : [];
+        for (let ai = 0; ai < assets.length; ai++) {
+          const a = assets[ai];
+          if (!a || !a.id) continue;
+          const aid = String(a.id);
+          const aname = String(a.name || "");
+          const hitA = purgeAll || allAssetIds.indexOf(aid) !== -1 || allSlugs.some(function (s) { return s && aname.indexOf(s) !== -1; });
+          if (hitA) {
+            const dr = await fetch("https://api.github.com/repos/" + GITHUB_REPO + "/releases/assets/" + encodeURIComponent(aid), { method: "DELETE", headers: hdr });
+            if (dr.ok) assetsDeleted++;
+          }
+        }
+      }
+    } catch (e) {}
+
+    let artifactsDeleted = 0;
+    try {
+      const artResp = await fetch("https://api.github.com/repos/" + GITHUB_REPO + "/actions/artifacts?per_page=100", { headers: hdr });
+      if (artResp.ok) {
+        const artObj = await artResp.json();
+        const arts = Array.isArray(artObj.artifacts) ? artObj.artifacts : [];
+        for (let ki = 0; ki < arts.length; ki++) {
+          const art = arts[ki];
+          if (!art || !art.id || String(art.name || "").indexOf("produced-video-") !== 0) continue;
+          const wfRunId = art.workflow_run && art.workflow_run.id ? String(art.workflow_run.id) : "";
+          const hitArt = purgeAll || (wfRunId && allRunIds.indexOf(wfRunId) !== -1) || allSlugs.some(function (s) { return s && String(art.name).indexOf(s) !== -1; });
+          if (hitArt) {
+            const da = await fetch("https://api.github.com/repos/" + GITHUB_REPO + "/actions/artifacts/" + encodeURIComponent(String(art.id)), { method: "DELETE", headers: hdr });
+            if (da.ok) artifactsDeleted++;
+          }
+        }
+      }
+    } catch (e) {}
+
+    return feedUpdated ? { ok: true, direct_github: true, github_feed_synced: true, github_assets_deleted: assetsDeleted, github_artifacts_deleted: artifactsDeleted } : null;
+  }
+
   async function apiPost(action, data) {
     const body = Object.assign({ action: action }, data || {});
     if (state.token && !body.token) body.token = state.token;
@@ -146,11 +317,29 @@
       body: JSON.stringify(body)
     });
     const text = await resp.text();
+    let parsed = null;
     try {
-      return JSON.parse(text);
+      parsed = JSON.parse(text);
     } catch (e) {
-      return { ok: false, error: "Invalid server response." };
+      parsed = { ok: false, error: "Invalid server response." };
     }
+    if (parsed && !parsed.ok && (parsed.quota_urlfetch_exceeded || /urlfetch|too many times/i.test(String(parsed.error || "")))) {
+      parsed.quota_urlfetch_exceeded = true;
+      if (action === "control_trigger") {
+        const directRes = await tryDirectGitHubDispatch(body.params);
+        if (directRes) return directRes;
+      } else if (action === "control_cancel_run") {
+        const directCn = await tryDirectGitHubCancel(body.params && body.params.run_id);
+        if (directCn) return directCn;
+      }
+    }
+    if (action === "delete_test_video" && parsed && !parsed.github_feed_synced) {
+      const ghPurge = await tryDirectGitHubPurgeTest(body);
+      if (ghPurge && ghPurge.github_feed_synced) {
+        return Object.assign({}, parsed, ghPurge, { partial_quota: false });
+      }
+    }
+    return parsed;
   }
 
   /* ===========================
@@ -1009,7 +1198,11 @@
           if (res && res.ok) {
             if (fId) state.videoBlobCache.delete(fId);
             closeModal();
-            showGlobalAlert("Purged test video, metadata, thumbnail, release assets, artifacts, and Telegram message.", "ok");
+            if (res.partial_quota && !res.github_feed_synced) {
+              showGlobalAlert("Deleted from studio cache; Apps Script quota is resting so save GH_PAT in Settings or delete via Telegram/GitHub to purge remote storage.", "warn");
+            } else {
+              showGlobalAlert("Purged test video, metadata, thumbnail, release assets, artifacts, and repository feed.", "ok");
+            }
             refreshDashboard({ force: true, bypass_cooldown: true, manual: true });
           } else {
             btn.disabled = false;
@@ -1029,11 +1222,34 @@
       wide: true,
       html: '<p class="muted small">Loading YouTube metadata and audience comments...</p>',
       onMount: async function (body) {
-        const res = await apiPost("video_details", { video_id: videoId });
+        let res = await apiPost("video_details", { video_id: videoId });
         if (!document.contains(body)) return;
         if (!res || !res.ok || !res.video) {
-          body.innerHTML = '<div class="alert-box err">' + escapeHtml((res && res.error) || "Could not load video details.") + '</div>';
-          return;
+          const snapVid = ((state.snapshot && state.snapshot.videos) || []).find(function (x) { return x.video_id === videoId; });
+          if (snapVid) {
+            res = {
+              ok: true,
+              video: {
+                id: snapVid.video_id,
+                url: snapVid.url || ("https://youtu.be/" + videoId),
+                thumbnail_url: snapVid.thumbnail_url,
+                title: snapVid.title,
+                privacy: snapVid.privacy,
+                publish_at: snapVid.scheduled_publish_ist || snapVid.published_ist || "",
+                description: snapVid.description || "",
+                tags: snapVid.tags || [],
+                statistics: {
+                  viewCount: snapVid.views || 0,
+                  likeCount: snapVid.likes || 0,
+                  commentCount: snapVid.comments || 0
+                }
+              },
+              top_comments: snapVid.top_comments || []
+            };
+          } else {
+            body.innerHTML = '<div class="alert-box err">' + escapeHtml((res && res.error) || "Could not load video details.") + '</div>';
+            return;
+          }
         }
         const v = res.video;
         const st = v.statistics || {};
@@ -1219,7 +1435,7 @@
       const checks = [
         { name: "YouTube Data API v3", ok: Boolean(snap.channel && snap.channel.title), tag: snap.channel && snap.channel.title ? "Connected" : "Waiting" },
         { name: "YouTube Analytics v2", ok: avail, tag: avail ? "Healthy" : "Unavailable" },
-        { name: "Gemini AI Engine", ok: Boolean(cfg.GEMINI_API_KEY), tag: cfg.GEMINI_API_KEY ? "Configured" : "Missing" },
+        { name: "Gemini + Groq 3-Way AI", ok: Boolean(cfg.GEMINI_API_KEY || cfg.GEMINI_API_KEY_BACKUP || cfg.LLAMA_API_KEY), tag: (cfg.GEMINI_API_KEY && cfg.LLAMA_API_KEY) ? "3-Way Ready" : (cfg.GEMINI_API_KEY ? "Gemini Ready" : "Missing") },
         { name: "GitHub Actions Dispatch", ok: Boolean(cfg.GH_PAT), tag: cfg.GH_PAT ? "Ready" : "Needs PAT" },
         { name: "Telegram Bot API", ok: Boolean(cfg.TELEGRAM_BOT_TOKEN && cfg.ALLOWED_CHAT_ID), tag: (cfg.TELEGRAM_BOT_TOKEN && cfg.ALLOWED_CHAT_ID) ? "Active" : "Incomplete" }
       ];
@@ -1356,7 +1572,12 @@
   }
 
   function renderAnalyticsPage(snap, opts) {
-    const src = (state.analyticsExtra && state.analyticsExtra.analytics) || snap.analytics || {};
+    const bdMap = (snap && snap.analytics_breakdowns) || {};
+    const snapBd = bdMap[String(state.analyticsDays)] || bdMap["28"] || null;
+    const effectiveExtra = (state.analyticsExtra && Number(state.analyticsExtra.period_days || 28) === state.analyticsDays)
+      ? state.analyticsExtra
+      : (snapBd || state.analyticsExtra);
+    const src = (effectiveExtra && effectiveExtra.analytics) || snap.analytics || {};
     const s28 = src.summary_28d || {};
     const avail = Boolean(src.available);
     const kpiEl = $("analytics-kpi-row");
@@ -1405,10 +1626,10 @@
     }
 
     const trafficEl = $("traffic-sources-list");
-    const tRows = (state.analyticsExtra && state.analyticsExtra.traffic_sources) || [];
+    const tRows = (effectiveExtra && effectiveExtra.traffic_sources) || [];
     if (!shouldSkipDomRewrite("an_traffic", trafficEl, tRows, opts)) {
       if (!tRows.length) {
-        trafficEl.innerHTML = '<p class="muted small">Fetching traffic sources breakdown...</p>';
+        trafficEl.innerHTML = '<p class="muted small">Traffic sources data not available for this window yet.</p>';
       } else {
         const totViews = tRows.reduce(function (acc, r) { return acc + Number(r.views || 0); }, 0) || 1;
         trafficEl.innerHTML = tRows.slice(0, 7).map(function (r) {
@@ -1426,10 +1647,10 @@
     }
 
     const audEl = $("audience-split-list");
-    const aRows = (state.analyticsExtra && state.analyticsExtra.audience_split) || [];
+    const aRows = (effectiveExtra && effectiveExtra.audience_split) || [];
     if (!shouldSkipDomRewrite("an_audience", audEl, aRows, opts)) {
       if (!aRows.length) {
-        audEl.innerHTML = '<p class="muted small">Fetching subscriber audience split...</p>';
+        audEl.innerHTML = '<p class="muted small">Subscriber audience split not available for this window yet.</p>';
       } else {
         const totA = aRows.reduce(function (acc, r) { return acc + Number(r.views || 0); }, 0) || 1;
         audEl.innerHTML = aRows.map(function (r) {
@@ -1711,6 +1932,21 @@
         lStatus.textContent = "Not Set";
       }
     }
+    const ghPatStatus = $("backup-gh-pat-status");
+    if (ghPatStatus) {
+      let hasLocalPat = false;
+      try { hasLocalPat = Boolean(localStorage.getItem(KEYS.backupGhPat)); } catch (e) {}
+      if (hasLocalPat) {
+        ghPatStatus.className = "pill pill-ok";
+        ghPatStatus.textContent = "Direct Browser Shield Active";
+      } else if (cfg.GH_PAT) {
+        ghPatStatus.className = "pill pill-ok";
+        ghPatStatus.textContent = "Cloud Configured (Add Local Optional)";
+      } else {
+        ghPatStatus.className = "pill pill-warn";
+        ghPatStatus.textContent = "Not Set";
+      }
+    }
   }
 
   /* ===========================
@@ -1772,20 +2008,46 @@
         const res = await apiPost("chat_ask", { message: q });
         if (res && res.ok && (res.answer || res.reply)) {
           reply = res.answer || res.reply;
+          if (Array.isArray(res.tools_used) && res.tools_used.indexOf("delete_test_video") !== -1) {
+            state.videoBlobCache.clear();
+            const dKeys = Array.isArray(res.deleted_test_keys) ? res.deleted_test_keys : [];
+            const dSlugs = Array.isArray(res.deleted_test_slugs) ? res.deleted_test_slugs : [];
+            purgeTestFromLocalSnapshot(dKeys, dSlugs, Boolean(res.deleted_all));
+            refreshDashboard({ force: true, bypass_cooldown: true, manual: false });
+          }
         } else {
           const errStr = String((res && res.error) || "");
           const isQuota = Boolean(res && res.quota_urlfetch_exceeded) || /urlfetch|too many times/i.test(errStr);
           if (isQuota) {
+            const qLow = q.toLowerCase();
+            const asksDelAll = /(delete|remove|purge|clear|डिलीट|हटा|साफ)/i.test(qLow) && /(test|preview|टेस्ट|प्रीव्यू)/i.test(qLow) && /(all|every|सब|सभी|सारे|सारी)/i.test(qLow);
+            let ghPatSaved = "";
+            try { ghPatSaved = (localStorage.getItem(KEYS.backupGhPat) || "").trim(); } catch (e) {}
+            if (asksDelAll && ghPatSaved) {
+              const ghRes = await tryDirectGitHubPurgeTest({ target: "all" });
+              if (ghRes && ghRes.github_feed_synced) {
+                purgeTestFromLocalSnapshot([], [], true);
+                state.videoBlobCache.clear();
+                refreshDashboard({ force: true, bypass_cooldown: true, manual: false });
+                const isHiQ = /[\u0900-\u097F]/.test(q);
+                reply = isHiQ
+                  ? "सेव किए गए GitHub PAT के जरिए सभी टेस्ट प्रीव्यू वीडियो, थंबनेल, रिलीज़ एसेट्स, वर्कफ़्लो आर्टिफैक्ट्स और रिपॉजिटरी फ़ीड को हटा दिया गया है। (Telegram चैट मैसेज क्लीनअप Apps Script कोटा रीसेट पर या मैन्युअल रूप से होगा।)"
+                  : "All test previews, thumbnails, release assets, workflow artifacts, and repository feed entries have been purged using your saved GitHub PAT. (Telegram chat message deletion requires Apps Script quota reset.)";
+              }
+            }
             let bk = "";
             let lk = "";
             try { bk = (localStorage.getItem(KEYS.backupGeminiKey) || "").trim(); } catch (e) {}
             try { lk = (localStorage.getItem(KEYS.backupLlamaKey) || "").trim(); } catch (e) {}
-            if (bk || lk) {
+            if (!reply && (bk || lk)) {
               const directAns = await callDirectBrowserAiFallback(q, bk, lk, state.snapshot);
               if (directAns) reply = directAns;
             }
             if (!reply) {
-              reply = (res && res.fallback_answer) || buildLocalSnapshotFallbackAnswer(q, state.snapshot);
+              const hasRichSnap = Boolean(state.snapshot && state.snapshot.channel && state.snapshot.channel.title);
+              reply = hasRichSnap
+                ? buildLocalSnapshotFallbackAnswer(q, state.snapshot)
+                : ((res && res.fallback_answer) || buildLocalSnapshotFallbackAnswer(q, state.snapshot));
             }
           } else {
             reply = errStr || "Assistant could not produce a response.";
@@ -2041,7 +2303,11 @@
             state.videoBlobCache.clear();
             closeModal();
             if (res && res.ok) {
-              showGlobalAlert("Purged all test previews, metadata, thumbnails, release assets, artifacts, and Telegram messages.", "ok");
+              if (res.partial_quota && !res.github_feed_synced) {
+                showGlobalAlert("Purged from studio cache; save GH_PAT in Settings or delete via Telegram/GitHub to finish remote cloud purge while Apps Script quota rests.", "warn");
+              } else {
+                showGlobalAlert("Purged all test previews, metadata, thumbnails, release assets, artifacts, and repository feed.", "ok");
+              }
             } else {
               showGlobalAlert((res && res.error) || "Deleted locally; backend purge will finish on next sync.", "warn");
             }
@@ -2053,9 +2319,18 @@
   }
 
   async function loadAnalyticsBreakdown(days) {
-    const res = await apiPost("analytics_breakdown", { days: days || 28 });
+    const d = Number(days || 28);
+    const snapBd = state.snapshot && state.snapshot.analytics_breakdowns && state.snapshot.analytics_breakdowns[String(d)];
+    if (snapBd && snapBd.ok) {
+      state.analyticsExtra = snapBd;
+      if (state.snapshot) renderAnalyticsPage(state.snapshot, { force: true });
+    }
+    const res = await apiPost("analytics_breakdown", { days: d });
     if (res && res.ok) {
       state.analyticsExtra = res;
+      if (state.snapshot) renderAnalyticsPage(state.snapshot, { force: true });
+    } else if (snapBd && snapBd.ok) {
+      state.analyticsExtra = snapBd;
       if (state.snapshot) renderAnalyticsPage(state.snapshot, { force: true });
     }
   }
@@ -2113,21 +2388,34 @@
     });
   }
 
+  function renderWebhookInfoBox(box, info, viaGitHub) {
+    if (!box || !info) return;
+    const badgeCls = info.is_exec ? "pill-ok" : "pill-danger";
+    const badgeTxt = info.is_exec ? "/exec Connected" : "Wrong URL";
+    const syncNote = viaGitHub ? " • Verified via GitHub snapshot" : "";
+    box.innerHTML =
+      '<div><strong>Bot:</strong> ' + escapeHtml(info.bot_username || "@Stepsoftomorrowbot") + ' &nbsp; ' +
+      '<span class="pill ' + badgeCls + '">' + badgeTxt + '</span></div>' +
+      '<div class="tiny muted" style="margin-top:6px">Pending queue: <strong>' + fmtNum(info.pending_update_count) + '</strong>' +
+      (info.last_error_message ? " • Last error (" + escapeHtml(info.last_error_date_ist) + "): " + escapeHtml(info.last_error_message) : " • No webhook errors recorded") +
+      escapeHtml(syncNote) + '</div>';
+  }
+
   async function fetchWebhookHealth(repair, dropPending) {
     const box = $("webhook-status-box");
+    const cachedWh = state.snapshot && state.snapshot.webhook_info;
     if (box) box.textContent = repair ? "Syncing Telegram webhook to /exec..." : "Checking Telegram Bot API...";
     const res = await apiPost("webhook_health", { repair: Boolean(repair), drop_pending: Boolean(dropPending) });
     if (!box) return;
     if (!res || !res.info || !res.info.ok) {
+      if (!repair && cachedWh && cachedWh.ok) {
+        renderWebhookInfoBox(box, cachedWh, true);
+        return;
+      }
       box.textContent = (res && res.error) || (res && res.info && res.info.error) || "Could not check Telegram webhook.";
       return;
     }
-    const info = res.info;
-    box.innerHTML =
-      '<div><strong>Bot:</strong> ' + escapeHtml(info.bot_username || "@Stepsoftomorrowbot") + ' &nbsp; ' +
-      '<span class="pill ' + (info.is_exec ? "pill-ok" : "pill-danger") + '">' + (info.is_exec ? "/exec Connected" : "Wrong URL") + '</span></div>' +
-      '<div class="tiny muted" style="margin-top:6px">Pending queue: <strong>' + fmtNum(info.pending_update_count) + '</strong>' +
-      (info.last_error_message ? " • Last error (" + escapeHtml(info.last_error_date_ist) + "): " + escapeHtml(info.last_error_message) : " • No webhook errors recorded") + '</div>';
+    renderWebhookInfoBox(box, res.info, false);
     if (repair) showGlobalAlert(res.ok ? "Telegram webhook synchronized successfully." : "Webhook sync returned an error.", res.ok ? "ok" : "err");
   }
 
@@ -2320,10 +2608,33 @@
         if (state.snapshot) renderSettingsPage(state.snapshot, { force: true });
       });
     }
-    if (!(state.snapshot && state.snapshot.quota_warning)) {
+    if ($("save-backup-gh-pat-btn")) {
+      $("save-backup-gh-pat-btn").addEventListener("click", function () {
+        const val = ($("backup-gh-pat-input") && $("backup-gh-pat-input").value.trim()) || "";
+        if (!val) {
+          showGlobalAlert("Enter your GitHub PAT before saving.", "err");
+          return;
+        }
+        try { localStorage.setItem(KEYS.backupGhPat, val); } catch (e) {}
+        $("backup-gh-pat-input").value = "";
+        showGlobalAlert("Saved direct GitHub Dispatch token in this browser.", "ok");
+        announce("Saved direct GitHub dispatch token locally", true);
+        if (state.snapshot) renderSettingsPage(state.snapshot, { force: true });
+      });
+    }
+    if ($("clear-backup-gh-pat-btn")) {
+      $("clear-backup-gh-pat-btn").addEventListener("click", function () {
+        try { localStorage.removeItem(KEYS.backupGhPat); } catch (e) {}
+        showGlobalAlert("Cleared direct GitHub Dispatch token from browser.", "ok");
+        announce("Cleared direct GitHub dispatch token", true);
+        if (state.snapshot) renderSettingsPage(state.snapshot, { force: true });
+      });
+    }
+    const cachedWhInit = state.snapshot && state.snapshot.webhook_info;
+    if (state.snapshot && state.snapshot.quota_warning && cachedWhInit && cachedWhInit.ok && $("webhook-status-box")) {
+      renderWebhookInfoBox($("webhook-status-box"), cachedWhInit, true);
+    } else {
       fetchWebhookHealth(false, false);
-    } else if ($("webhook-status-box")) {
-      $("webhook-status-box").textContent = "Click Check Status to verify webhook connectivity once Apps Script quota resets.";
     }
   }
 
@@ -2671,6 +2982,43 @@
             return ta > tb ? -1 : ta < tb ? 1 : 0;
           });
           snap.notifications = merged.slice(0, 40);
+          updatedAny = true;
+        }
+      }
+    } catch (e) {}
+
+    try {
+      const rSnap = await fetch("https://raw.githubusercontent.com/" + GITHUB_REPO + "/main/automation/studio_snapshot.json?t=" + bust);
+      if (rSnap.ok) {
+        const ghSnap = await rSnap.json();
+        if (ghSnap && ghSnap.ok) {
+          const needCoreHydrate = Boolean(
+            !snap.ok ||
+            snap.quota_warning ||
+            snap.quota_urlfetch_exceeded ||
+            snap.cached_fallback ||
+            !(snap.channel && snap.channel.title) ||
+            !(Array.isArray(snap.videos) && snap.videos.length)
+          );
+          if (needCoreHydrate) {
+            snap.ok = true;
+            if (ghSnap.channel && ghSnap.channel.title) snap.channel = ghSnap.channel;
+            if (ghSnap.schedule_decision) snap.schedule_decision = ghSnap.schedule_decision;
+            if (ghSnap.analytics && (!snap.analytics || !snap.analytics.available || snap.quota_warning || snap.quota_urlfetch_exceeded)) {
+              snap.analytics = ghSnap.analytics;
+            }
+            if (Array.isArray(ghSnap.videos) && ghSnap.videos.length) snap.videos = ghSnap.videos;
+            if (ghSnap.synced_at_ist && (!snap.synced_at_ist || snap.quota_warning || snap.quota_urlfetch_exceeded)) {
+              snap.synced_at_ist = ghSnap.synced_at_ist + " (GitHub Sync)";
+            }
+          }
+          if (ghSnap.analytics_breakdowns) snap.analytics_breakdowns = ghSnap.analytics_breakdowns;
+          if (ghSnap.webhook_info && (!snap.webhook_info || !snap.webhook_info.ok || snap.quota_warning || snap.quota_urlfetch_exceeded)) {
+            snap.webhook_info = ghSnap.webhook_info;
+          }
+          if (ghSnap.config_status || snap.config_status) {
+            snap.config_status = Object.assign({}, ghSnap.config_status || {}, snap.config_status || {});
+          }
           updatedAny = true;
         }
       }
