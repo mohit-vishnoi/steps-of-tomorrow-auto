@@ -15,6 +15,7 @@ import requests
 from google import genai
 
 from .config import IST, NOTIFY_FEED_FILE, NOTIFY_STATE_FILE, ROOT_DIR, STATE_FILE, TEXT_MODELS
+from .gemini_keyring import configure_keyring
 from .notifier import _markdown_to_telegram_html
 from .youtube_analytics import fetch_channel_analytics_bundle, query_analytics_report
 from .youtube_client import YouTubeClient, YouTubeCredentials
@@ -781,79 +782,87 @@ def answer_channel_question(
     yt_client: YouTubeClient | None = None,
 ) -> dict[str, Any]:
     """Think, research live APIs/workflow, execute requested controls via Gemini, and return simple Hindi."""
-    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
-    if not api_key:
-        raise RuntimeError("GEMINI_API_KEY is not configured.")
+    kr = configure_keyring(
+        os.environ.get("GEMINI_API_KEY", ""),
+        os.environ.get("GEMINI_API_KEY_BACKUP", ""),
+    )
+    if not kr.has_any:
+        raise RuntimeError("Neither GEMINI_API_KEY nor GEMINI_API_KEY_BACKUP is configured.")
 
     q_text = str(question or "").strip()
     if not q_text:
         return {"answer": "कृपया अपना प्रश्न या निर्देश लिखें।", "interaction_id": previous_interaction_id, "tools_used": []}
 
-    client = genai.Client(
-        api_key=api_key,
-        http_options={"api_version": "v1beta", "timeout": 60_000, "retry_options": {"attempts": 1}},
-    )
     sys_inst = build_assistant_system_instruction()
     local_yt = yt_client if yt_client is not None else _build_yt_client()
 
     last_err: Exception | None = None
+    prev_id = previous_interaction_id
     for model in TEXT_MODELS:
-        tools_used: list[str] = []
-        try:
-            kwargs: dict[str, Any] = {
-                "model": model,
-                "input": q_text,
-                "system_instruction": sys_inst,
-                "tools": ASSISTANT_TOOLS,
-                "generation_config": {"thinking_level": "medium"},
-                "timeout": 60.0,
-            }
-            if previous_interaction_id:
-                kwargs["previous_interaction_id"] = previous_interaction_id
+        for key_try in range(max(1, kr.count)):
+            cur_label = kr.current_label()
+            client = kr.get_client(timeout_ms=60_000)
+            tools_used: list[str] = []
+            try:
+                kwargs: dict[str, Any] = {
+                    "model": model,
+                    "input": q_text,
+                    "system_instruction": sys_inst,
+                    "tools": ASSISTANT_TOOLS,
+                    "generation_config": {"thinking_level": "medium"},
+                    "timeout": 60.0,
+                }
+                if prev_id:
+                    kwargs["previous_interaction_id"] = prev_id
 
-            interaction = client.interactions.create(**kwargs)
+                interaction = client.interactions.create(**kwargs)
 
-            for _ in range(7):
-                calls = _extract_tool_calls(interaction)
-                if not calls:
-                    break
-                results_payload: list[dict[str, Any]] = []
-                for fc in calls:
-                    tools_used.append(fc["name"])
-                    res = execute_assistant_tool(fc["name"], fc["arguments"], yt_client=local_yt)
-                    results_payload.append(
-                        {
-                            "type": "function_result",
-                            "name": fc["name"],
-                            "call_id": fc["id"],
-                            "result": [{"type": "text", "text": json.dumps(res, ensure_ascii=False)}],
-                        }
+                for _ in range(7):
+                    calls = _extract_tool_calls(interaction)
+                    if not calls:
+                        break
+                    results_payload: list[dict[str, Any]] = []
+                    for fc in calls:
+                        tools_used.append(fc["name"])
+                        res = execute_assistant_tool(fc["name"], fc["arguments"], yt_client=local_yt)
+                        results_payload.append(
+                            {
+                                "type": "function_result",
+                                "name": fc["name"],
+                                "call_id": fc["id"],
+                                "result": [{"type": "text", "text": json.dumps(res, ensure_ascii=False)}],
+                            }
+                        )
+                    interaction = client.interactions.create(
+                        model=model,
+                        input=results_payload,
+                        system_instruction=sys_inst,
+                        tools=ASSISTANT_TOOLS,
+                        previous_interaction_id=interaction.id,
+                        generation_config={"thinking_level": "medium"},
+                        timeout=60.0,
                     )
-                interaction = client.interactions.create(
-                    model=model,
-                    input=results_payload,
-                    system_instruction=sys_inst,
-                    tools=ASSISTANT_TOOLS,
-                    previous_interaction_id=interaction.id,
-                    generation_config={"thinking_level": "medium"},
-                    timeout=60.0,
-                )
 
-            answer_raw = (getattr(interaction, "output_text", None) or "").strip()
-            if not answer_raw:
-                raise RuntimeError(f"Empty response from model {model}")
-            clean_answer = _strip_emojis(answer_raw).strip()
-            return {
-                "answer": clean_answer,
-                "model": model,
-                "interaction_id": str(getattr(interaction, "id", "") or ""),
-                "tools_used": tools_used,
-            }
-        except Exception as exc:
-            last_err = exc
-            if previous_interaction_id and ("interaction" in str(exc).lower() or "not found" in str(exc).lower()):
-                previous_interaction_id = ""
-            continue
+                answer_raw = (getattr(interaction, "output_text", None) or "").strip()
+                if not answer_raw:
+                    raise RuntimeError(f"Empty response from model {model}")
+                clean_answer = _strip_emojis(answer_raw).strip()
+                return {
+                    "answer": clean_answer,
+                    "model": model,
+                    "key_slot": cur_label,
+                    "interaction_id": str(getattr(interaction, "id", "") or ""),
+                    "tools_used": tools_used,
+                }
+            except Exception as exc:
+                last_err = exc
+                if prev_id and ("interaction" in str(exc).lower() or "not found" in str(exc).lower()):
+                    prev_id = ""
+                if kr.count > 1 and kr.rotate_on_error(exc, reason=f"assistant:{model}"):
+                    prev_id = ""
+                    if key_try + 1 < kr.count:
+                        continue
+                break
 
     raise RuntimeError(f"All Gemini models failed for Telegram assistant: {last_err}")
 

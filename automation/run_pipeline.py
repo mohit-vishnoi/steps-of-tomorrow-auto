@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from .config import IST, NOTIFY_STATE_FILE, ROOT_DIR, STATE_FILE
+from .gemini_keyring import configure_keyring
 from .gemini_pipeline import (
     build_dialogue_and_subtitles,
     generate_episode_plan,
@@ -657,10 +658,16 @@ def main() -> int:
         force=args.force,
     )
 
-    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
-    if not api_key and not is_night_summary:
-        print("ERROR: GEMINI_API_KEY is not set in environment/GitHub Secrets.", file=sys.stderr)
+    kr = configure_keyring(
+        os.environ.get("GEMINI_API_KEY", ""),
+        os.environ.get("GEMINI_API_KEY_BACKUP", ""),
+    )
+    if not kr.has_any and not is_night_summary:
+        print("ERROR: Neither GEMINI_API_KEY nor GEMINI_API_KEY_BACKUP is set in environment/GitHub Secrets.", file=sys.stderr)
         return 1
+    if kr.has_any:
+        print(f"GEMINI_KEYRING_READY: slots={kr.summary()} | auto_switch={'MAIN<->BACKUP' if kr.count > 1 else 'SINGLE'}")
+    api_key = kr.current_key()
 
     history = _load_topic_history()
     known_titles = [item.get("title", "") for item in history if item.get("title")]

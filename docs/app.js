@@ -1596,26 +1596,29 @@
       JSON.stringify(cleanSnap);
 
     const models = ["gemini-2.5-flash", "gemini-2.0-flash"];
-    for (let i = 0; i < models.length; i++) {
-      try {
-        const resp = await fetch(
-          "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(models[i]) + ":generateContent?key=" + encodeURIComponent(apiKey),
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              systemInstruction: { parts: [{ text: sysPrompt }] },
-              contents: [{ role: "user", parts: [{ text: question }] }]
-            })
+    const keyList = String(apiKey || "").split(/[\s,]+/).filter(Boolean);
+    for (let kIdx = 0; kIdx < keyList.length; kIdx++) {
+      for (let i = 0; i < models.length; i++) {
+        try {
+          const resp = await fetch(
+            "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(models[i]) + ":generateContent?key=" + encodeURIComponent(keyList[kIdx]),
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                systemInstruction: { parts: [{ text: sysPrompt }] },
+                contents: [{ role: "user", parts: [{ text: question }] }]
+              })
+            }
+          );
+          if (resp.ok) {
+            const data = await resp.json();
+            const txt = (((data.candidates || [])[0] || {}).content || {}).parts || [];
+            const out = txt.map(function (p) { return p.text || ""; }).join("\n").trim();
+            if (out) return out + "\n\n(Answered via Direct Backup Gemini Key — Apps Script UrlFetch quota is resting)";
           }
-        );
-        if (resp.ok) {
-          const data = await resp.json();
-          const txt = (((data.candidates || [])[0] || {}).content || {}).parts || [];
-          const out = txt.map(function (p) { return p.text || ""; }).join("\n").trim();
-          if (out) return out + "\n\n(Answered via Direct Backup Gemini Key — Apps Script UrlFetch quota is resting)";
-        }
-      } catch (e) {}
+        } catch (e) {}
+      }
     }
     return "";
   }
@@ -1632,10 +1635,22 @@
     }
     const bStatus = $("backup-gemini-status");
     if (bStatus) {
-      let hasBk = false;
-      try { hasBk = Boolean(localStorage.getItem(KEYS.backupGeminiKey)); } catch (e) {}
-      bStatus.className = "pill " + (hasBk ? "pill-ok" : "pill-warn");
-      bStatus.textContent = hasBk ? "Saved Locally (Ready)" : "Not Set";
+      let hasLocal = false;
+      try { hasLocal = Boolean(localStorage.getItem(KEYS.backupGeminiKey)); } catch (e) {}
+      const hasCloud = Boolean(cfg.GEMINI_API_KEY_BACKUP);
+      if (hasLocal && hasCloud) {
+        bStatus.className = "pill pill-ok";
+        bStatus.textContent = "Cloud + Browser Ready (Auto-Switch ON)";
+      } else if (hasCloud) {
+        bStatus.className = "pill pill-ok";
+        bStatus.textContent = "Cloud Auto-Switch Ready";
+      } else if (hasLocal) {
+        bStatus.className = "pill pill-warn";
+        bStatus.textContent = "Browser Local Only";
+      } else {
+        bStatus.className = "pill pill-warn";
+        bStatus.textContent = "Not Set";
+      }
     }
   }
 
@@ -2077,6 +2092,7 @@
           '<form id="keys-sync-form" class="stack-form">' +
             '<p class="tiny muted" style="margin:0">Leave any field blank to keep the existing credential unchanged.</p>' +
             '<div class="field-group"><label for="sk-gemini">GEMINI_API_KEY</label><input id="sk-gemini" type="password" placeholder="AIza..." /></div>' +
+            '<div class="field-group"><label for="sk-gemini-backup">GEMINI_API_KEY_BACKUP (Auto-Switch Failover)</label><input id="sk-gemini-backup" type="password" placeholder="AIza..." /></div>' +
             '<div class="field-group"><label for="sk-tg">TELEGRAM_BOT_TOKEN</label><input id="sk-tg" type="password" placeholder="12345:AAF..." /></div>' +
             '<div class="field-group"><label for="sk-gh">GH_PAT (Actions Read &amp; Write)</label><input id="sk-gh" type="password" placeholder="github_pat_..." /></div>' +
             '<div id="sk-alert" class="alert-box hidden" hidden role="alert"></div>' +
@@ -2091,6 +2107,7 @@
             e.preventDefault();
             const secrets = {};
             if ($("sk-gemini").value.trim()) secrets.GEMINI_API_KEY = $("sk-gemini").value.trim();
+            if ($("sk-gemini-backup") && $("sk-gemini-backup").value.trim()) secrets.GEMINI_API_KEY_BACKUP = $("sk-gemini-backup").value.trim();
             if ($("sk-tg").value.trim()) secrets.TELEGRAM_BOT_TOKEN = $("sk-tg").value.trim();
             if ($("sk-gh").value.trim()) secrets.GH_PAT = $("sk-gh").value.trim();
             const res = await apiPost("setup_sync_config", { secrets: secrets });
@@ -2164,7 +2181,7 @@
     $("settings-logout-btn").addEventListener("click", handleLogout);
 
     if ($("save-backup-gemini-btn")) {
-      $("save-backup-gemini-btn").addEventListener("click", function () {
+      $("save-backup-gemini-btn").addEventListener("click", async function () {
         const val = ($("backup-gemini-key-input") && $("backup-gemini-key-input").value.trim()) || "";
         if (!val) {
           showGlobalAlert("Enter your Gemini API key before saving.", "err");
@@ -2172,15 +2189,26 @@
         }
         try { localStorage.setItem(KEYS.backupGeminiKey, val); } catch (e) {}
         $("backup-gemini-key-input").value = "";
-        showGlobalAlert("Saved Backup Gemini API key locally on this browser.", "ok");
-        announce("Saved backup direct AI key in local browser storage", true);
+        const syncRes = await apiPost("save_backup_gemini_key", { backup_gemini_key: val });
+        if (syncRes && syncRes.ok) {
+          if (state.snapshot) state.snapshot.config_status = syncRes.config_status || state.snapshot.config_status;
+          showGlobalAlert("Saved Backup Gemini API key to browser AND Cloud AI backend (Main <-> Backup auto-switch ON).", "ok");
+          announce("Saved backup Gemini key to browser and cloud backend", true);
+        } else {
+          showGlobalAlert("Saved locally in browser (Cloud backend sync pending until quota resets).", "warn");
+          announce("Saved backup Gemini key in local browser storage", true);
+        }
         if (state.snapshot) renderSettingsPage(state.snapshot, { force: true });
       });
     }
     if ($("clear-backup-gemini-btn")) {
-      $("clear-backup-gemini-btn").addEventListener("click", function () {
+      $("clear-backup-gemini-btn").addEventListener("click", async function () {
         try { localStorage.removeItem(KEYS.backupGeminiKey); } catch (e) {}
-        showGlobalAlert("Cleared local Backup Gemini API key.", "ok");
+        const syncRes = await apiPost("save_backup_gemini_key", { clear: true });
+        if (syncRes && syncRes.ok && state.snapshot) {
+          state.snapshot.config_status = syncRes.config_status || state.snapshot.config_status;
+        }
+        showGlobalAlert("Cleared Backup Gemini API key from browser and Cloud backend.", "ok");
         announce("Cleared backup direct AI key", true);
         if (state.snapshot) renderSettingsPage(state.snapshot, { force: true });
       });

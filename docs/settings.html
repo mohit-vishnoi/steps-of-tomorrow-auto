@@ -197,16 +197,16 @@
 
               <section class="wp-box" aria-labelledby="backup-ai-heading">
                 <div class="wp-box-head">
-                  <h2 id="backup-ai-heading" class="section-heading">Backup Direct AI Fallback (Quota Shield)</h2>
+                  <h2 id="backup-ai-heading" class="section-heading">Backup Gemini API Key (Main &harr; Backup Auto-Switch)</h2>
                 </div>
                 <div class="wp-box-body stack-form">
-                  <p class="tiny muted" style="margin:0">Optional personal Gemini API key saved strictly in this browser so AI Assistant keeps replying using cached channel data even if Google Apps Script hits its daily UrlFetch limit.</p>
+                  <p class="tiny muted" style="margin:0">Saves locally in your browser for direct quota bypass AND syncs to the Cloud AI backend so Main &harr; Backup keys automatically switch on quota errors. To also enable failover inside GitHub Actions video runs, store the same backup key as <code>GEMINI_API_KEY_BACKUP</code> in <a href="https://github.com/mohit-vishnoi/steps-of-tomorrow-auto/settings/secrets/actions" target="_blank" rel="noopener">GitHub Repository Secrets</a>.</p>
                   <div class="field-group">
-                    <label for="backup-gemini-key-input">Local Backup Gemini Key (Stored Only in Browser)</label>
+                    <label for="backup-gemini-key-input">Backup Gemini API Key (Browser + Cloud Sync)</label>
                     <input id="backup-gemini-key-input" type="password" placeholder="AIza..." autocomplete="off" />
                   </div>
                   <div class="row-wrap">
-                    <button type="button" id="save-backup-gemini-btn" class="btn btn-primary btn-sm">Save Local Key</button>
+                    <button type="button" id="save-backup-gemini-btn" class="btn btn-primary btn-sm">Save &amp; Sync Key</button>
                     <button type="button" id="clear-backup-gemini-btn" class="btn btn-secondary btn-sm">Clear Key</button>
                     <span id="backup-gemini-status" class="pill pill-info" role="status">Checking...</span>
                   </div>

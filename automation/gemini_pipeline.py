@@ -41,6 +41,7 @@ from .config import (
     RenderProfile,
     resolve_render_profile,
 )
+from .gemini_keyring import GeminiKeyManager, get_keyring
 
 EPISODE_SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -296,13 +297,11 @@ def fetch_trending_topics_context() -> dict[str, list[str]]:
 
 
 def _is_fatal_auth_error(exc: Exception) -> bool:
-    low = str(exc).lower()
-    return any(tok in low for tok in ("api_key_invalid", "api key not valid", "permission_denied", "401", "403"))
+    return GeminiKeyManager.is_fatal_auth_error(exc)
 
 
 def _is_daily_quota_error(exc: Exception) -> bool:
-    low = str(exc).lower()
-    return any(tok in low for tok in ("per day", "daily", "requestsperday", "limit: 0"))
+    return GeminiKeyManager.is_daily_quota_error(exc)
 
 
 def generate_episode_plan(
@@ -315,7 +314,7 @@ def generate_episode_plan(
     custom_prompt: str = "",
 ) -> dict[str, Any]:
     """Generate a complete Hindi viral/trending script, visual cues, and YouTube metadata JSON."""
-    client = _get_genai_client(api_key)
+    kr = get_keyring(primary_key=api_key)
     recent_block = "\n".join(f"- {t}" for t in existing_titles[:35]) or "- (none)"
     bgm_menu = "\n".join(f"- {k}: {v['mood']}" for k, v in BGM_TRACKS.items())
     is_short = profile.kind == "short"
@@ -436,90 +435,100 @@ STRICT PRODUCTION & RETENTION RULES:
     last_err: Exception | None = None
     for round_idx in range(2):
         for model in TEXT_MODELS:
-            try:
-                print(f"TEXT_MODEL_TRY: {model} (pass {round_idx + 1})")
-                interaction = client.interactions.create(
-                    model=model,
-                    input=prompt,
-                    generation_config={"thinking_level": "low"},
-                    response_format={
-                        "type": "text",
-                        "mime_type": "application/json",
-                        "schema": EPISODE_SCHEMA,
-                    },
-                    timeout=90.0,
-                )
-                raw_txt = (interaction.output_text or "").strip()
-                if raw_txt.startswith("```"):
-                    raw_txt = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw_txt, flags=re.IGNORECASE | re.DOTALL).strip()
-                plan = json.loads(raw_txt)
-                beats = plan.get("beats") or []
-                if len(beats) != profile.target_beats or len({b.get("id") for b in beats if b.get("id")}) != profile.target_beats:
-                    raise RuntimeError(
-                        f"Model {model} returned {len(beats)} beat(s) instead of required {profile.target_beats}."
+            for key_try in range(max(1, kr.count)):
+                cur_label = kr.current_label()
+                client = kr.get_client(timeout_ms=90_000)
+                try:
+                    print(f"TEXT_MODEL_TRY: {model} (pass {round_idx + 1}, key={cur_label})")
+                    interaction = client.interactions.create(
+                        model=model,
+                        input=prompt,
+                        generation_config={"thinking_level": "low"},
+                        response_format={
+                            "type": "text",
+                            "mime_type": "application/json",
+                            "schema": EPISODE_SCHEMA,
+                        },
+                        timeout=90.0,
                     )
-
-                if is_short or has_custom_dur:
-                    for reb_try in range(2):
-                        total_words = sum(len(str(b.get("hindi_narration", "")).split()) for b in plan["beats"])
-                        if reb_try == 0:
-                            print(f"WORD_COUNT_INITIAL ({profile.kind}): {total_words} words across {len(plan['beats'])} beats (target {dur_t_min_w}-{dur_t_max_w})")
-                        if dur_min_w <= total_words <= dur_max_w:
-                            break
-                        action_dir = "Condense/trim" if total_words > dur_max_w else "Expand naturally"
-                        fix_prompt = (
-                            f"{action_dir} ONLY the `hindi_narration` of each beat below so EVERY beat is strictly "
-                            f"{per_b_min} to {per_b_max} natural conversational Hindi Devanagari words and the TOTAL word count across all "
-                            f"{len(plan['beats'])} beats is strictly {dur_t_min_w} to {dur_t_max_w} words "
-                            f"(current was {total_words} words; must stay within {dur_min_w}-{dur_max_w} words so speech flows naturally at 1.0x speed). "
-                            f"Keep the hyper-natural human tone, open loops, phonetic Devanagari numbers/acronyms, and closing CTA.\n\n"
-                            + json.dumps(
-                                [{"id": b["id"], "hindi_narration": b["hindi_narration"]} for b in plan["beats"]],
-                                ensure_ascii=False,
-                            )
-                        )
-                        try:
-                            reb = client.interactions.create(
-                                model=model,
-                                input=fix_prompt,
-                                generation_config={"thinking_level": "low"},
-                                response_format={
-                                    "type": "text",
-                                    "mime_type": "application/json",
-                                    "schema": rebalance_schema,
-                                },
-                                timeout=90.0,
-                            )
-                            reb_raw = (reb.output_text or "").strip()
-                            if reb_raw.startswith("```"):
-                                reb_raw = re.sub(
-                                    r"^```(?:json)?\s*|\s*```$", "", reb_raw, flags=re.IGNORECASE | re.DOTALL
-                                ).strip()
-                            reb_obj = json.loads(reb_raw)
-                            by_id = {it["id"]: it["hindi_narration"] for it in reb_obj.get("beats") or [] if it.get("hindi_narration")}
-                            for b in plan["beats"]:
-                                if b["id"] in by_id:
-                                    b["hindi_narration"] = by_id[b["id"]]
-                            new_total = sum(len(str(b.get("hindi_narration", "")).split()) for b in plan["beats"])
-                            print(f"WORD_COUNT_REBALANCED (pass {reb_try + 1}): {new_total} words")
-                        except Exception as rex:
-                            print(f"WORD_REBALANCE_WARN: {rex}")
-                            break
-                    final_words = sum(len(str(b.get("hindi_narration", "")).split()) for b in plan["beats"])
-                    slack_w = max(25, int(round(dur_min_w * 0.16)))
-                    if final_words < dur_min_w - slack_w or final_words > dur_max_w + slack_w:
+                    raw_txt = (interaction.output_text or "").strip()
+                    if raw_txt.startswith("```"):
+                        raw_txt = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw_txt, flags=re.IGNORECASE | re.DOTALL).strip()
+                    plan = json.loads(raw_txt)
+                    beats = plan.get("beats") or []
+                    if len(beats) != profile.target_beats or len({b.get("id") for b in beats if b.get("id")}) != profile.target_beats:
                         raise RuntimeError(
-                            f"Word count remained wildly out of bounds ({final_words} words vs {dur_min_w}-{dur_max_w}) on {model}."
+                            f"Model {model} returned {len(beats)} beat(s) instead of required {profile.target_beats}."
                         )
 
-                print(f"TEXT_MODEL_OK: {model}")
-                return plan
-            except Exception as exc:
-                last_err = exc
-                if _is_fatal_auth_error(exc):
-                    raise RuntimeError(f"Gemini API authentication/key error: {exc}") from exc
-                print(f"TEXT_MODEL_RETRY ({model}): {exc}")
-                time.sleep(2)
+                    if is_short or has_custom_dur:
+                        for reb_try in range(2):
+                            total_words = sum(len(str(b.get("hindi_narration", "")).split()) for b in plan["beats"])
+                            if reb_try == 0:
+                                print(f"WORD_COUNT_INITIAL ({profile.kind}): {total_words} words across {len(plan['beats'])} beats (target {dur_t_min_w}-{dur_t_max_w})")
+                            if dur_min_w <= total_words <= dur_max_w:
+                                break
+                            action_dir = "Condense/trim" if total_words > dur_max_w else "Expand naturally"
+                            fix_prompt = (
+                                f"{action_dir} ONLY the `hindi_narration` of each beat below so EVERY beat is strictly "
+                                f"{per_b_min} to {per_b_max} natural conversational Hindi Devanagari words and the TOTAL word count across all "
+                                f"{len(plan['beats'])} beats is strictly {dur_t_min_w} to {dur_t_max_w} words "
+                                f"(current was {total_words} words; must stay within {dur_min_w}-{dur_max_w} words so speech flows naturally at 1.0x speed). "
+                                f"Keep the hyper-natural human tone, open loops, phonetic Devanagari numbers/acronyms, and closing CTA.\n\n"
+                                + json.dumps(
+                                    [{"id": b["id"], "hindi_narration": b["hindi_narration"]} for b in plan["beats"]],
+                                    ensure_ascii=False,
+                                )
+                            )
+                            try:
+                                reb = kr.get_client(timeout_ms=90_000).interactions.create(
+                                    model=model,
+                                    input=fix_prompt,
+                                    generation_config={"thinking_level": "low"},
+                                    response_format={
+                                        "type": "text",
+                                        "mime_type": "application/json",
+                                        "schema": rebalance_schema,
+                                    },
+                                    timeout=90.0,
+                                )
+                                reb_raw = (reb.output_text or "").strip()
+                                if reb_raw.startswith("```"):
+                                    reb_raw = re.sub(
+                                        r"^```(?:json)?\s*|\s*```$", "", reb_raw, flags=re.IGNORECASE | re.DOTALL
+                                    ).strip()
+                                reb_obj = json.loads(reb_raw)
+                                by_id = {it["id"]: it["hindi_narration"] for it in reb_obj.get("beats") or [] if it.get("hindi_narration")}
+                                for b in plan["beats"]:
+                                    if b["id"] in by_id:
+                                        b["hindi_narration"] = by_id[b["id"]]
+                                new_total = sum(len(str(b.get("hindi_narration", "")).split()) for b in plan["beats"])
+                                print(f"WORD_COUNT_REBALANCED (pass {reb_try + 1}): {new_total} words")
+                            except Exception as rex:
+                                print(f"WORD_REBALANCE_WARN: {rex}")
+                                kr.rotate_on_error(rex, reason=f"rebalance:{model}")
+                                break
+                        final_words = sum(len(str(b.get("hindi_narration", "")).split()) for b in plan["beats"])
+                        slack_w = max(25, int(round(dur_min_w * 0.16)))
+                        if final_words < dur_min_w - slack_w or final_words > dur_max_w + slack_w:
+                            raise RuntimeError(
+                                f"Word count remained wildly out of bounds ({final_words} words vs {dur_min_w}-{dur_max_w}) on {model}."
+                            )
+
+                    print(f"TEXT_MODEL_OK: {model} [{cur_label}]")
+                    return plan
+                except Exception as exc:
+                    last_err = exc
+                    print(f"TEXT_MODEL_RETRY ({model} [{cur_label}]): {exc}")
+                    if kr.count > 1 and kr.is_switchable_error(exc):
+                        kr.rotate_on_error(exc, reason=f"text:{model}")
+                        if key_try + 1 < kr.count:
+                            time.sleep(0.6)
+                            continue
+                    if _is_fatal_auth_error(exc) and kr.count <= 1:
+                        raise RuntimeError(f"Gemini API authentication/key error: {exc}") from exc
+                    time.sleep(2)
+                    break
         if round_idx == 0:
             print("TEXT_MODEL_COOLDOWN: waiting 15s before second fallback pass...")
             time.sleep(15)
@@ -749,8 +758,8 @@ def synthesize_beats(
     for d in (raw_dir, trim_dir, cond_dir):
         d.mkdir(parents=True, exist_ok=True)
 
-    client = _get_genai_client(api_key)
-    exhausted_unary_models: set[str] = set()
+    kr = get_keyring(primary_key=api_key)
+    exhausted_unary_pairs: set[tuple[str, str]] = set()
     remaining_for_live: list[tuple[dict[str, Any], Path, Path, Path]] = []
     beat_files: dict[str, tuple[Path, Path, Path]] = {}
     beat_voice_family: dict[str, str] = {}
@@ -762,34 +771,52 @@ def synthesize_beats(
         cond_wav = cond_dir / f"{bid}.wav"
         beat_files[bid] = (raw_wav, trim_wav, cond_wav)
 
-        avail_unary = [m for m in TTS_UNARY_MODELS if m not in exhausted_unary_models]
-        if not avail_unary:
+        avail_any_unary = any(
+            (lbl, m) not in exhausted_unary_pairs
+            for lbl, _ in kr.slots
+            for m in TTS_UNARY_MODELS
+        )
+        if not avail_any_unary:
             remaining_for_live.append((b, raw_wav, trim_wav, cond_wav))
             continue
 
         ok = False
-        for model in avail_unary:
-            try:
-                print(f"TTS_UNARY_TRY: {bid} via {model}")
-                _unary_tts(client, model, b["hindi_narration"], raw_wav)
-                ok = True
-                beat_voice_family[bid] = "gemini_charon"
-                print(f"TTS_UNARY_OK: {bid} via {model}")
-                time.sleep(1.5)
+        for model in TTS_UNARY_MODELS:
+            for _k in range(max(1, kr.count)):
+                cur_label = kr.current_label()
+                if (cur_label, model) in exhausted_unary_pairs:
+                    if kr.count > 1:
+                        kr.rotate_on_error("model quota exhausted on slot", reason=f"skip_unary:{model}", force=True)
+                        cur_label = kr.current_label()
+                    if (cur_label, model) in exhausted_unary_pairs:
+                        break
+                try:
+                    print(f"TTS_UNARY_TRY: {bid} via {model} [{cur_label}]")
+                    _unary_tts(kr.get_client(timeout_ms=60_000), model, b["hindi_narration"], raw_wav)
+                    ok = True
+                    beat_voice_family[bid] = "gemini_charon"
+                    print(f"TTS_UNARY_OK: {bid} via {model} [{cur_label}]")
+                    time.sleep(1.5)
+                    break
+                except Exception as exc:
+                    msg = str(exc)
+                    low_msg = msg.lower()
+                    print(f"TTS_UNARY_WARN ({bid}, {model} [{cur_label}]): {msg[:240]}")
+                    if _is_fatal_auth_error(exc) or _is_daily_quota_error(exc):
+                        exhausted_unary_pairs.add((cur_label, model))
+                    switched = kr.count > 1 and kr.rotate_on_error(exc, reason=f"tts_unary:{bid}:{model}")
+                    if switched:
+                        time.sleep(0.6)
+                        continue
+                    if _is_fatal_auth_error(exc) and kr.count <= 1:
+                        raise RuntimeError(f"Gemini API authentication/key error in TTS: {exc}") from exc
+                    if "429" in msg or "too_many_requests" in low_msg or "rate limit" in low_msg:
+                        time.sleep(3.5)
+                    else:
+                        time.sleep(1.5)
+                    break
+            if ok:
                 break
-            except Exception as exc:
-                msg = str(exc)
-                low_msg = msg.lower()
-                print(f"TTS_UNARY_WARN ({bid}, {model}): {msg[:240]}")
-                if _is_fatal_auth_error(exc):
-                    raise RuntimeError(f"Gemini API authentication/key error in TTS: {exc}") from exc
-                if _is_daily_quota_error(exc):
-                    exhausted_unary_models.add(model)
-                    continue
-                if "429" in msg or "too_many_requests" in low_msg or "rate limit" in low_msg:
-                    time.sleep(3.5)
-                    continue
-                time.sleep(1.5)
         if not ok:
             remaining_for_live.append((b, raw_wav, trim_wav, cond_wav))
 
@@ -803,18 +830,21 @@ def synthesize_beats(
             done = False
             last_exc: Exception | None = None
             if not use_edge_only:
+                live_attempts = max(2, kr.count)
                 for live_model in TTS_LIVE_MODELS:
-                    for attempt in range(2):
+                    for attempt in range(live_attempts):
+                        cur_label = kr.current_label()
                         try:
-                            asyncio.run(_live_tts_batch(api_key, live_model, batch_payload, voice_name=TTS_VOICE))
+                            asyncio.run(_live_tts_batch(kr.current_key(), live_model, batch_payload, voice_name=TTS_VOICE))
                             for bid_ok, _, _ in batch_payload:
                                 beat_voice_family[bid_ok] = "gemini_charon"
-                            print(f"TTS_LIVE_OK: {[x[0] for x in batch_payload]} via {live_model} ({TTS_VOICE})")
+                            print(f"TTS_LIVE_OK: {[x[0] for x in batch_payload]} via {live_model} ({TTS_VOICE}, {cur_label})")
                             done = True
                             break
                         except Exception as exc:
                             last_exc = exc
-                            print(f"TTS_LIVE_WARN ({live_model}, {TTS_VOICE}, try {attempt + 1}): {str(exc)[:240]}")
+                            print(f"TTS_LIVE_WARN ({live_model}, {TTS_VOICE} [{cur_label}], try {attempt + 1}): {str(exc)[:240]}")
+                            kr.rotate_on_error(exc, reason=f"tts_live:{live_model}")
                             time.sleep(2.0)
                     if done:
                         break
@@ -844,14 +874,14 @@ def synthesize_beats(
             if beat_voice_family.get(bid) == "gemini_charon":
                 for live_model in TTS_LIVE_MODELS:
                     try:
-                        asyncio.run(_live_tts_batch(api_key, live_model, [(bid, b["hindi_narration"], raw_wav)], voice_name=TTS_VOICE))
+                        asyncio.run(_live_tts_batch(kr.current_key(), live_model, [(bid, b["hindi_narration"], raw_wav)], voice_name=TTS_VOICE))
                         dur = _condition_beat_wav(raw_wav, trim_wav, cond_wav)
                         rms_db = _measure_wav_rms_db(cond_wav)
                         if dur >= min_expected and rms_db >= -38.0:
                             retried_live = True
                             break
-                    except Exception:
-                        pass
+                    except Exception as exc_int:
+                        kr.rotate_on_error(exc_int, reason=f"tts_integrity:{bid}")
             if not retried_live:
                 _edge_tts_batch([(bid, b["hindi_narration"], raw_wav)])
                 beat_voice_family[bid] = "edge_madhur"
@@ -928,55 +958,68 @@ def _parse_offset(val: str | float | int | None) -> float:
     return float(str(val).rstrip("s").strip() or "0")
 
 
-def _transcribe_beat(client: genai.Client, trim_wav: Path) -> list[dict[str, Any]]:
-    """Run Gemini Transcribe 1 with word-level timestamps and clean up uploaded file."""
+def _transcribe_beat(
+    client: genai.Client,
+    trim_wav: Path,
+    keyring: GeminiKeyManager | None = None,
+) -> list[dict[str, Any]]:
+    """Run Gemini Transcribe 1 with word-level timestamps and bidirectional key failover."""
     last_err: Exception | None = None
+    key_attempts = max(1, keyring.count) if keyring is not None else 1
     for model in TRANSCRIBE_MODELS:
-        uploaded = None
-        try:
-            uploaded = client.files.upload(file=str(trim_wav))
-            interaction = client.interactions.create(
-                model=model,
-                input=[
-                    {
-                        "type": "audio",
-                        "uri": uploaded.uri,
-                        "mime_type": uploaded.mime_type or "audio/wav",
-                    }
-                ],
-                generation_config={
-                    "transcription_config": {
-                        "mode": {"type": "verbatim", "timestamp_granularities": ["word"]},
-                        "language_codes": ["hi-IN"],
-                    }
-                },
-                timeout=45.0,
-            )
-            words: list[dict[str, Any]] = []
-            for step in getattr(interaction, "steps", None) or []:
-                if getattr(step, "type", None) != "model_output":
-                    continue
-                for content in getattr(step, "content", None) or []:
-                    for ann in getattr(content, "annotations", None) or []:
-                        if getattr(ann, "type", None) == "word_info":
-                            words.append(
-                                {
-                                    "text": getattr(ann, "text", ""),
-                                    "start": _parse_offset(getattr(ann, "start_offset", 0.0)),
-                                    "end": _parse_offset(getattr(ann, "end_offset", 0.0)),
-                                }
-                            )
-            return words
-        except Exception as exc:
-            last_err = exc
-            print(f"TRANSCRIBE_WARN ({trim_wav.name}, {model}): {str(exc)[:220]}")
-            time.sleep(1.0)
-        finally:
-            if uploaded is not None:
-                try:
-                    client.files.delete(name=uploaded.name)
-                except Exception:
-                    pass
+        for key_try in range(key_attempts):
+            active_client = keyring.get_client(timeout_ms=60_000) if keyring is not None else client
+            cur_label = keyring.current_label() if keyring is not None else "DEFAULT"
+            uploaded = None
+            try:
+                uploaded = active_client.files.upload(file=str(trim_wav))
+                interaction = active_client.interactions.create(
+                    model=model,
+                    input=[
+                        {
+                            "type": "audio",
+                            "uri": uploaded.uri,
+                            "mime_type": uploaded.mime_type or "audio/wav",
+                        }
+                    ],
+                    generation_config={
+                        "transcription_config": {
+                            "mode": {"type": "verbatim", "timestamp_granularities": ["word"]},
+                            "language_codes": ["hi-IN"],
+                        }
+                    },
+                    timeout=45.0,
+                )
+                words: list[dict[str, Any]] = []
+                for step in getattr(interaction, "steps", None) or []:
+                    if getattr(step, "type", None) != "model_output":
+                        continue
+                    for content in getattr(step, "content", None) or []:
+                        for ann in getattr(content, "annotations", None) or []:
+                            if getattr(ann, "type", None) == "word_info":
+                                words.append(
+                                    {
+                                        "text": getattr(ann, "text", ""),
+                                        "start": _parse_offset(getattr(ann, "start_offset", 0.0)),
+                                        "end": _parse_offset(getattr(ann, "end_offset", 0.0)),
+                                    }
+                                )
+                return words
+            except Exception as exc:
+                last_err = exc
+                print(f"TRANSCRIBE_WARN ({trim_wav.name}, {model} [{cur_label}]): {str(exc)[:220]}")
+                if keyring is not None and keyring.count > 1 and keyring.rotate_on_error(exc, reason=f"transcribe:{model}"):
+                    if key_try + 1 < key_attempts:
+                        time.sleep(0.5)
+                        continue
+                time.sleep(1.0)
+                break
+            finally:
+                if uploaded is not None:
+                    try:
+                        active_client.files.delete(name=uploaded.name)
+                    except Exception:
+                        pass
     print(f"TRANSCRIBE_FALLBACK ({trim_wav.name}): using proportional timing ({last_err})")
     return []
 
@@ -1161,7 +1204,8 @@ def build_dialogue_and_subtitles(
     skip_transcribe_existing: bool = False,
 ) -> dict[str, Any]:
     """Transcribe beats, verify dialogue completeness, assemble master WAV, and generate rich ASS subtitles."""
-    client = _get_genai_client(api_key)
+    kr = get_keyring(primary_key=api_key)
+    client = kr.get_client(timeout_ms=60_000)
     cond_dir = work_dir / "tts_cond"
 
     lead_pad = 0.45
@@ -1188,7 +1232,7 @@ def build_dialogue_and_subtitles(
             words = list(b["cached_words"])
         else:
             print(f"TRANSCRIBE_TRY: {b['id']}")
-            words = _transcribe_beat(client, Path(b["trim_wav"]))
+            words = _transcribe_beat(client, Path(b["trim_wav"]), keyring=kr)
             print(f"TRANSCRIBE_DONE: {b['id']} words={len(words)}")
 
             # Verify full dialogue coverage — catch clipped ending words or mid-sentence cutoffs
@@ -1209,7 +1253,7 @@ def build_dialogue_and_subtitles(
                             try:
                                 asyncio.run(
                                     _live_tts_batch(
-                                        api_key,
+                                        kr.current_key(),
                                         live_model,
                                         [(b["id"], b["hindi_narration"], Path(b["raw_wav"]))],
                                         voice_name=TTS_VOICE,
@@ -1218,18 +1262,18 @@ def build_dialogue_and_subtitles(
                                 new_dur = _condition_beat_wav(
                                     Path(b["raw_wav"]), Path(b["trim_wav"]), Path(b["cond_wav"])
                                 )
-                                new_words = _transcribe_beat(client, Path(b["trim_wav"]))
+                                new_words = _transcribe_beat(kr.get_client(), Path(b["trim_wav"]), keyring=kr)
                                 if len(new_words) >= max(len(words) + 1, int(len(script_words) * 0.72)):
                                     b["duration"] = new_dur
                                     b["rms_db"] = _measure_wav_rms_db(Path(b["cond_wav"]))
                                     words = new_words
                                     repaired_live = True
                                     break
-                            except Exception:
-                                pass
+                            except Exception as exc_cut:
+                                kr.rotate_on_error(exc_cut, reason=f"cutoff_repair:{b['id']}")
                     if not repaired_live:
                         re_synthesize_beats_fallback([b], [b["id"]])
-                        words = _transcribe_beat(client, Path(b["trim_wav"]))
+                        words = _transcribe_beat(kr.get_client(), Path(b["trim_wav"]), keyring=kr)
                     repaired_dialogue_beats.append(b["id"])
                     print(f"DIALOGUE_REPAIRED ({b['id']}): words={len(words)}, dur={b['duration']:.2f}s")
             b["cached_words"] = words

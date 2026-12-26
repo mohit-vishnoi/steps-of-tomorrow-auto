@@ -760,6 +760,7 @@ function handleWebPortalApi_(payload) {
     }
     var allowedKeys = [
       "GEMINI_API_KEY",
+      "GEMINI_API_KEY_BACKUP",
       "YT_CLIENT_ID",
       "YT_CLIENT_SECRET",
       "YT_REFRESH_TOKEN",
@@ -892,6 +893,22 @@ function handleWebPortalApi_(payload) {
     var savedPrefs = savePortalPrefs_(sess.email, payload.prefs || {});
     invalidateStudioCaches_();
     return { ok: true, portal_prefs: savedPrefs };
+  }
+
+  if (action === "save_backup_gemini_key") {
+    var bkVal = String(payload.backup_gemini_key || "").trim();
+    var bkProps = PropertiesService.getScriptProperties();
+    if (payload.clear || !bkVal) {
+      bkProps.deleteProperty("GEMINI_API_KEY_BACKUP");
+      if ((bkProps.getProperty("GEMINI_ACTIVE_SLOT") || "") === "BACKUP") {
+        bkProps.setProperty("GEMINI_ACTIVE_SLOT", "MAIN");
+      }
+      try { CacheService.getScriptCache().put("gemini_active_slot", "MAIN", 21600); } catch (e) {}
+    } else {
+      bkProps.setProperty("GEMINI_API_KEY_BACKUP", bkVal);
+    }
+    invalidateStudioCaches_();
+    return { ok: true, config_status: getConfigStatusMap_() };
   }
 
   if (action === "delete_test_video") {
@@ -1134,17 +1151,22 @@ function getConfigStatusMap_() {
   var props = PropertiesService.getScriptProperties();
   var keys = [
     "GEMINI_API_KEY",
+    "GEMINI_API_KEY_BACKUP",
     "YT_CLIENT_ID",
     "YT_CLIENT_SECRET",
     "YT_REFRESH_TOKEN",
     "TELEGRAM_BOT_TOKEN",
     "ALLOWED_CHAT_ID",
     "GH_PAT",
-    "OWNER_EMAIL"
+    "GITHUB_REPO"
   ];
   var out = {};
   keys.forEach(function (k) {
-    out[k] = Boolean((props.getProperty(k) || "").trim());
+    if (k === "GITHUB_REPO") {
+      out[k] = Boolean((props.getProperty(k) || DEFAULT_GITHUB_REPO).trim());
+    } else {
+      out[k] = Boolean((props.getProperty(k) || "").trim());
+    }
   });
   return out;
 }
@@ -1276,11 +1298,51 @@ function recordTgDebug_(entry) {
   } catch (e) {}
 }
 
+function getGeminiKeyPool_() {
+  var props = PropertiesService.getScriptProperties();
+  var kMain = (props.getProperty("GEMINI_API_KEY") || "").trim();
+  var kBak = (props.getProperty("GEMINI_API_KEY_BACKUP") || "").trim();
+  var list = [];
+  if (kMain) list.push({ slot: "MAIN", key: kMain });
+  if (kBak && kBak !== kMain) list.push({ slot: "BACKUP", key: kBak });
+  if (list.length <= 1) return list;
+  var savedSlot = "";
+  try { savedSlot = String(CacheService.getScriptCache().get("gemini_active_slot") || "").trim(); } catch (e) {}
+  if (!savedSlot) savedSlot = String(props.getProperty("GEMINI_ACTIVE_SLOT") || "MAIN").trim();
+  if (savedSlot === "BACKUP") {
+    return [list[1], list[0]];
+  }
+  return list;
+}
+
+function persistGeminiActiveSlot_(slot) {
+  var clean = slot === "BACKUP" ? "BACKUP" : "MAIN";
+  try { CacheService.getScriptCache().put("gemini_active_slot", clean, 21600); } catch (e) {}
+  try { PropertiesService.getScriptProperties().setProperty("GEMINI_ACTIVE_SLOT", clean); } catch (e) {}
+}
+
+function isGeminiKeyOrQuotaErr_(errText) {
+  var low = String(errText || "").toLowerCase();
+  return (
+    low.indexOf("429") !== -1 ||
+    low.indexOf("resource_exhausted") !== -1 ||
+    low.indexOf("quota") !== -1 ||
+    low.indexOf("rate") !== -1 ||
+    low.indexOf("limit") !== -1 ||
+    low.indexOf("api_key_invalid") !== -1 ||
+    low.indexOf("api key not valid") !== -1 ||
+    low.indexOf("permission_denied") !== -1 ||
+    low.indexOf("401") !== -1 ||
+    low.indexOf("403") !== -1 ||
+    low.indexOf("503") !== -1 ||
+    low.indexOf("unavailable") !== -1
+  );
+}
+
 function transcribeTelegramAudio_(token, fileId, mimeType) {
   try {
-    var props = PropertiesService.getScriptProperties();
-    var apiKey = (props.getProperty("GEMINI_API_KEY") || "").trim();
-    if (!apiKey || !fileId) return "";
+    var pool = getGeminiKeyPool_();
+    if (!pool.length || !fileId) return "";
     var infoResp = UrlFetchApp.fetch(
       "https://api.telegram.org/bot" + token + "/getFile?file_id=" + encodeURIComponent(fileId),
       { muteHttpExceptions: true }
@@ -1294,32 +1356,51 @@ function transcribeTelegramAudio_(token, fileId, mimeType) {
     if (binResp.getResponseCode() !== 200) return "";
     var b64 = Utilities.base64Encode(binResp.getBlob().getBytes());
     for (var i = 0; i < GEMINI_TEXT_MODELS.length; i++) {
-      try {
-        var gResp = UrlFetchApp.fetch(
-          "https://generativelanguage.googleapis.com/v1beta/models/" + GEMINI_TEXT_MODELS[i] + ":generateContent",
-          {
-            method: "post",
-            headers: { "x-goog-api-key": apiKey },
-            contentType: "application/json",
-            payload: JSON.stringify({
-              contents: [{
-                parts: [
-                  { inlineData: { mimeType: mimeType || "audio/ogg", data: b64 } },
-                  { text: "Transcribe this Hindi/English/Hinglish voice message accurately word for word. Return only the spoken words." }
-                ]
-              }]
-            }),
-            muteHttpExceptions: true
+      for (var kIdx = 0; kIdx < pool.length; kIdx++) {
+        var entry = pool[kIdx];
+        try {
+          var gResp = UrlFetchApp.fetch(
+            "https://generativelanguage.googleapis.com/v1beta/models/" + GEMINI_TEXT_MODELS[i] + ":generateContent",
+            {
+              method: "post",
+              headers: { "x-goog-api-key": entry.key },
+              contentType: "application/json",
+              payload: JSON.stringify({
+                contents: [{
+                  parts: [
+                    { inlineData: { mimeType: mimeType || "audio/ogg", data: b64 } },
+                    { text: "Transcribe this Hindi/English/Hinglish voice message accurately word for word. Return only the spoken words." }
+                  ]
+                }]
+              }),
+              muteHttpExceptions: true
+            }
+          );
+          if (gResp.getResponseCode() >= 200 && gResp.getResponseCode() < 300) {
+            var gJson = JSON.parse(gResp.getContentText());
+            var cand = (gJson.candidates && gJson.candidates[0] && gJson.candidates[0].content && gJson.candidates[0].content.parts) || [];
+            var txt = cand.map(function (p) { return p.text || ""; }).join(" ").trim();
+            if (txt) {
+              persistGeminiActiveSlot_(entry.slot);
+              return txt;
+            }
           }
-        );
-        if (gResp.getResponseCode() >= 200 && gResp.getResponseCode() < 300) {
-          var gJson = JSON.parse(gResp.getContentText());
-          var cand = (gJson.candidates && gJson.candidates[0] && gJson.candidates[0].content && gJson.candidates[0].content.parts) || [];
-          var txt = cand.map(function (p) { return p.text || ""; }).join(" ").trim();
-          if (txt) return txt;
+          var errBody = gResp.getContentText().slice(0, 200);
+          if (pool.length > 1 && isGeminiKeyOrQuotaErr_("HTTP " + gResp.getResponseCode() + " " + errBody)) {
+            var nextEntry = pool[(kIdx + 1) % pool.length];
+            console.log("GEMINI_KEY_SWITCH (transcribe): " + entry.slot + " -> " + nextEntry.slot);
+            persistGeminiActiveSlot_(nextEntry.slot);
+            continue;
+          }
+          break;
+        } catch (e) {
+          if (isUrlFetchQuotaError_(e)) return "";
+          if (pool.length > 1 && isGeminiKeyOrQuotaErr_(String(e))) {
+            persistGeminiActiveSlot_(pool[(kIdx + 1) % pool.length].slot);
+            continue;
+          }
+          break;
         }
-      } catch (e) {
-        if (isUrlFetchQuotaError_(e)) break;
       }
     }
   } catch (err) {
@@ -1611,9 +1692,8 @@ function getAssistantTools_() {
 }
 
 function askGeminiResearchAgent_(question, previousInteractionId) {
-  var props = PropertiesService.getScriptProperties();
-  var apiKey = (props.getProperty("GEMINI_API_KEY") || "").trim();
-  if (!apiKey) throw new Error("GEMINI_API_KEY is missing in Script Properties.");
+  var pool = getGeminiKeyPool_();
+  if (!pool.length) throw new Error("GEMINI_API_KEY is missing in Script Properties.");
 
   var nowIst = Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd HH:mm 'IST' (EEEE)");
   var sysInst =
@@ -1640,61 +1720,74 @@ function askGeminiResearchAgent_(question, previousInteractionId) {
 
   for (var mIdx = 0; mIdx < GEMINI_TEXT_MODELS.length; mIdx++) {
     var model = GEMINI_TEXT_MODELS[mIdx];
-    var toolsUsed = [];
-    try {
-      var body = {
-        model: model,
-        input: question,
-        system_instruction: sysInst,
-        tools: tools,
-        generation_config: { thinking_level: "medium" }
-      };
-      if (prevId) {
-        body.previous_interaction_id = prevId;
-      }
-
-      var data = callGeminiInteractions_(apiKey, body);
-      for (var round = 0; round < 7; round++) {
-        var calls = extractFunctionCalls_(data);
-        if (calls.length === 0) break;
-
-        var toolResults = [];
-        for (var c = 0; c < calls.length; c++) {
-          var fc = calls[c];
-          toolsUsed.push(fc.name);
-          var out = dispatchTool_(fc.name, fc.arguments || {}, question);
-          toolResults.push({
-            type: "function_result",
-            name: fc.name,
-            call_id: fc.id,
-            result: [{ type: "text", text: JSON.stringify(out) }]
-          });
-        }
-        data = callGeminiInteractions_(apiKey, {
+    for (var kIdx = 0; kIdx < pool.length; kIdx++) {
+      var slotObj = pool[kIdx];
+      var toolsUsed = [];
+      try {
+        var body = {
           model: model,
-          input: toolResults,
+          input: question,
           system_instruction: sysInst,
           tools: tools,
-          previous_interaction_id: data.id,
           generation_config: { thinking_level: "medium" }
-        });
-      }
+        };
+        if (prevId) {
+          body.previous_interaction_id = prevId;
+        }
 
-      var answerTxt = stripEmojis_(extractFinalText_(data)).trim();
-      if (!answerTxt) throw new Error("Empty model answer from " + model);
-      return {
-        answer: answerTxt,
-        model: model,
-        interactionId: data.id || "",
-        toolsUsed: toolsUsed
-      };
-    } catch (err) {
-      lastErr = String(err);
-      if (isUrlFetchQuotaError_(lastErr)) {
-        throw new Error("URLFETCH_QUOTA_EXCEEDED: " + lastErr);
-      }
-      if (prevId && lastErr.toLowerCase().indexOf("interaction") !== -1) {
-        prevId = "";
+        var data = callGeminiInteractions_(slotObj.key, body);
+        for (var round = 0; round < 7; round++) {
+          var calls = extractFunctionCalls_(data);
+          if (calls.length === 0) break;
+
+          var toolResults = [];
+          for (var c = 0; c < calls.length; c++) {
+            var fc = calls[c];
+            toolsUsed.push(fc.name);
+            var out = dispatchTool_(fc.name, fc.arguments || {}, question);
+            toolResults.push({
+              type: "function_result",
+              name: fc.name,
+              call_id: fc.id,
+              result: [{ type: "text", text: JSON.stringify(out) }]
+            });
+          }
+          data = callGeminiInteractions_(slotObj.key, {
+            model: model,
+            input: toolResults,
+            system_instruction: sysInst,
+            tools: tools,
+            previous_interaction_id: data.id,
+            generation_config: { thinking_level: "medium" }
+          });
+        }
+
+        var answerTxt = stripEmojis_(extractFinalText_(data)).trim();
+        if (!answerTxt) throw new Error("Empty model answer from " + model);
+        persistGeminiActiveSlot_(slotObj.slot);
+        return {
+          answer: answerTxt,
+          model: model,
+          keySlot: slotObj.slot,
+          interactionId: data.id || "",
+          toolsUsed: toolsUsed
+        };
+      } catch (err) {
+        lastErr = String(err);
+        if (isUrlFetchQuotaError_(lastErr)) {
+          throw new Error("URLFETCH_QUOTA_EXCEEDED: " + lastErr);
+        }
+        if (prevId && lastErr.toLowerCase().indexOf("interaction") !== -1) {
+          prevId = "";
+        }
+        if (pool.length > 1 && isGeminiKeyOrQuotaErr_(lastErr)) {
+          var altObj = pool[(kIdx + 1) % pool.length];
+          console.log("GEMINI_KEY_SWITCH (agent): " + slotObj.slot + " -> " + altObj.slot + " | " + lastErr.slice(0, 120));
+          persistGeminiActiveSlot_(altObj.slot);
+          prevId = "";
+          continue;
+        }
+        break;
       }
     }
   }

@@ -14,6 +14,7 @@ from typing import Any
 from google import genai
 
 from .config import ROOT_DIR, TEXT_MODELS
+from .gemini_keyring import configure_keyring
 from .notifier import format_failure_message, send_notifications
 
 AUTOMATION_DIR = (ROOT_DIR / "automation").resolve()
@@ -256,8 +257,11 @@ def main() -> int:
         _write_summary(f"### Self-Heal Guard Triggered\n- {msg}")
         return 2
 
-    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
-    if not api_key:
+    kr = configure_keyring(
+        os.environ.get("GEMINI_API_KEY", ""),
+        os.environ.get("GEMINI_API_KEY_BACKUP", ""),
+    )
+    if not kr.has_any:
         print("SELF_HEAL_NO_KEY: retrying once in case of transient runner glitch.")
         return 0
 
@@ -279,28 +283,32 @@ CODE SNIPPETS:
 {snippet_block}
 """
 
-    client = genai.Client(
-        api_key=api_key,
-        http_options={"api_version": "v1beta", "timeout": 60_000, "retry_options": {"attempts": 1}},
-    )
     decision: dict[str, Any] | None = None
     for model in TEXT_MODELS:
-        try:
-            res = client.interactions.create(
-                model=model,
-                input=prompt,
-                generation_config={"thinking_level": "low"},
-                response_format={"type": "text", "mime_type": "application/json", "schema": HEAL_SCHEMA},
-                timeout=60.0,
-            )
-            raw_txt = (res.output_text or "").strip()
-            if raw_txt.startswith("```"):
-                raw_txt = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw_txt, flags=re.IGNORECASE | re.DOTALL).strip()
-            decision = json.loads(raw_txt)
-            print(f"SELF_HEAL_DIAGNOSIS ({model}): {decision.get('diagnosis_hi', '')}")
+        for key_try in range(max(1, kr.count)):
+            cur_label = kr.current_label()
+            try:
+                client = kr.get_client(timeout_ms=60_000)
+                res = client.interactions.create(
+                    model=model,
+                    input=prompt,
+                    generation_config={"thinking_level": "low"},
+                    response_format={"type": "text", "mime_type": "application/json", "schema": HEAL_SCHEMA},
+                    timeout=60.0,
+                )
+                raw_txt = (res.output_text or "").strip()
+                if raw_txt.startswith("```"):
+                    raw_txt = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw_txt, flags=re.IGNORECASE | re.DOTALL).strip()
+                decision = json.loads(raw_txt)
+                print(f"SELF_HEAL_DIAGNOSIS ({model} [{cur_label}]): {decision.get('diagnosis_hi', '')}")
+                break
+            except Exception as exc:
+                print(f"SELF_HEAL_MODEL_WARN ({model} [{cur_label}]): {exc}")
+                if kr.count > 1 and kr.rotate_on_error(exc, reason=f"self_heal:{model}") and key_try + 1 < kr.count:
+                    continue
+                break
+        if decision is not None:
             break
-        except Exception as exc:
-            print(f"SELF_HEAL_MODEL_WARN ({model}): {exc}")
 
     if not decision:
         print("SELF_HEAL_FALLBACK: Gemini diagnosis unavailable; allowing safe transient retry.")
