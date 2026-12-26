@@ -732,7 +732,8 @@ def _tool_delete_test_video(params: dict[str, Any]) -> dict[str, Any]:
                 except Exception:
                     pass
 
-    headers = _github_headers(require_auth=True)
+    raw_headers = _github_headers()
+    headers = raw_headers if "Authorization" in raw_headers else {}
     repo = os.environ.get("GITHUB_REPOSITORY", GITHUB_REPO_DEFAULT).strip() or GITHUB_REPO_DEFAULT
     if headers:
         asset_ids_to_del: set[str] = set()
