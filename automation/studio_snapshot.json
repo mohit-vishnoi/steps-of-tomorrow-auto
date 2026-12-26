@@ -1,0 +1,1861 @@
+{
+  "ok": true,
+  "snapshot_source": "github_actions_sync",
+  "synced_at_ist": "26 Dec 2026, 15:28:46 IST",
+  "synced_epoch_ms": 1798279126575,
+  "channel": {
+    "id": "UCY5eQAkGQFKhR6SldB_oNng",
+    "title": "Steps of Tomorrow",
+    "custom_url": "@stepsoftomorrow",
+    "subscribers": 34,
+    "total_views": 4480,
+    "video_count": 13
+  },
+  "schedule_decision": {
+    "today_ist": "2026-12-26",
+    "weekday": "Saturday",
+    "is_sunday": false,
+    "today_covered_completely": true,
+    "will_produce_today": false,
+    "formats_needed_today": [],
+    "today_videos": [
+      {
+        "video_id": "LnQ2h32FTQ0",
+        "url": "https://youtu.be/LnQ2h32FTQ0",
+        "title": "क्या AI अंतरिक्ष का अगला पायलट होगा? #Shorts",
+        "format": "short",
+        "mode": "published_today",
+        "publish_ist": "2026-12-26 00:16 IST"
+      },
+      {
+        "video_id": "GQeZ-J7ZFjo",
+        "url": "https://youtu.be/GQeZ-J7ZFjo",
+        "title": "क्या White Hole सच में होते हैं? ब्लैक होल का उल्टा दानव! #Shorts #WhiteHole #SpaceHindi",
+        "format": "short",
+        "mode": "scheduled",
+        "publish_ist": "2026-12-26 18:00 IST"
+      }
+    ],
+    "scheduled_until": "2027-01-03",
+    "upcoming_scheduled_videos": [
+      {
+        "video_id": "GQeZ-J7ZFjo",
+        "url": "https://youtu.be/GQeZ-J7ZFjo",
+        "title": "क्या White Hole सच में होते हैं? ब्लैक होल का उल्टा दानव! #Shorts #WhiteHole #SpaceHindi",
+        "format": "short",
+        "mode": "scheduled",
+        "publish_ist": "2026-12-26 18:00 IST"
+      },
+      {
+        "video_id": "X5jVhNmuVa4",
+        "url": "https://youtu.be/X5jVhNmuVa4",
+        "title": "क्या Time Travel सच में संभव है? आइंस्टीन का चौंकाने वाला सच! #Shorts #TimeTravel #SpaceHindi",
+        "format": "short",
+        "mode": "scheduled",
+        "publish_ist": "2026-12-27 19:00 IST"
+      },
+      {
+        "video_id": "RPudyOBIvCE",
+        "url": "https://youtu.be/RPudyOBIvCE",
+        "title": "सूरज को छूकर ज़िंदा लौट आया ये Spacecraft! 6,92,000 km/h की रफ़्तार! #Shorts #ParkerSolarProbe",
+        "format": "short",
+        "mode": "scheduled",
+        "publish_ist": "2026-12-28 18:30 IST"
+      },
+      {
+        "video_id": "vN6Kb2J6z-Y",
+        "url": "https://youtu.be/vN6Kb2J6z-Y",
+        "title": "5 मिनट में 10 Septillion साल का हिसाब! Quantum Computer का रहस्य! #Shorts #QuantumComputing",
+        "format": "short",
+        "mode": "scheduled",
+        "publish_ist": "2026-12-29 18:00 IST"
+      },
+      {
+        "video_id": "0EP3y-AtmRA",
+        "url": "https://youtu.be/0EP3y-AtmRA",
+        "title": "प्यासे कौवे ने खुद पानी क्यों नहीं पिया? अनसुना सच! #Shorts #HindiStory",
+        "format": "short",
+        "mode": "scheduled",
+        "publish_ist": "2026-12-30 18:30 IST"
+      },
+      {
+        "video_id": "GhE7ekL01MY",
+        "url": "https://youtu.be/GhE7ekL01MY",
+        "title": "ब्रह्मांड कैसे बना? | Big Bang Theory संपूर्ण डॉक्यूमेंट्री (23.2 Min) — 0 से अनंत",
+        "format": "long",
+        "mode": "scheduled",
+        "publish_ist": "2026-12-31 12:00 IST"
+      },
+      {
+        "video_id": "ef_FLe2SkQA",
+        "url": "https://youtu.be/ef_FLe2SkQA",
+        "title": "ब्रह्मांड कैसे बना? | Big Bang Theory की असली कहानी 13.8 अरब साल पहले #Shorts",
+        "format": "short",
+        "mode": "scheduled",
+        "publish_ist": "2026-12-31 16:30 IST"
+      },
+      {
+        "video_id": "9RdyPRlRTkA",
+        "url": "https://youtu.be/9RdyPRlRTkA",
+        "title": "मंगल ग्रह के असली वैज्ञानिक रहस्य: क्या यहाँ जीवन था? #Shorts",
+        "format": "short",
+        "mode": "scheduled",
+        "publish_ist": "2027-01-01 18:15 IST"
+      },
+      {
+        "video_id": "8uFX3__D0bA",
+        "url": "https://youtu.be/8uFX3__D0bA",
+        "title": "काँच की बारिश और हीरे का ग्रह! | अंतरिक्ष के 4 सबसे डरावने ग्रह #Shorts",
+        "format": "short",
+        "mode": "scheduled",
+        "publish_ist": "2027-01-02 18:15 IST"
+      },
+      {
+        "video_id": "04LyXTcwN1k",
+        "url": "https://youtu.be/04LyXTcwN1k",
+        "title": "1 चम्मच = माउंट एवरेस्ट से भारी! | Neutron Star का डरावना सच #Shorts",
+        "format": "short",
+        "mode": "scheduled",
+        "publish_ist": "2027-01-03 18:15 IST"
+      }
+    ]
+  },
+  "analytics": {
+    "available": true,
+    "period_days": 28,
+    "end_date": "2026-12-26",
+    "summary_28d": {
+      "views": 3014,
+      "estimatedMinutesWatched": 3484,
+      "averageViewDuration": 102,
+      "averageViewPercentage": 49.54,
+      "subscribersGained": 23,
+      "subscribersLost": 2,
+      "likes": 92,
+      "comments": 1,
+      "shares": 7
+    },
+    "summary_7d": {
+      "views": 3014,
+      "estimatedMinutesWatched": 3484,
+      "averageViewDuration": 102,
+      "averageViewPercentage": 49.54,
+      "subscribersGained": 23,
+      "subscribersLost": 2,
+      "likes": 92,
+      "comments": 1,
+      "shares": 7
+    },
+    "daily_trend": [
+      {
+        "day": "2026-12-19",
+        "views": 45,
+        "estimatedMinutesWatched": 49,
+        "averageViewDuration": 74,
+        "averageViewPercentage": 12.67,
+        "subscribersGained": 5
+      },
+      {
+        "day": "2026-12-20",
+        "views": 72,
+        "estimatedMinutesWatched": 64,
+        "averageViewDuration": 68,
+        "averageViewPercentage": 25.4,
+        "subscribersGained": 0
+      },
+      {
+        "day": "2026-12-21",
+        "views": 1088,
+        "estimatedMinutesWatched": 1241,
+        "averageViewDuration": 99,
+        "averageViewPercentage": 51.06,
+        "subscribersGained": 7
+      },
+      {
+        "day": "2026-12-22",
+        "views": 585,
+        "estimatedMinutesWatched": 565,
+        "averageViewDuration": 89,
+        "averageViewPercentage": 41.94,
+        "subscribersGained": 5
+      },
+      {
+        "day": "2026-12-23",
+        "views": 1224,
+        "estimatedMinutesWatched": 1562,
+        "averageViewDuration": 113,
+        "averageViewPercentage": 59.85,
+        "subscribersGained": 6
+      }
+    ],
+    "top_videos": [
+      {
+        "video": "rJoC3AeOJ6w",
+        "views": 1140,
+        "estimatedMinutesWatched": 1454,
+        "averageViewDuration": 114,
+        "averageViewPercentage": 67.55,
+        "subscribersGained": 5,
+        "likes": 21,
+        "comments": 0
+      },
+      {
+        "video": "g9sX0E1_otM",
+        "views": 1076,
+        "estimatedMinutesWatched": 1241,
+        "averageViewDuration": 100,
+        "averageViewPercentage": 58.47,
+        "subscribersGained": 5,
+        "likes": 24,
+        "comments": 1
+      },
+      {
+        "video": "cujsOO4vdLA",
+        "views": 570,
+        "estimatedMinutesWatched": 533,
+        "averageViewDuration": 84,
+        "averageViewPercentage": 49.95,
+        "subscribersGained": 5,
+        "likes": 27,
+        "comments": 0
+      },
+      {
+        "video": "1ghsWMGRP64",
+        "views": 38,
+        "estimatedMinutesWatched": 53,
+        "averageViewDuration": 187,
+        "averageViewPercentage": 11.37,
+        "subscribersGained": 2,
+        "likes": 4,
+        "comments": 0
+      },
+      {
+        "video": "N3um0J2ApIc",
+        "views": 50,
+        "estimatedMinutesWatched": 51,
+        "averageViewDuration": 81,
+        "averageViewPercentage": 10.89,
+        "subscribersGained": 4,
+        "likes": 6,
+        "comments": 0
+      },
+      {
+        "video": "MLZAqDL0PB8",
+        "views": 50,
+        "estimatedMinutesWatched": 46,
+        "averageViewDuration": 85,
+        "averageViewPercentage": 52.35999999999999,
+        "subscribersGained": 0,
+        "likes": 2,
+        "comments": 0
+      },
+      {
+        "video": "nMsfI07UuY0",
+        "views": 14,
+        "estimatedMinutesWatched": 38,
+        "averageViewDuration": 193,
+        "averageViewPercentage": 14.64,
+        "subscribersGained": 0,
+        "likes": 1,
+        "comments": 0
+      },
+      {
+        "video": "8K6U5IfCb2I",
+        "views": 44,
+        "estimatedMinutesWatched": 26,
+        "averageViewDuration": 38,
+        "averageViewPercentage": 13.91,
+        "subscribersGained": 1,
+        "likes": 4,
+        "comments": 0
+      },
+      {
+        "video": "DEWK9judq3M",
+        "views": 6,
+        "estimatedMinutesWatched": 16,
+        "averageViewDuration": 245,
+        "averageViewPercentage": 14.74,
+        "subscribersGained": 0,
+        "likes": 1,
+        "comments": 0
+      },
+      {
+        "video": "_9Oko4znrRo",
+        "views": 13,
+        "estimatedMinutesWatched": 10,
+        "averageViewDuration": 104,
+        "averageViewPercentage": 16.27,
+        "subscribersGained": 0,
+        "likes": 2,
+        "comments": 0
+      }
+    ],
+    "traffic_sources": [
+      {
+        "insightTrafficSourceType": "SHORTS",
+        "views": 2735,
+        "estimatedMinutesWatched": 3209
+      },
+      {
+        "insightTrafficSourceType": "SUBSCRIBER",
+        "views": 85,
+        "estimatedMinutesWatched": 66
+      },
+      {
+        "insightTrafficSourceType": "YT_SEARCH",
+        "views": 55,
+        "estimatedMinutesWatched": 32
+      },
+      {
+        "insightTrafficSourceType": "YT_CHANNEL",
+        "views": 41,
+        "estimatedMinutesWatched": 23
+      },
+      {
+        "insightTrafficSourceType": "RELATED_VIDEO",
+        "views": 40,
+        "estimatedMinutesWatched": 26
+      },
+      {
+        "insightTrafficSourceType": "EXT_URL",
+        "views": 36,
+        "estimatedMinutesWatched": 90
+      },
+      {
+        "insightTrafficSourceType": "NO_LINK_OTHER",
+        "views": 14,
+        "estimatedMinutesWatched": 28
+      },
+      {
+        "insightTrafficSourceType": "YT_OTHER_PAGE",
+        "views": 7,
+        "estimatedMinutesWatched": 8
+      }
+    ]
+  },
+  "analytics_breakdowns": {
+    "7": {
+      "ok": true,
+      "period_days": 7,
+      "analytics": {
+        "available": true,
+        "period_days": 7,
+        "end_date": "2026-12-26",
+        "summary_28d": {
+          "views": 3014,
+          "estimatedMinutesWatched": 3484,
+          "averageViewDuration": 102,
+          "averageViewPercentage": 49.54,
+          "subscribersGained": 23,
+          "subscribersLost": 2,
+          "likes": 92,
+          "comments": 1,
+          "shares": 7
+        },
+        "summary_7d": {
+          "views": 3014,
+          "estimatedMinutesWatched": 3484,
+          "averageViewDuration": 102,
+          "averageViewPercentage": 49.54,
+          "subscribersGained": 23,
+          "subscribersLost": 2,
+          "likes": 92,
+          "comments": 1,
+          "shares": 7
+        },
+        "daily_trend": [
+          {
+            "day": "2026-12-19",
+            "views": 45,
+            "estimatedMinutesWatched": 49,
+            "averageViewDuration": 74,
+            "averageViewPercentage": 12.67,
+            "subscribersGained": 5
+          },
+          {
+            "day": "2026-12-20",
+            "views": 72,
+            "estimatedMinutesWatched": 64,
+            "averageViewDuration": 68,
+            "averageViewPercentage": 25.4,
+            "subscribersGained": 0
+          },
+          {
+            "day": "2026-12-21",
+            "views": 1088,
+            "estimatedMinutesWatched": 1241,
+            "averageViewDuration": 99,
+            "averageViewPercentage": 51.06,
+            "subscribersGained": 7
+          },
+          {
+            "day": "2026-12-22",
+            "views": 585,
+            "estimatedMinutesWatched": 565,
+            "averageViewDuration": 89,
+            "averageViewPercentage": 41.94,
+            "subscribersGained": 5
+          },
+          {
+            "day": "2026-12-23",
+            "views": 1224,
+            "estimatedMinutesWatched": 1562,
+            "averageViewDuration": 113,
+            "averageViewPercentage": 59.85,
+            "subscribersGained": 6
+          }
+        ],
+        "top_videos": [
+          {
+            "video": "rJoC3AeOJ6w",
+            "views": 1140,
+            "estimatedMinutesWatched": 1454,
+            "averageViewDuration": 114,
+            "averageViewPercentage": 67.55,
+            "subscribersGained": 5,
+            "likes": 21,
+            "comments": 0
+          },
+          {
+            "video": "g9sX0E1_otM",
+            "views": 1076,
+            "estimatedMinutesWatched": 1241,
+            "averageViewDuration": 100,
+            "averageViewPercentage": 58.47,
+            "subscribersGained": 5,
+            "likes": 24,
+            "comments": 1
+          },
+          {
+            "video": "cujsOO4vdLA",
+            "views": 570,
+            "estimatedMinutesWatched": 533,
+            "averageViewDuration": 84,
+            "averageViewPercentage": 49.95,
+            "subscribersGained": 5,
+            "likes": 27,
+            "comments": 0
+          },
+          {
+            "video": "1ghsWMGRP64",
+            "views": 38,
+            "estimatedMinutesWatched": 53,
+            "averageViewDuration": 187,
+            "averageViewPercentage": 11.37,
+            "subscribersGained": 2,
+            "likes": 4,
+            "comments": 0
+          },
+          {
+            "video": "N3um0J2ApIc",
+            "views": 50,
+            "estimatedMinutesWatched": 51,
+            "averageViewDuration": 81,
+            "averageViewPercentage": 10.89,
+            "subscribersGained": 4,
+            "likes": 6,
+            "comments": 0
+          },
+          {
+            "video": "MLZAqDL0PB8",
+            "views": 50,
+            "estimatedMinutesWatched": 46,
+            "averageViewDuration": 85,
+            "averageViewPercentage": 52.35999999999999,
+            "subscribersGained": 0,
+            "likes": 2,
+            "comments": 0
+          },
+          {
+            "video": "nMsfI07UuY0",
+            "views": 14,
+            "estimatedMinutesWatched": 38,
+            "averageViewDuration": 193,
+            "averageViewPercentage": 14.64,
+            "subscribersGained": 0,
+            "likes": 1,
+            "comments": 0
+          },
+          {
+            "video": "8K6U5IfCb2I",
+            "views": 44,
+            "estimatedMinutesWatched": 26,
+            "averageViewDuration": 38,
+            "averageViewPercentage": 13.91,
+            "subscribersGained": 1,
+            "likes": 4,
+            "comments": 0
+          },
+          {
+            "video": "DEWK9judq3M",
+            "views": 6,
+            "estimatedMinutesWatched": 16,
+            "averageViewDuration": 245,
+            "averageViewPercentage": 14.74,
+            "subscribersGained": 0,
+            "likes": 1,
+            "comments": 0
+          },
+          {
+            "video": "_9Oko4znrRo",
+            "views": 13,
+            "estimatedMinutesWatched": 10,
+            "averageViewDuration": 104,
+            "averageViewPercentage": 16.27,
+            "subscribersGained": 0,
+            "likes": 2,
+            "comments": 0
+          }
+        ],
+        "traffic_sources": [
+          {
+            "insightTrafficSourceType": "SHORTS",
+            "views": 2735,
+            "estimatedMinutesWatched": 3209
+          },
+          {
+            "insightTrafficSourceType": "SUBSCRIBER",
+            "views": 85,
+            "estimatedMinutesWatched": 66
+          },
+          {
+            "insightTrafficSourceType": "YT_SEARCH",
+            "views": 55,
+            "estimatedMinutesWatched": 32
+          },
+          {
+            "insightTrafficSourceType": "YT_CHANNEL",
+            "views": 41,
+            "estimatedMinutesWatched": 23
+          },
+          {
+            "insightTrafficSourceType": "RELATED_VIDEO",
+            "views": 40,
+            "estimatedMinutesWatched": 26
+          },
+          {
+            "insightTrafficSourceType": "EXT_URL",
+            "views": 36,
+            "estimatedMinutesWatched": 90
+          },
+          {
+            "insightTrafficSourceType": "NO_LINK_OTHER",
+            "views": 14,
+            "estimatedMinutesWatched": 28
+          },
+          {
+            "insightTrafficSourceType": "YT_OTHER_PAGE",
+            "views": 7,
+            "estimatedMinutesWatched": 8
+          }
+        ]
+      },
+      "traffic_sources": [
+        {
+          "insightTrafficSourceType": "SHORTS",
+          "views": 2735,
+          "estimatedMinutesWatched": 3209
+        },
+        {
+          "insightTrafficSourceType": "SUBSCRIBER",
+          "views": 85,
+          "estimatedMinutesWatched": 66
+        },
+        {
+          "insightTrafficSourceType": "YT_SEARCH",
+          "views": 55,
+          "estimatedMinutesWatched": 32
+        },
+        {
+          "insightTrafficSourceType": "YT_CHANNEL",
+          "views": 41,
+          "estimatedMinutesWatched": 23
+        },
+        {
+          "insightTrafficSourceType": "RELATED_VIDEO",
+          "views": 40,
+          "estimatedMinutesWatched": 26
+        },
+        {
+          "insightTrafficSourceType": "EXT_URL",
+          "views": 36,
+          "estimatedMinutesWatched": 90
+        },
+        {
+          "insightTrafficSourceType": "NO_LINK_OTHER",
+          "views": 14,
+          "estimatedMinutesWatched": 28
+        },
+        {
+          "insightTrafficSourceType": "YT_OTHER_PAGE",
+          "views": 7,
+          "estimatedMinutesWatched": 8
+        }
+      ],
+      "audience_split": [
+        {
+          "subscribedStatus": "UNSUBSCRIBED",
+          "views": 2940,
+          "estimatedMinutesWatched": 3406
+        },
+        {
+          "subscribedStatus": "SUBSCRIBED",
+          "views": 74,
+          "estimatedMinutesWatched": 78
+        }
+      ]
+    },
+    "28": {
+      "ok": true,
+      "period_days": 28,
+      "analytics": {
+        "available": true,
+        "period_days": 28,
+        "end_date": "2026-12-26",
+        "summary_28d": {
+          "views": 3014,
+          "estimatedMinutesWatched": 3484,
+          "averageViewDuration": 102,
+          "averageViewPercentage": 49.54,
+          "subscribersGained": 23,
+          "subscribersLost": 2,
+          "likes": 92,
+          "comments": 1,
+          "shares": 7
+        },
+        "summary_7d": {
+          "views": 3014,
+          "estimatedMinutesWatched": 3484,
+          "averageViewDuration": 102,
+          "averageViewPercentage": 49.54,
+          "subscribersGained": 23,
+          "subscribersLost": 2,
+          "likes": 92,
+          "comments": 1,
+          "shares": 7
+        },
+        "daily_trend": [
+          {
+            "day": "2026-12-19",
+            "views": 45,
+            "estimatedMinutesWatched": 49,
+            "averageViewDuration": 74,
+            "averageViewPercentage": 12.67,
+            "subscribersGained": 5
+          },
+          {
+            "day": "2026-12-20",
+            "views": 72,
+            "estimatedMinutesWatched": 64,
+            "averageViewDuration": 68,
+            "averageViewPercentage": 25.4,
+            "subscribersGained": 0
+          },
+          {
+            "day": "2026-12-21",
+            "views": 1088,
+            "estimatedMinutesWatched": 1241,
+            "averageViewDuration": 99,
+            "averageViewPercentage": 51.06,
+            "subscribersGained": 7
+          },
+          {
+            "day": "2026-12-22",
+            "views": 585,
+            "estimatedMinutesWatched": 565,
+            "averageViewDuration": 89,
+            "averageViewPercentage": 41.94,
+            "subscribersGained": 5
+          },
+          {
+            "day": "2026-12-23",
+            "views": 1224,
+            "estimatedMinutesWatched": 1562,
+            "averageViewDuration": 113,
+            "averageViewPercentage": 59.85,
+            "subscribersGained": 6
+          }
+        ],
+        "top_videos": [
+          {
+            "video": "rJoC3AeOJ6w",
+            "views": 1140,
+            "estimatedMinutesWatched": 1454,
+            "averageViewDuration": 114,
+            "averageViewPercentage": 67.55,
+            "subscribersGained": 5,
+            "likes": 21,
+            "comments": 0
+          },
+          {
+            "video": "g9sX0E1_otM",
+            "views": 1076,
+            "estimatedMinutesWatched": 1241,
+            "averageViewDuration": 100,
+            "averageViewPercentage": 58.47,
+            "subscribersGained": 5,
+            "likes": 24,
+            "comments": 1
+          },
+          {
+            "video": "cujsOO4vdLA",
+            "views": 570,
+            "estimatedMinutesWatched": 533,
+            "averageViewDuration": 84,
+            "averageViewPercentage": 49.95,
+            "subscribersGained": 5,
+            "likes": 27,
+            "comments": 0
+          },
+          {
+            "video": "1ghsWMGRP64",
+            "views": 38,
+            "estimatedMinutesWatched": 53,
+            "averageViewDuration": 187,
+            "averageViewPercentage": 11.37,
+            "subscribersGained": 2,
+            "likes": 4,
+            "comments": 0
+          },
+          {
+            "video": "N3um0J2ApIc",
+            "views": 50,
+            "estimatedMinutesWatched": 51,
+            "averageViewDuration": 81,
+            "averageViewPercentage": 10.89,
+            "subscribersGained": 4,
+            "likes": 6,
+            "comments": 0
+          },
+          {
+            "video": "MLZAqDL0PB8",
+            "views": 50,
+            "estimatedMinutesWatched": 46,
+            "averageViewDuration": 85,
+            "averageViewPercentage": 52.35999999999999,
+            "subscribersGained": 0,
+            "likes": 2,
+            "comments": 0
+          },
+          {
+            "video": "nMsfI07UuY0",
+            "views": 14,
+            "estimatedMinutesWatched": 38,
+            "averageViewDuration": 193,
+            "averageViewPercentage": 14.64,
+            "subscribersGained": 0,
+            "likes": 1,
+            "comments": 0
+          },
+          {
+            "video": "8K6U5IfCb2I",
+            "views": 44,
+            "estimatedMinutesWatched": 26,
+            "averageViewDuration": 38,
+            "averageViewPercentage": 13.91,
+            "subscribersGained": 1,
+            "likes": 4,
+            "comments": 0
+          },
+          {
+            "video": "DEWK9judq3M",
+            "views": 6,
+            "estimatedMinutesWatched": 16,
+            "averageViewDuration": 245,
+            "averageViewPercentage": 14.74,
+            "subscribersGained": 0,
+            "likes": 1,
+            "comments": 0
+          },
+          {
+            "video": "_9Oko4znrRo",
+            "views": 13,
+            "estimatedMinutesWatched": 10,
+            "averageViewDuration": 104,
+            "averageViewPercentage": 16.27,
+            "subscribersGained": 0,
+            "likes": 2,
+            "comments": 0
+          }
+        ],
+        "traffic_sources": [
+          {
+            "insightTrafficSourceType": "SHORTS",
+            "views": 2735,
+            "estimatedMinutesWatched": 3209
+          },
+          {
+            "insightTrafficSourceType": "SUBSCRIBER",
+            "views": 85,
+            "estimatedMinutesWatched": 66
+          },
+          {
+            "insightTrafficSourceType": "YT_SEARCH",
+            "views": 55,
+            "estimatedMinutesWatched": 32
+          },
+          {
+            "insightTrafficSourceType": "YT_CHANNEL",
+            "views": 41,
+            "estimatedMinutesWatched": 23
+          },
+          {
+            "insightTrafficSourceType": "RELATED_VIDEO",
+            "views": 40,
+            "estimatedMinutesWatched": 26
+          },
+          {
+            "insightTrafficSourceType": "EXT_URL",
+            "views": 36,
+            "estimatedMinutesWatched": 90
+          },
+          {
+            "insightTrafficSourceType": "NO_LINK_OTHER",
+            "views": 14,
+            "estimatedMinutesWatched": 28
+          },
+          {
+            "insightTrafficSourceType": "YT_OTHER_PAGE",
+            "views": 7,
+            "estimatedMinutesWatched": 8
+          }
+        ]
+      },
+      "traffic_sources": [
+        {
+          "insightTrafficSourceType": "SHORTS",
+          "views": 2735,
+          "estimatedMinutesWatched": 3209
+        },
+        {
+          "insightTrafficSourceType": "SUBSCRIBER",
+          "views": 85,
+          "estimatedMinutesWatched": 66
+        },
+        {
+          "insightTrafficSourceType": "YT_SEARCH",
+          "views": 55,
+          "estimatedMinutesWatched": 32
+        },
+        {
+          "insightTrafficSourceType": "YT_CHANNEL",
+          "views": 41,
+          "estimatedMinutesWatched": 23
+        },
+        {
+          "insightTrafficSourceType": "RELATED_VIDEO",
+          "views": 40,
+          "estimatedMinutesWatched": 26
+        },
+        {
+          "insightTrafficSourceType": "EXT_URL",
+          "views": 36,
+          "estimatedMinutesWatched": 90
+        },
+        {
+          "insightTrafficSourceType": "NO_LINK_OTHER",
+          "views": 14,
+          "estimatedMinutesWatched": 28
+        },
+        {
+          "insightTrafficSourceType": "YT_OTHER_PAGE",
+          "views": 7,
+          "estimatedMinutesWatched": 8
+        }
+      ],
+      "audience_split": [
+        {
+          "subscribedStatus": "UNSUBSCRIBED",
+          "views": 2940,
+          "estimatedMinutesWatched": 3406
+        },
+        {
+          "subscribedStatus": "SUBSCRIBED",
+          "views": 74,
+          "estimatedMinutesWatched": 78
+        }
+      ]
+    },
+    "90": {
+      "ok": true,
+      "period_days": 90,
+      "analytics": {
+        "available": true,
+        "period_days": 90,
+        "end_date": "2026-12-26",
+        "summary_28d": {
+          "views": 3014,
+          "estimatedMinutesWatched": 3484,
+          "averageViewDuration": 102,
+          "averageViewPercentage": 49.54,
+          "subscribersGained": 23,
+          "subscribersLost": 2,
+          "likes": 92,
+          "comments": 1,
+          "shares": 7
+        },
+        "summary_7d": {
+          "views": 3014,
+          "estimatedMinutesWatched": 3484,
+          "averageViewDuration": 102,
+          "averageViewPercentage": 49.54,
+          "subscribersGained": 23,
+          "subscribersLost": 2,
+          "likes": 92,
+          "comments": 1,
+          "shares": 7
+        },
+        "daily_trend": [
+          {
+            "day": "2026-12-19",
+            "views": 45,
+            "estimatedMinutesWatched": 49,
+            "averageViewDuration": 74,
+            "averageViewPercentage": 12.67,
+            "subscribersGained": 5
+          },
+          {
+            "day": "2026-12-20",
+            "views": 72,
+            "estimatedMinutesWatched": 64,
+            "averageViewDuration": 68,
+            "averageViewPercentage": 25.4,
+            "subscribersGained": 0
+          },
+          {
+            "day": "2026-12-21",
+            "views": 1088,
+            "estimatedMinutesWatched": 1241,
+            "averageViewDuration": 99,
+            "averageViewPercentage": 51.06,
+            "subscribersGained": 7
+          },
+          {
+            "day": "2026-12-22",
+            "views": 585,
+            "estimatedMinutesWatched": 565,
+            "averageViewDuration": 89,
+            "averageViewPercentage": 41.94,
+            "subscribersGained": 5
+          },
+          {
+            "day": "2026-12-23",
+            "views": 1224,
+            "estimatedMinutesWatched": 1562,
+            "averageViewDuration": 113,
+            "averageViewPercentage": 59.85,
+            "subscribersGained": 6
+          }
+        ],
+        "top_videos": [
+          {
+            "video": "rJoC3AeOJ6w",
+            "views": 1140,
+            "estimatedMinutesWatched": 1454,
+            "averageViewDuration": 114,
+            "averageViewPercentage": 67.55,
+            "subscribersGained": 5,
+            "likes": 21,
+            "comments": 0
+          },
+          {
+            "video": "g9sX0E1_otM",
+            "views": 1076,
+            "estimatedMinutesWatched": 1241,
+            "averageViewDuration": 100,
+            "averageViewPercentage": 58.47,
+            "subscribersGained": 5,
+            "likes": 24,
+            "comments": 1
+          },
+          {
+            "video": "cujsOO4vdLA",
+            "views": 570,
+            "estimatedMinutesWatched": 533,
+            "averageViewDuration": 84,
+            "averageViewPercentage": 49.95,
+            "subscribersGained": 5,
+            "likes": 27,
+            "comments": 0
+          },
+          {
+            "video": "1ghsWMGRP64",
+            "views": 38,
+            "estimatedMinutesWatched": 53,
+            "averageViewDuration": 187,
+            "averageViewPercentage": 11.37,
+            "subscribersGained": 2,
+            "likes": 4,
+            "comments": 0
+          },
+          {
+            "video": "N3um0J2ApIc",
+            "views": 50,
+            "estimatedMinutesWatched": 51,
+            "averageViewDuration": 81,
+            "averageViewPercentage": 10.89,
+            "subscribersGained": 4,
+            "likes": 6,
+            "comments": 0
+          },
+          {
+            "video": "MLZAqDL0PB8",
+            "views": 50,
+            "estimatedMinutesWatched": 46,
+            "averageViewDuration": 85,
+            "averageViewPercentage": 52.35999999999999,
+            "subscribersGained": 0,
+            "likes": 2,
+            "comments": 0
+          },
+          {
+            "video": "nMsfI07UuY0",
+            "views": 14,
+            "estimatedMinutesWatched": 38,
+            "averageViewDuration": 193,
+            "averageViewPercentage": 14.64,
+            "subscribersGained": 0,
+            "likes": 1,
+            "comments": 0
+          },
+          {
+            "video": "8K6U5IfCb2I",
+            "views": 44,
+            "estimatedMinutesWatched": 26,
+            "averageViewDuration": 38,
+            "averageViewPercentage": 13.91,
+            "subscribersGained": 1,
+            "likes": 4,
+            "comments": 0
+          },
+          {
+            "video": "DEWK9judq3M",
+            "views": 6,
+            "estimatedMinutesWatched": 16,
+            "averageViewDuration": 245,
+            "averageViewPercentage": 14.74,
+            "subscribersGained": 0,
+            "likes": 1,
+            "comments": 0
+          },
+          {
+            "video": "_9Oko4znrRo",
+            "views": 13,
+            "estimatedMinutesWatched": 10,
+            "averageViewDuration": 104,
+            "averageViewPercentage": 16.27,
+            "subscribersGained": 0,
+            "likes": 2,
+            "comments": 0
+          }
+        ],
+        "traffic_sources": [
+          {
+            "insightTrafficSourceType": "SHORTS",
+            "views": 2735,
+            "estimatedMinutesWatched": 3209
+          },
+          {
+            "insightTrafficSourceType": "SUBSCRIBER",
+            "views": 85,
+            "estimatedMinutesWatched": 66
+          },
+          {
+            "insightTrafficSourceType": "YT_SEARCH",
+            "views": 55,
+            "estimatedMinutesWatched": 32
+          },
+          {
+            "insightTrafficSourceType": "YT_CHANNEL",
+            "views": 41,
+            "estimatedMinutesWatched": 23
+          },
+          {
+            "insightTrafficSourceType": "RELATED_VIDEO",
+            "views": 40,
+            "estimatedMinutesWatched": 26
+          },
+          {
+            "insightTrafficSourceType": "EXT_URL",
+            "views": 36,
+            "estimatedMinutesWatched": 90
+          },
+          {
+            "insightTrafficSourceType": "NO_LINK_OTHER",
+            "views": 14,
+            "estimatedMinutesWatched": 28
+          },
+          {
+            "insightTrafficSourceType": "YT_OTHER_PAGE",
+            "views": 7,
+            "estimatedMinutesWatched": 8
+          }
+        ]
+      },
+      "traffic_sources": [
+        {
+          "insightTrafficSourceType": "SHORTS",
+          "views": 2735,
+          "estimatedMinutesWatched": 3209
+        },
+        {
+          "insightTrafficSourceType": "SUBSCRIBER",
+          "views": 85,
+          "estimatedMinutesWatched": 66
+        },
+        {
+          "insightTrafficSourceType": "YT_SEARCH",
+          "views": 55,
+          "estimatedMinutesWatched": 32
+        },
+        {
+          "insightTrafficSourceType": "YT_CHANNEL",
+          "views": 41,
+          "estimatedMinutesWatched": 23
+        },
+        {
+          "insightTrafficSourceType": "RELATED_VIDEO",
+          "views": 40,
+          "estimatedMinutesWatched": 26
+        },
+        {
+          "insightTrafficSourceType": "EXT_URL",
+          "views": 36,
+          "estimatedMinutesWatched": 90
+        },
+        {
+          "insightTrafficSourceType": "NO_LINK_OTHER",
+          "views": 14,
+          "estimatedMinutesWatched": 28
+        },
+        {
+          "insightTrafficSourceType": "YT_OTHER_PAGE",
+          "views": 7,
+          "estimatedMinutesWatched": 8
+        }
+      ],
+      "audience_split": [
+        {
+          "subscribedStatus": "UNSUBSCRIBED",
+          "views": 2940,
+          "estimatedMinutesWatched": 3406
+        },
+        {
+          "subscribedStatus": "SUBSCRIBED",
+          "views": 74,
+          "estimatedMinutesWatched": 78
+        }
+      ]
+    }
+  },
+  "videos": [
+    {
+      "video_id": "LnQ2h32FTQ0",
+      "url": "https://youtu.be/LnQ2h32FTQ0",
+      "thumbnail_url": "https://i.ytimg.com/vi/LnQ2h32FTQ0/mqdefault.jpg",
+      "title": "क्या AI अंतरिक्ष का अगला पायलट होगा? #Shorts",
+      "format": "short",
+      "duration_sec": 143,
+      "privacy": "public",
+      "scheduled_publish_ist": "",
+      "published_ist": "2026-12-26 00:16 IST",
+      "views": 13,
+      "likes": 1,
+      "comments": 1,
+      "description": "Can Artificial Intelligence take us where humans cannot reach? Discover how AI is becoming the pilot of our future in the cosmos.\n\nइस वीडियो में जानें:\n• AI as an autonomous pilot for deep space\n• Overcoming signal delay barriers\n• Space mining and colony construction\n• Decoding alien signals with AI\n\n⏱️ Chapters:\n00:00 — अदृश्य पायलट\n00:18 — दूरी की बाधा\n00:32 — स्वायत्त मशीनें\n00:47 — स्पीड का खेल\n00:59 — अंतरिक्ष इंजीनियर\n01:14 — परग्रही संदेश\n01:27 — नैतिक खतरा\n01:41 — अस्तित्व की खोज\n01:55 — अगला कदम\n02:07 — निष्कर्ष\n\n🔬 स्रोत व संदर्भ:\nNASA, ESA, and future robotics research papers\n\n🎵 Background Music Attribution:\n\"Dreaming Big\" — Music via Mixkit Stock Music Free License (https://mixkit.co/license/)\n\n#Shorts #Space #AI #SpaceFactsHindi #StepsOfTomorrow",
+      "tags": [
+        "AI in Space",
+        "Artificial Intelligence",
+        "Cosmos",
+        "Deep Space",
+        "Future Technology",
+        "Hindi Documentary",
+        "NASA Research",
+        "Space Exploration",
+        "Space Facts Hindi",
+        "Space Science",
+        "Steps of Tomorrow",
+        "Tech Trends"
+      ],
+      "top_comments": [
+        {
+          "author": "@StepsofTomorrow",
+          "text": "क्या आपको लगता है कि ए-आई के बिना इंसान कभी ब्रह्मांड के रहस्य सुलझा पाएगा? कमेंट्स में अपनी राय ज़रूर बताएं!",
+          "likes": 0,
+          "published_ist": "2026-12-26 00:59 IST"
+        }
+      ]
+    },
+    {
+      "video_id": "N7axZNUhAeo",
+      "url": "https://youtu.be/N7axZNUhAeo",
+      "thumbnail_url": "https://i.ytimg.com/vi/N7axZNUhAeo/mqdefault.jpg",
+      "title": "अगर 2 ब्लैक होल टकरा जाएं तो क्या होगा? 50 गुना महा-ताक़त! #Shorts #BlackHole #SpaceHindi",
+      "format": "short",
+      "duration_sec": 176,
+      "privacy": "public",
+      "scheduled_publish_ist": "",
+      "published_ist": "2026-12-25 10:00 IST",
+      "views": 110,
+      "likes": 3,
+      "comments": 0,
+      "description": "क्या दो ब्लैक होल के टकराने से पूरा अंतरिक्ष फट जाएगा — या बिल्कुल सन्नाटे में ब्रह्मांड की सबसे बड़ी ऊर्जा पैदा होगी?\n\nइस 2.5 मिनट की रोमांचक हिंदी शॉर्ट में जानिए दो ब्लैक होल के घातक 'मौत के नाच', इवेंट होराइज़न के विलय, 50 गुना तारों से ज़्यादा चमकने वाली अदृश्य गुरुत्वाकर्षण तरंगों, 2015 में LIGO की ऐतिहासिक खोज (3 सूरजों जितना द्रव्यमान ऊर्जा में बदला!) और धरती पर पड़ने वाले सूक्ष्म प्रभाव का पूरा विज्ञान!\n\n🎵 Music Credits (Creative Commons By Attribution 4.0):\n\"Martian Cowboy\" & \"Lightless Dawn\" by Kevin MacLeod (incompetech.com)\nLicensed under Creative Commons: By Attribution 4.0 License\nhttp://creativecommons.org/licenses/by/4.0/\n\n🖼️ Space Imagery Credits (Public Domain):\n• NASA / GSFC / JPL-Caltech / Hubble / Chandra / Spitzer / LISA Pathfinder\n\n✨ अंतरिक्ष और ब्रह्मांड के ऐसे ही रहस्यों के लिए Like, Share और Steps of Tomorrow को Subscribe ज़रूर करें!\n\n#Shorts #BlackHole #BlackHoleCollision #GravitationalWaves #LIGO #SpaceHindi #StepsOfTomorrow #AstronomyHindi",
+      "tags": [
+        "astronomy facts hindi",
+        "binary black hole merger",
+        "black hole collision hindi",
+        "do black hole takra jaye to kya hoga",
+        "gravitational waves hindi",
+        "ligo discovery hindi",
+        "space shorts hindi",
+        "steps of tomorrow",
+        "two black holes collide"
+      ],
+      "top_comments": []
+    },
+    {
+      "video_id": "q2zmKQu9OXg",
+      "url": "https://youtu.be/q2zmKQu9OXg",
+      "thumbnail_url": "https://i.ytimg.com/vi/q2zmKQu9OXg/mqdefault.jpg",
+      "title": "हमारा Universe कितना लंबा है? 93 अरब प्रकाश-वर्ष का चौंकाने वाला सच! #Shorts #SpaceHindi #Universe",
+      "format": "short",
+      "duration_sec": 143,
+      "privacy": "public",
+      "scheduled_publish_ist": "",
+      "published_ist": "2026-12-24 17:00 IST",
+      "views": 1008,
+      "likes": 32,
+      "comments": 0,
+      "description": "क्या ब्रह्मांड की कोई दीवार है? जानिए धरती से लेकर लानियाकिया सुपरक्लस्टर और 93 अरब प्रकाश-वर्ष के Observable Universe तक ब्रह्मांड की असली लंबाई — और क्यों 13.8 अरब साल पुराने ब्रह्मांड की चौड़ाई 93 अरब प्रकाश-वर्ष है!\n\n🌌 पूरी 20+ मिनट की हिंदी डॉक्यूमेंट्री हमारे चैनल Steps of Tomorrow पर देखें!\n\n🎵 Music Credit (CC BY 4.0):\n\"Martian Cowboy\" & \"Lightless Dawn\" by Kevin MacLeod (incompetech.com)\nhttp://creativecommons.org/licenses/by/4.0/\n\n🖼️ Visuals: NASA / JWST / Hubble / ESA Planck / Wikimedia Commons (Public Domain)\n\n#Shorts #UniverseSize #SpaceFactsHindi #StepsOfTomorrow #Astronomy #93BillionLightYears #CosmosHindi",
+      "tags": [
+        "universe size shorts",
+        "hamara universe kitna lamba hai",
+        "93 billion light years hindi",
+        "space facts hindi",
+        "milky way laniakea",
+        "observable universe hindi",
+        "cosmic web",
+        "steps of tomorrow",
+        "youtube shorts science"
+      ],
+      "top_comments": []
+    },
+    {
+      "video_id": "04LyXTcwN1k",
+      "url": "https://youtu.be/04LyXTcwN1k",
+      "thumbnail_url": "https://i9.ytimg.com/vi/04LyXTcwN1k/mqdefault.jpg?sqp=CPSdvtkG&rs=AOn4CLAZxuxsKTeNiQhl3Q-C44D5UWTpsg",
+      "title": "1 चम्मच = माउंट एवरेस्ट से भारी! | Neutron Star का डरावना सच #Shorts",
+      "format": "short",
+      "duration_sec": 147,
+      "privacy": "private",
+      "scheduled_publish_ist": "2027-01-03 18:15 IST",
+      "published_ist": "2026-12-24 13:41 IST",
+      "views": 0,
+      "likes": 0,
+      "comments": 0,
+      "description": "सिर्फ़ 1 चम्मच (1 cm³) का वज़न ~1 अरब टन — यानी पूरे माउंट एवरेस्ट से भी भारी! जानिए ब्रह्मांड की सबसे घनी, ख़तरनाक और अद्भुत वस्तु — Neutron Star और Magnetar का पूरा विज्ञान मात्र 2 मिनट में।\n\nइस शॉर्ट वीडियो में जानें:\n• कैसे Supernova विस्फोट में इलेक्ट्रॉन व प्रोटॉन कुचलकर शुद्ध न्यूट्रॉन बन जाते हैं\n• कैसे 1.4×–2× सूरज जितना द्रव्यमान मात्र 20 km शहर जितनी गेंद में सिमटता है\n• 1 सेकंड में 716 चक्कर घूमता पल्सर (PSR J1748-2446ad) और 24% Speed of Light\n• Magnetar (10¹⁵ Gauss), स्टील से 10 अरब गुना मज़बूत Nuclear Pasta और Kilonova से असली सोने का जन्म!\n\n🔬 वैज्ञानिक स्रोत:\nNASA (Chandra X-ray Observatory, Hubble, JPL), LIGO/Virgo (GW170817 Kilonova).\n\n🎵 Background Music Attribution (CC BY 4.0):\n\"Martian Cowboy\" by Kevin MacLeod (incompetech.com)\nLicensed under Creative Commons: By Attribution 4.0 License\nhttp://creativecommons.org/licenses/by/4.0/\n\n#NeutronStar #Magnetar #SpaceFactsHindi #AstronomyHindi #ScienceShorts #NASA #CosmosHindi #AstrophysicsHindi #StepsOfTomorrow #Shorts",
+      "tags": [
+        "Astronomy Shorts Hindi",
+        "Cosmos Hindi",
+        "Kilonova gold",
+        "Magnetar Hindi",
+        "NASA Chandra Hindi",
+        "Neutron Star Hindi",
+        "Nuclear Pasta",
+        "Pulsar 716 Hz",
+        "Science Shorts India",
+        "Space facts in Hindi",
+        "Steps of Tomorrow",
+        "अंतरिक्ष के रहस्य",
+        "न्यूट्रॉन स्टार",
+        "विज्ञान शॉर्ट्स"
+      ],
+      "top_comments": []
+    },
+    {
+      "video_id": "8uFX3__D0bA",
+      "url": "https://youtu.be/8uFX3__D0bA",
+      "thumbnail_url": "https://i9.ytimg.com/vi/8uFX3__D0bA/mqdefault.jpg?sqp=CPSdvtkG&rs=AOn4CLAD36NXUQl9Yr3QSwzxnogMO-hOHA",
+      "title": "काँच की बारिश और हीरे का ग्रह! | अंतरिक्ष के 4 सबसे डरावने ग्रह #Shorts",
+      "format": "short",
+      "duration_sec": 139,
+      "privacy": "private",
+      "scheduled_publish_ist": "2027-01-02 18:15 IST",
+      "published_ist": "2026-12-24 13:40 IST",
+      "views": 0,
+      "likes": 0,
+      "comments": 0,
+      "description": "हमारे सौरमंडल के बाहर अंतरिक्ष में ऐसी डरावनी और अजीब दुनियाएँ मौजूद हैं, जहाँ मौसम किसी साइंस-फ़िक्शन फ़िल्म से भी ज़्यादा ख़ौफ़नाक है! जानिए ब्रह्मांड के 4 सबसे अद्भुत और ख़तरनाक Exoplanets का पूरा विज्ञान मात्र 2.5 मिनट में।\n\nइस शॉर्ट वीडियो में जानें:\n• HD 189733b (64.5 प्रकाश वर्ष): शांत नीले मोती जैसा दिखने वाला गैस जायंट, जहाँ ~1,000°C तापमान में पिघले काँच की बारिश 8,700 km/h (7× ध्वनि की गति) की रफ़्तार से तिरछी बरसती है!\n• 55 Cancri e / Janssen (41 प्रकाश वर्ष): पृथ्वी से ~2× आकार और ~8× द्रव्यमान वाली सुपर-अर्थ — ~2,400°C लावा सागर और भीषण कार्बन दबाव के कारण वैज्ञानिकों द्वारा लंबे समय से हीरे व ग्रेफ़ाइट से समृद्ध होने की परिकल्पना!\n• WASP-76b (640 प्रकाश वर्ष): टाइडली लॉक्ड अल्ट्रा-हॉट जुपिटर — ~2,400°C दिन में लोहा भाप बनता है और ~1,500°C रात में पिघले लोहे की बारिश होती है!\n• Rogue Planets (जैसे OGLE-2016-BLG-1928, Cha 110913-773444): बिना किसी सूरज के अनंत अंधेरे में भटकते अनाथ ग्रह — हमारी Milky Way में ऐसे अरबों ग्रह हो सकते हैं!\n\n🔬 वैज्ञानिक व विज़ुअल स्रोत:\nNASA (H",
+      "tags": [
+        "55 Cancri e",
+        "Astronomy Shorts",
+        "Diamond Planet",
+        "Exoplanets Hindi",
+        "Glass Rain Planet",
+        "HD 189733b",
+        "Iron Rain Planet",
+        "NASA Exoplanets",
+        "Rogue Planets",
+        "Scary Planets",
+        "Space Facts Hindi",
+        "Steps of Tomorrow",
+        "WASP 76b",
+        "अंतरिक्ष के रहस्य"
+      ],
+      "top_comments": []
+    },
+    {
+      "video_id": "9RdyPRlRTkA",
+      "url": "https://youtu.be/9RdyPRlRTkA",
+      "thumbnail_url": "https://i9.ytimg.com/vi/9RdyPRlRTkA/mqdefault.jpg?sqp=CPSdvtkG&rs=AOn4CLAE9j1Oy0DdqAREeDmGtiXGSiJASg",
+      "title": "मंगल ग्रह के असली वैज्ञानिक रहस्य: क्या यहाँ जीवन था? #Shorts",
+      "format": "short",
+      "duration_sec": 170,
+      "privacy": "private",
+      "scheduled_publish_ist": "2027-01-01 18:15 IST",
+      "published_ist": "2026-12-24 13:19 IST",
+      "views": 1,
+      "likes": 0,
+      "comments": 0,
+      "description": "मंगल ग्रह के अनसुने और असली वैज्ञानिक रहस्य। नासा की खोज और भविष्य के मानव मिशन की पूरी हकीकत।\n\nइस वीडियो में जानें:\n• Ancient water signs on Mars\n• The mystery of methane gas\n• Challenges of colonization\n• Terraforming concepts\n• Future of human life\n\n🔬 स्रोत व संदर्भ:\nNASA Mars Exploration Program, ESA, SpaceX Mars Mission Data, Journal of Geophysical Research\n\n🎵 Background Music Attribution:\n\"Martian Cowboy\" by Kevin MacLeod (incompetech.com)\nLicensed under Creative Commons: By Attribution 4.0 License\nhttp://creativecommons.org/licenses/by/4.0/\n\n#SpaceFactsHindi #MarsMission #StepsOfTomorrow #ScienceHindi #Astronomy",
+      "tags": [
+        "AstronomyHindi",
+        "HindiSpace",
+        "MangalGraha",
+        "MarsFacts",
+        "NASA",
+        "RedPlanet",
+        "ScienceInHindi",
+        "SpaceDocumentary",
+        "SpaceExploration",
+        "SpaceXMars",
+        "StepsOfTomorrow",
+        "UniverseFacts"
+      ],
+      "top_comments": []
+    },
+    {
+      "video_id": "nMsfI07UuY0",
+      "url": "https://youtu.be/nMsfI07UuY0",
+      "thumbnail_url": "https://i.ytimg.com/vi/nMsfI07UuY0/mqdefault.jpg",
+      "title": "हमारा यूनिवर्स कितना लंबा है? 93 अरब प्रकाश-वर्ष से अनंत तक | Hindi Documentary | Steps of Tomorrow",
+      "format": "long",
+      "duration_sec": 1321,
+      "privacy": "public",
+      "scheduled_publish_ist": "",
+      "published_ist": "2026-12-24 07:00 IST",
+      "views": 249,
+      "likes": 2,
+      "comments": 0,
+      "description": "क्या ब्रह्मांड की कोई आखिरी दीवार है, या यह अनंत है? आखिर हमारा यूनिवर्स कितना लंबा है?\n\nइस संपूर्ण हिंदी अंतरिक्ष डॉक्यूमेंट्री में पृथ्वी (12,742 km) से उड़ान भरकर चाँद, सूरज, सौरमंडल व ऊर्ट क्लाउड (2 प्रकाश-वर्ष), प्रॉक्सिमा सेंटॉरी, हमारी आकाशगंगा Milky Way (1 लाख प्रकाश-वर्ष), एंड्रोमेडा, लोकल ग्रुप, लानियाकिया सुपरक्लस्टर (52 करोड़ प्रकाश-वर्ष), कॉस्मिक वेब, बूट्स वॉइड और हरक्यूलिस-कोरोना बोरियालिस ग्रेट वॉल से होते हुए Observable Universe के असली पैमाने — 93 अरब प्रकाश-वर्ष (93 Billion Light-Years) — और उसके बाहर के अनंत रहस्य को आसान और रोमांचक हिंदी में समझें!\n\n📌 अध्याय (Chapters):\n00:00 अध्याय 1: एक सवाल जो दिमाग़ हिला दे — क्या ब्रह्मांड की कोई दीवार है?\n01:59 अध्याय 2: प्रकाश-वर्ष और सौरमंडल का असली किनारा — ऊर्ट क्लाउड\n04:16 अध्याय 3: पड़ोसी सितारों की ख़ामोशी और हमारी विशाल आकाशगंगा\n06:31 अध्याय 4: आकाशगंगाओं का महासागर — एंड्रोमेडा और लोकल ग्रुप\n08:42 अध्याय 5: लानियाकिया — एक लाख आकाशगंगाओं की महा-नदी\n10:48 अध्याय 6: कॉस्मिक वेब और महा-शून्य — ब्रह्मांड का सबसे डरावना स",
+      "tags": [
+        "universe size in hindi",
+        "how big is the universe",
+        "hamara universe kitna lamba hai",
+        "observable universe 93 billion light years",
+        "space documentary hindi",
+        "cosmic web boot void laniakea",
+        "big bang expansion hindi",
+        "steps of tomorrow",
+        "astronomy documentary"
+      ],
+      "top_comments": []
+    },
+    {
+      "video_id": "GhE7ekL01MY",
+      "url": "https://youtu.be/GhE7ekL01MY",
+      "thumbnail_url": "https://i9.ytimg.com/vi/GhE7ekL01MY/mqdefault.jpg?sqp=CPSdvtkG&rs=AOn4CLAux36y3U-CPOw3dtzdx1H_sTxplA",
+      "title": "ब्रह्मांड कैसे बना? | Big Bang Theory संपूर्ण डॉक्यूमेंट्री (23.2 Min) — 0 से अनंत",
+      "format": "long",
+      "duration_sec": 1390,
+      "privacy": "private",
+      "scheduled_publish_ist": "2026-12-31 12:00 IST",
+      "published_ist": "2026-12-23 18:14 IST",
+      "views": 0,
+      "likes": 0,
+      "comments": 0,
+      "description": "न कोई तारा था, न कोई ग्रह और न ही खुद समय — फिर एक सूक्ष्म बिंदु से 13.8 अरब वर्षों का यह विशाल ब्रह्मांड कैसे बना? देखें Steps of Tomorrow की यह विशेष पूर्ण लंबाई वाली हिंदी स्पेस डॉक्यूमेंट्री (23.2 मिनट)।\n\nइस संपूर्ण वैज्ञानिक यात्रा में हम पहले Planck Epoch (10⁻⁴³ सेकंड), Cosmic Inflation, Higgs Field, Quark-Gluon Plasma, CERN LHC प्रयोगों, पहले 3 मिनट के Nucleosynthesis, 3,80,000 साल बाद आज़ाद हुई पहली रोशनी (CMB), James Webb Telescope के नए खुलासों ('Impossible Early Galaxies' व Little Red Dots), Kilonova, Dark Matter/Dark Energy, Hubble Tension, Roger Penrose की Conformal Cyclic Cosmology और ब्रह्मांड के अंतिम भविष्य (Big Freeze, Big Rip, Big Bounce) तक हर रहस्य को आसान हिंदी भाषा में समझेंगे।\n\n⏱️ डॉक्यूमेंट्री अध्याय (Timestamps):\n00:00 - प्रस्तावना — 13.8 अरब साल पहले न तारे थे, न समय\r\n00:46 - सबसे बड़ी ग़लतफ़हमी: Big Bang बम विस्फोट नहीं था\r\n01:56 - 1927 Georges Lemaître और 1929 Edwin Hubble की Redshift खोज\r\n02:57 - Henrietta Leavitt, Hubble's Law और Time Machine टेलिस्कोप\r\n0",
+      "tags": [
+        "Before Big Bang",
+        "Big Bang Theory Hindi",
+        "Big Freeze Big Rip Big Bounce",
+        "Brahmand kaise bana",
+        "CERN LHC Hindi",
+        "Cosmic Inflation Hindi",
+        "Cosmic Microwave Background",
+        "Dark Matter Dark Energy Hindi",
+        "Hubble Tension Hindi",
+        "James Webb Telescope Hindi",
+        "Origin of the Universe Hindi",
+        "Space documentary Hindi",
+        "Steps of Tomorrow",
+        "बिग बैंग थ्योरी"
+      ],
+      "top_comments": []
+    },
+    {
+      "video_id": "rJoC3AeOJ6w",
+      "url": "https://youtu.be/rJoC3AeOJ6w",
+      "thumbnail_url": "https://i.ytimg.com/vi/rJoC3AeOJ6w/mqdefault.jpg",
+      "title": "ब्लैक होल के अंदर जाने पर क्या होता है? समय भी रुक जाता है! #Shorts #BlackHole #SpaceHindi",
+      "format": "short",
+      "duration_sec": 169,
+      "privacy": "public",
+      "scheduled_publish_ist": "",
+      "published_ist": "2026-12-23 17:00 IST",
+      "views": 1235,
+      "likes": 24,
+      "comments": 0,
+      "description": "क्या सच में ब्लैक होल से रोशनी भी बचकर नहीं निकल सकती — और इसके पास जाते ही समय धीमा क्यों पड़ जाता है?\n\nइस 2 मिनट की रोमांचक हिंदी शॉर्ट में जानिए एक महाकाय तारे के टूटने से ब्लैक होल के जन्म, 'स्पैगेटीफिकेशन', इवेंट होराइज़न की अदृश्य सीमा, हमारी मिल्की वे के केंद्र में बैठे Sagittarius A* (40 लाख सूरज जितना भारी!), M87* की पहली असली तस्वीर और स्टीफन हॉकिंग की हॉकिंग रेडिएशन का पूरा रहस्य!\n\n🎵 Music Credits (Creative Commons By Attribution 4.0):\n\"Martian Cowboy\" & \"Lightless Dawn\" by Kevin MacLeod (incompetech.com)\nLicensed under Creative Commons: By Attribution 4.0 License\nhttp://creativecommons.org/licenses/by/4.0/\n\n🖼️ Space Imagery Credits (Public Domain):\n• Event Horizon Telescope (EHT) Collaboration (M87* & Sagittarius A* Black Holes)\n• NASA / JPL-Caltech / GSFC / Chandra / NuSTAR / Hubble / Spitzer\n\n✨ अंतरिक्ष और ब्रह्मांड के ऐसे ही रहस्यों के लिए Like, Share और Steps of Tomorrow को Subscribe ज़रूर करें!\n\n#Shorts #BlackHole #BlackHoleHindi #SpaceFactsHindi #StepsOfTomorrow #Even",
+      "tags": [
+        "black hole facts hindi",
+        "black hole ke andar kya hota hai",
+        "event horizon time dilation hindi",
+        "spaghettification black hole",
+        "sagittarius a star m87",
+        "hawking radiation hindi",
+        "space shorts hindi",
+        "steps of tomorrow",
+        "astronomy facts hindi"
+      ],
+      "top_comments": []
+    },
+    {
+      "video_id": "ef_FLe2SkQA",
+      "url": "https://youtu.be/ef_FLe2SkQA",
+      "thumbnail_url": "https://i9.ytimg.com/vi/ef_FLe2SkQA/mqdefault.jpg?sqp=CPSdvtkG&rs=AOn4CLDcttH6su1w02gs41lUrSavDL6reQ",
+      "title": "ब्रह्मांड कैसे बना? | Big Bang Theory की असली कहानी 13.8 अरब साल पहले #Shorts",
+      "format": "short",
+      "duration_sec": 123,
+      "privacy": "private",
+      "scheduled_publish_ist": "2026-12-31 16:30 IST",
+      "published_ist": "2026-12-23 15:19 IST",
+      "views": 0,
+      "likes": 0,
+      "comments": 0,
+      "description": "आज से लगभग 13.8 अरब साल पहले न कोई तारा था, न कोई धरती और न ही खुद समय — जानिए Big Bang Theory का पूरा विज्ञान मात्र 2 मिनट में!\n\nक्या सच में अंतरिक्ष में कोई बम फटा था? बिल्कुल नहीं — खुद Space-Time हर दिशा में फैला था। जानिए Cosmic Inflation, Matter बनाम Antimatter युद्ध, पहले 3 मिनट का Nucleosynthesis, 3,80,000 साल बाद निकली पहली रोशनी (CMB), और James Webb Space Telescope के ताज़ा रहस्य!\n\nपूरी 15+ मिनट की विस्तृत डॉक्यूमेंट्री भी हमारे चैनल पर आज ही देखें!\n\nवैज्ञानिक स्रोत: NASA, ESA (Planck Mission), WMAP, James Webb Space Telescope (JWST) & CERN.\n\n#BigBang #BigBangTheory #Universe #Cosmos #SpaceFacts #AstronomyHindi #ScienceShorts #JamesWebb #StepsOfTomorrow #Shorts #CosmicMicrowaveBackground #PhysicsHindi",
+      "tags": [
+        "Before the Big Bang",
+        "Big Bang Theory Hindi",
+        "Big Bang explained in Hindi",
+        "Brahmand kaise bana",
+        "Cosmic Inflation",
+        "Cosmic Microwave Background",
+        "Dark Matter and Dark Energy Hindi",
+        "James Webb Space Telescope Hindi",
+        "NASA space facts Hindi",
+        "Origin of Universe Hindi",
+        "Quantum physics Hindi",
+        "Science Shorts Hindi",
+        "Steps of Tomorrow",
+        "Universe documentary Hindi"
+      ],
+      "top_comments": []
+    },
+    {
+      "video_id": "0EP3y-AtmRA",
+      "url": "https://youtu.be/0EP3y-AtmRA",
+      "thumbnail_url": "https://i9.ytimg.com/vi/0EP3y-AtmRA/mqdefault.jpg?sqp=CPSdvtkG&rs=AOn4CLCWhs26DGu1zvvPhPqpHZQ7OCIq1Q",
+      "title": "प्यासे कौवे ने खुद पानी क्यों नहीं पिया? अनसुना सच! #Shorts #HindiStory",
+      "format": "short",
+      "duration_sec": 83,
+      "privacy": "private",
+      "scheduled_publish_ist": "2026-12-30 18:30 IST",
+      "published_ist": "2026-12-23 13:51 IST",
+      "views": 0,
+      "likes": 0,
+      "comments": 0,
+      "description": "जिस कौवे ने तपती धूप में मटके के अंदर एक-एक कंकड़ डालकर पानी ऊपर लाया… क्या आप जानते हैं कि उसने खुद एक घूँट भी नहीं पिया?\n\nजानिए 'प्यासे कौवे' की इस दिल छू लेने वाली कहानी का अनसुना ट्विस्ट — जहाँ चालाकी नहीं, बल्कि एक नन्ही घायल गौरैया के लिए चुपचाप की गई दयालुता ने सबको जीत लिया!\n\nकभी-कभी सबसे बड़ी समझदारी जीतने में नहीं… किसी और की प्यास बुझाने में होती है। ❤️\n\n🎵 Background Music (100% Copyright-Free / Royalty-Free — Mixkit Stock Music License):\n• Mixkit #614 (Piano & Violins) & Mixkit #714 (Emotional Piano & Strings)\n• License: https://mixkit.co/license/ (Commercial & YouTube Safe)\n\n✨ ऐसी ही दिल को छू लेने वाली एनिमेटेड कहानियों और ज्ञानवर्धक वीडियो के लिए Like, Comment और Steps of Tomorrow को Subscribe ज़रूर करें!\n\n#Shorts #HindiStory #KindCrow #PyasaKauwa #MoralStory #Storytelling #StepsOfTomorrow #EmotionalStory #AnimatedStory #ViralShorts",
+      "tags": [
+        "bedtime story hindi shorts",
+        "emotional story hindi",
+        "heart touching story hindi",
+        "hindi animated story shorts",
+        "hindi storytelling reels",
+        "kind crow moral story",
+        "moral stories in hindi",
+        "panchatantra twist hindi",
+        "pyasa kauwa story hindi",
+        "steps of tomorrow",
+        "thirsty crow new twist story",
+        "viral hindi shorts",
+        "youtube shorts hindi story"
+      ],
+      "top_comments": []
+    },
+    {
+      "video_id": "vN6Kb2J6z-Y",
+      "url": "https://youtu.be/vN6Kb2J6z-Y",
+      "thumbnail_url": "https://i9.ytimg.com/vi/vN6Kb2J6z-Y/mqdefault.jpg?sqp=CPSdvtkG&rs=AOn4CLCanXSXRZBbfOpSIaW-Jr06T0i_DA",
+      "title": "5 मिनट में 10 Septillion साल का हिसाब! Quantum Computer का रहस्य! #Shorts #QuantumComputing",
+      "format": "short",
+      "duration_sec": 137,
+      "privacy": "private",
+      "scheduled_publish_ist": "2026-12-29 18:00 IST",
+      "published_ist": "2026-12-23 12:37 IST",
+      "views": 0,
+      "likes": 0,
+      "comments": 0,
+      "description": "जो काम दुनिया का सबसे तेज़ सुपरकंप्यूटर 10 Septillion सालों में भी न कर पाए, वो एक Quantum Chip ने 5 मिनट से भी कम समय में कैसे कर दिखाया?\n\nइस तेज़-रफ़्तार हिंदी शॉर्ट में समझिए Qubits, Superposition और Quantum Entanglement का जादू, Google Willow (105 Qubits) और Quantum Echoes का ऐतिहासिक ब्रेकथ्रू, यह सुनहरा झूमर अंतरिक्ष (-270°C) से भी ज़्यादा ठंडा क्यों होता है, और कैसे IBM, Google और Microsoft भविष्य की दवाइयाँ, सुपर EV Batteries और Quantum-Proof साइबर सुरक्षा गढ़ रहे हैं!\n\n🎵 Music Credits:\n• \"Lightless Dawn\" by Kevin MacLeod (incompetech.com) — Licensed under Creative Commons: By Attribution 4.0 License (http://creativecommons.org/licenses/by/4.0/)\n• \"Driving Ambition\" — Mixkit Stock Music (https://mixkit.co/license/)\n\n🔬 Science & Tech Imagery Credits:\n• Wikimedia Commons / IBM / NASA / NIST / CERN Public Domain & CC Archives\n\n✨ भविष्य की तकनीक और विज्ञान के ऐसे ही रहस्यों के लिए Like, Share और Steps of Tomorrow को Subscribe ज़रूर करें!\n\n#Shorts #QuantumComputing #QuantumComputer ",
+      "tags": [
+        "future technology hindi",
+        "google willow quantum chip",
+        "ibm quantum computer",
+        "quantum computer hindi",
+        "quantum computer vs supercomputer",
+        "quantum computing explained hindi",
+        "quantum mechanics hindi",
+        "qubits superposition hindi",
+        "science facts hindi",
+        "steps of tomorrow",
+        "tech shorts hindi",
+        "viral science shorts"
+      ],
+      "top_comments": []
+    },
+    {
+      "video_id": "RPudyOBIvCE",
+      "url": "https://youtu.be/RPudyOBIvCE",
+      "thumbnail_url": "https://i9.ytimg.com/vi/RPudyOBIvCE/mqdefault.jpg?sqp=CPSdvtkG&rs=AOn4CLBs2MGbbbfm5fe4bC8oRP_MfhjgCQ",
+      "title": "सूरज को छूकर ज़िंदा लौट आया ये Spacecraft! 6,92,000 km/h की रफ़्तार! #Shorts #ParkerSolarProbe",
+      "format": "short",
+      "duration_sec": 134,
+      "privacy": "private",
+      "scheduled_publish_ist": "2026-12-28 18:30 IST",
+      "published_ist": "2026-12-23 12:02 IST",
+      "views": 0,
+      "likes": 0,
+      "comments": 0,
+      "description": "1,370°C की भयंकर आग को चीरकर कैसे NASA का Parker Solar Probe सीधे सूरज के कोरोना में जा घुसा — और पिघला क्यों नहीं?\n\nइस रोमांचक हिंदी शॉर्ट में जानिए 2018 के लॉन्च से लेकर 2021 में सूरज को छूने, 24 दिसंबर 2024 के ऐतिहासिक रिकॉर्ड (61 लाख किमी दूरी और 6,92,000 km/h की इतिहास की सबसे तेज़ रफ़्तार!), 4.5 इंच की Carbon-Composite Heat Shield का रहस्य (बाहर 1,370°C लेकिन अंदर सिर्फ़ 29°C!), शुक्र के 7 Gravity Assists और Solar Storms से धरती की सुरक्षा की पूरी कहानी!\n\n🎵 Music Credits (Creative Commons By Attribution 4.0):\n\"Martian Cowboy\" & \"Lightless Dawn\" by Kevin MacLeod (incompetech.com)\nLicensed under Creative Commons: By Attribution 4.0 License\nhttp://creativecommons.org/licenses/by/4.0/\n\n🖼️ Space Imagery Credits (Public Domain):\n• NASA / JHUAPL / GSFC / SDO / SOHO / Parker Solar Probe Mission\n\n✨ अंतरिक्ष और विज्ञान के ऐसे ही रहस्यों के लिए Like, Share और Steps of Tomorrow को Subscribe ज़रूर करें!\n\n#Shorts #ParkerSolarProbe #NASA #Sun #SolarStorm #SpaceHindi #StepsOfTomorrow #AstronomyH",
+      "tags": [
+        "astronomy shorts hindi",
+        "fastest spacecraft in history",
+        "hindi science facts",
+        "nasa parker solar probe",
+        "parker solar probe 2024",
+        "parker solar probe hindi",
+        "space facts hindi",
+        "steps of tomorrow",
+        "sun corona solar storm hindi",
+        "sun mission nasa",
+        "suraj ko chhune wala spacecraft",
+        "viral space shorts",
+        "youtube shorts science"
+      ],
+      "top_comments": []
+    },
+    {
+      "video_id": "X5jVhNmuVa4",
+      "url": "https://youtu.be/X5jVhNmuVa4",
+      "thumbnail_url": "https://i9.ytimg.com/vi/X5jVhNmuVa4/mqdefault.jpg?sqp=CPSdvtkG&rs=AOn4CLBxvpdIpodDZ5GZrTHnuexbf-aCLw",
+      "title": "क्या Time Travel सच में संभव है? आइंस्टीन का चौंकाने वाला सच! #Shorts #TimeTravel #SpaceHindi",
+      "format": "short",
+      "duration_sec": 144,
+      "privacy": "private",
+      "scheduled_publish_ist": "2026-12-27 19:00 IST",
+      "published_ist": "2026-12-23 11:35 IST",
+      "views": 0,
+      "likes": 0,
+      "comments": 0,
+      "description": "क्या टाइम ट्रैवल सिर्फ़ साइंस-फ़िक्शन फ़िल्मों तक सीमित है — या विज्ञान सच में भविष्य की यात्रा की इजाज़त देता है?\n\nइस रोमांचक हिंदी शॉर्ट में जानिए GPS सैटेलाइट्स में रोज़ हो रहा Time Dilation का लाइव सबूत, रूसी अंतरिक्ष यात्री Sergei Krikalev का असली टाइम-जंप रिकॉर्ड, 99.9% Light Speed और ब्लैक होल ग्रैविटी (Interstellar विज्ञान) से भविष्य की यात्रा, और Wormhole व स्टीफ़न हॉकिंग के Grandfather Paradox की पूरी कहानी!\n\n🎵 Music Credits (Creative Commons By Attribution 4.0):\n\"Martian Cowboy\" & \"Lightless Dawn\" by Kevin MacLeod (incompetech.com)\nLicensed under Creative Commons: By Attribution 4.0 License\nhttp://creativecommons.org/licenses/by/4.0/\n\n🖼️ Space Imagery Credits (Public Domain):\n• NASA / GSFC / JPL-Caltech / ESA / Hubble / Chandra\n\n✨ अंतरिक्ष और विज्ञान के ऐसे ही रहस्यों के लिए Like, Share और Steps of Tomorrow को Subscribe ज़रूर करें!\n\n#Shorts #TimeTravel #TimeDilation #Wormhole #Einstein #SpaceHindi #StepsOfTomorrow #InterstellarScience #AstronomyHindi",
+      "tags": [
+        "einstein relativity hindi",
+        "interstellar science hindi",
+        "kya time travel possible hai",
+        "space facts hindi",
+        "steps of tomorrow",
+        "time dilation hindi",
+        "time travel hindi",
+        "wormhole time travel hindi",
+        "youtube shorts science"
+      ],
+      "top_comments": []
+    },
+    {
+      "video_id": "GQeZ-J7ZFjo",
+      "url": "https://youtu.be/GQeZ-J7ZFjo",
+      "thumbnail_url": "https://i9.ytimg.com/vi/GQeZ-J7ZFjo/mqdefault.jpg?sqp=CPSdvtkG&rs=AOn4CLBvNh3CrYkAXbOWp-gnIu36yB9Jbg",
+      "title": "क्या White Hole सच में होते हैं? ब्लैक होल का उल्टा दानव! #Shorts #WhiteHole #SpaceHindi",
+      "format": "short",
+      "duration_sec": 172,
+      "privacy": "private",
+      "scheduled_publish_ist": "2026-12-26 18:00 IST",
+      "published_ist": "2026-12-23 10:58 IST",
+      "views": 0,
+      "likes": 0,
+      "comments": 0,
+      "description": "ब्लैक होल तो सब कुछ निगल जाता है — लेकिन क्या ब्रह्मांड में इसका बिल्कुल उल्टा जुड़वाँ 'व्हाइट होल' भी मौजूद है, जिसमें कुछ भी अंदर ही नहीं जा सकता?\n\nइस 2.5 मिनट की हिंदी शॉर्ट में जानिए आइंस्टीन के सापेक्षता सिद्धांत का गणित, वॉर्महोल कनेक्शन, ऊष्मागतिकी (Thermodynamics) की पहेली, लूप क्वांटम ग्रैविटी का 'ब्लैक-टू-व्हाइट होल बाउंस', 2006 के रहस्यमयी GRB 060614 विस्फोट और क्या हमारा Big Bang खुद एक महाकाय व्हाइट होल था — इस अद्भुत विज्ञान की पूरी कहानी!\n\n🎵 Music Credits (Creative Commons By Attribution 4.0):\n\"Martian Cowboy\" & \"Lightless Dawn\" by Kevin MacLeod (incompetech.com)\nLicensed under Creative Commons: By Attribution 4.0 License\nhttp://creativecommons.org/licenses/by/4.0/\n\n🖼️ Space Imagery Credits (Public Domain):\n• NASA / GSFC / JPL-Caltech / Hubble / Chandra / Fermi / Swift\n\n✨ अंतरिक्ष और ब्रह्मांड के ऐसे ही रहस्यों के लिए Like, Share और Steps of Tomorrow को Subscribe ज़रूर करें!\n\n#Shorts #WhiteHole #BlackHole #Wormhole #BigBang #QuantumGravity #SpaceHindi #StepsOfTomorrow #A",
+      "tags": [
+        "astronomy facts hindi",
+        "big bang white hole theory",
+        "loop quantum gravity white hole",
+        "space shorts hindi",
+        "steps of tomorrow",
+        "what is white hole in hindi",
+        "white hole hindi",
+        "white hole vs black hole",
+        "wormhole and white hole hindi"
+      ],
+      "top_comments": []
+    },
+    {
+      "video_id": "DEWK9judq3M",
+      "url": "https://youtu.be/DEWK9judq3M",
+      "thumbnail_url": "https://i.ytimg.com/vi/DEWK9judq3M/mqdefault.jpg",
+      "title": "Voyager 1 की संपूर्ण कहानी: 1977 से 2026 और अनंत अंतरिक्ष तक | Hindi Documentary | Steps of Tomorrow",
+      "format": "long",
+      "duration_sec": 1667,
+      "privacy": "public",
+      "scheduled_publish_ist": "",
+      "published_ist": "2026-12-23 08:00 IST",
+      "views": 7,
+      "likes": 2,
+      "comments": 0,
+      "description": "धरती से लगभग 26 अरब किलोमीटर दूर — जमा देने वाली अनंत ख़ामोशी में आज भी इंसान के हाथों से बनी एक छोटी-सी मशीन ज़िंदा है — Voyager 1! \n\nइस संपूर्ण हिंदी डॉक्यूमेंट्री में जानिए 5 सितंबर 1977 के ऐतिहासिक प्रक्षेपण और 176 साल में एक बार आने वाले 'ग्रैंड टूर' से लेकर गोल्डन रिकॉर्ड (जिसमें भारत की सुरश्री केसरबाई केरकर की राग भैरवी भी क़ैद है), बृहस्पति व आयो के सक्रिय ज्वालामुखी, शनि के छल्ले, टाइटन का बलिदान, 1990 का अमर 'पेल ब्लू डॉट', 2012 में इंटरस्टेलर स्पेस प्रवेश, 2023–24 के 45-घंटे की रेडियो देरी वाले चिप रेस्क्यू और 2026 के 'One Light-Day' पड़ाव से चालीस हज़ार साल बाद तारे Gliese 445 तक की पूरी अनकही गाथा!\n\n📌 अध्याय (Chapters):\n00:00 अध्याय 1: ग्रहों की दुर्लभ कतार और 1977 का ऐतिहासिक प्रक्षेपण\n02:14 अध्याय 2: गोल्डन रिकॉर्ड — सितारों के नाम इंसानियत का अमर संदेश\n04:09 अध्याय 3: अंतरिक्ष का अजूबा — 69 किलोबाइट का दिमाग़ और परमाणु दिल\n06:15 अध्याय 4: बृहस्पति का महातूफ़ान और आयो के दहकते ज्वालामुखी (1979)\n08:35 अध्याय 5: शनि के बर्फीले छल्ले — ब्रह्मांड का सबसे हसीन नज़ारा (1980)\n",
+      "tags": [
+        "voyager 1 documentary hindi",
+        "voyager 1 journey 1977 to 2026",
+        "golden record voyager hindi",
+        "pale blue dot carl sagan hindi",
+        "voyager 1 interstellar space",
+        "voyager 1 2024 computer fix",
+        "nasa hindi documentary",
+        "space documentary hindi",
+        "steps of tomorrow"
+      ],
+      "top_comments": []
+    },
+    {
+      "video_id": "cujsOO4vdLA",
+      "url": "https://youtu.be/cujsOO4vdLA",
+      "thumbnail_url": "https://i.ytimg.com/vi/cujsOO4vdLA/mqdefault.jpg",
+      "title": "26 अरब KM दूर आज भी ज़िंदा है Voyager 1! 1977–2026 की अद्भुत कहानी #Shorts #Voyager1 #SpaceHindi",
+      "format": "short",
+      "duration_sec": 170,
+      "privacy": "public",
+      "scheduled_publish_ist": "",
+      "published_ist": "2026-12-22 14:19 IST",
+      "views": 577,
+      "likes": 29,
+      "comments": 0,
+      "description": "धरती से करीब 26 अरब किलोमीटर दूर — जमा देने वाली अनंत ख़ामोशी में आज भी इंसान के हाथों से बनी एक छोटी-सी मशीन ज़िंदा है — Voyager 1!\n\nइस शॉर्ट डॉक्यूमेंट्री में देखिए 5 सितंबर 1977 के ऐतिहासिक प्रक्षेपण और गोल्डन रिकॉर्ड से लेकर 1990 के अमर 'पेल ब्लू डॉट', 2012 में इंटरस्टेलर स्पेस प्रवेश, 2023–24 के ऐतिहासिक चिप रेस्क्यू और 2026 के 'One Light-Day' पड़ाव तक की पूरी दास्तान!\n\n🎵 Music: Space & Cosmic Ambient Tracks via Mixkit Free License (https://mixkit.co/license/)\n🖼️ Imagery: Public Domain archives via NASA / JPL-Caltech / STScI / Wikimedia Commons\n\n✨ पूरी 28 मिनट की डॉक्यूमेंट्री कल सुबह 8:00 बजे चैनल पर आएगी — Steps of Tomorrow से ज़रूर जुड़ें!\n\n#Shorts #Voyager1 #PaleBlueDot #GoldenRecord #NASA #SpaceHindi #ScienceHindi #StepsOfTomorrow",
+      "tags": [
+        "voyager 1 documentary hindi",
+        "voyager 1 journey 1977 to 2026",
+        "golden record voyager hindi",
+        "pale blue dot carl sagan hindi",
+        "voyager 1 interstellar space",
+        "voyager 1 2024 computer fix",
+        "nasa hindi documentary",
+        "space documentary hindi",
+        "steps of tomorrow"
+      ],
+      "top_comments": []
+    },
+    {
+      "video_id": "1ghsWMGRP64",
+      "url": "https://youtu.be/1ghsWMGRP64",
+      "thumbnail_url": "https://i.ytimg.com/vi/1ghsWMGRP64/mqdefault.jpg",
+      "title": "1600 से 1947 तक: भारत की आज़ादी की पूरी कहानी | British Rule to Independence | Steps of Tomorrow",
+      "format": "long",
+      "duration_sec": 1653,
+      "privacy": "public",
+      "scheduled_publish_ist": "",
+      "published_ist": "2026-12-22 07:00 IST",
+      "views": 57,
+      "likes": 4,
+      "comments": 0,
+      "description": "इतिहास की किताबों में आज़ादी सिर्फ़ एक तारीख़ लगती है — 15 अगस्त 1947... लेकिन उस एक सुबह के पीछे करीब 350 साल का अंधेरा, करोड़ों बेनाम हिंदुस्तानियों का सब्र, टूटे करघों का सन्नाटा और बलिदान से लिखी एक अंतहीन कहानी छिपी है।\n\nइस संपूर्ण ऐतिहासिक डॉक्यूमेंट्री कहानी में सुनिए — 1608 में सूरत के तट पर ‘हेक्टर’ जहाज़ से आए मुट्ठी भर व्यापारियों ने कैसे पूरे भारत पर कब्ज़ा किया, उन अकालों और करों के बीच आम भारतीय कैसे ज़िंदा रहे और कैसे 1857 के संग्राम, स्वदेशी क्रांति, काला पानी, जलियाँवाला बाग, असहयोग, भगत सिंह, दांडी मार्च, भारत छोड़ो और आज़ाद हिंद फ़ौज के ज़रिए भारत ने 15 अगस्त 1947 की सुबह आज़ादी हासिल की।\n\n📌 अध्याय (Chapters):\n00:00 अध्याय 1: सोने की चिड़िया और सूरत का पहला सौदा (1600–1707)\n02:24 अध्याय 2: प्लासी का धोखा और गुलामी की पहली ज़ंजीर (1757–1764)\n04:36 अध्याय 3: सूखते करघे, अकाल और ज़िंदा रहने का संघर्ष (1770–1856)\n06:56 अध्याय 4: 1857 की महाक्रांति — रोटी, कमल और तलवार (1857–1858)\n09:11 अध्याय 5: जब कलम और विचारों ने बंदूक से बड़ी क्रांति रची (1858–1905)\n11:26 अध्याय 6: क",
+      "tags": [
+        "indian freedom struggle history hindi",
+        "1600 to 1947 india story hindi",
+        "east india company to independence",
+        "1857 revolt rani lakshmibai",
+        "bhagat singh story hindi",
+        "dandi march gandhi hindi",
+        "subhas chandra bose azad hind fauj",
+        "jallianwala bagh story hindi",
+        "bharat ki azadi ki kahani",
+        "history documentary hindi",
+        "steps of tomorrow"
+      ],
+      "top_comments": []
+    },
+    {
+      "video_id": "g9sX0E1_otM",
+      "url": "https://youtu.be/g9sX0E1_otM",
+      "thumbnail_url": "https://i.ytimg.com/vi/g9sX0E1_otM/mqdefault.jpg",
+      "title": "1600 से 1947: मसालों के बहाने भारत कैसे गुलाम हुआ और फिर आज़ाद! | Indian Freedom Struggle #Shorts",
+      "format": "short",
+      "duration_sec": 172,
+      "privacy": "public",
+      "scheduled_publish_ist": "",
+      "published_ist": "2026-12-21 18:36 IST",
+      "views": 1081,
+      "likes": 24,
+      "comments": 2,
+      "description": "सिर्फ़ 2.5 मिनट में सुनिए 1600 से 15 अगस्त 1947 तक भारत के 350 साल के संघर्ष की सबसे रोंगटे खड़े कर देने वाली कहानी! 🇮🇳🔥\n\nसूरत में 'हेक्टर' जहाज़ से आए मुट्ठी भर अंग्रेज़ व्यापारियों ने प्लासी के धोखे से पूरे हिंदुस्तान पर कैसे कब्ज़ा किया — और कैसे झाँसी की रानी लक्ष्मीबाई, खुदीराम बोस, जलियाँवाला बाग़, गांधीजी के दांडी मार्च, शहीद भगत सिंह और नेताजी सुभाष चंद्र बोस की आज़ाद हिंद फ़ौज ने 15 अगस्त 1947 को आज़ादी दिलाई।\n\n📽️ इस पूरे इतिहास की 27:33 मिनट की संपूर्ण डॉक्यूमेंट्री हमारे चैनल 'Steps of Tomorrow' पर शेड्यूल्ड है — ज़रूर देखें!\n\n🎵 Music Credits (Royalty-Free / Creative Commons):\n• Eastern Thought & Dhaka — Kevin MacLeod (incompetech.com), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)\n• Tragic Piano & Violins, Epical Drums, Dreaming Big — Mixkit Stock Music Free License (https://mixkit.co/license/)\n\n🖼️ Visual Credits:\n• Archival photographs & historical plates via Wikimedia Commons (Public Domain / CC BY-SA 4.0, 3.0), Pexels Free License, and AI-assisted historical a",
+      "tags": [
+        "1600 to 1947 india short",
+        "bharat ki azadi shorts",
+        "indian freedom struggle hindi",
+        "east india company story shorts",
+        "1857 rani lakshmibai shorts",
+        "bhagat singh shorts hindi",
+        "subhas chandra bose shorts",
+        "15 august 1947 shorts",
+        "history hindi shorts",
+        "steps of tomorrow"
+      ],
+      "top_comments": []
+    },
+    {
+      "video_id": "_9Oko4znrRo",
+      "url": "https://youtu.be/_9Oko4znrRo",
+      "thumbnail_url": "https://i.ytimg.com/vi/_9Oko4znrRo/mqdefault.jpg",
+      "title": "सब्र का इम्तिहान: एक दिन में जीत नहीं मिलती | धैर्य और मेहनत की हिंदी कहानी | Steps of Tomorrow",
+      "format": "long",
+      "duration_sec": 643,
+      "privacy": "public",
+      "scheduled_publish_ist": "",
+      "published_ist": "2026-12-21 10:00 IST",
+      "views": 16,
+      "likes": 2,
+      "comments": 0,
+      "description": "दुनिया हर किसी से एक दिन में चमक मांगती है... लोग तैयार पौधा देखना चाहते हैं, लेकिन ज़मीन के नीचे दबे बीज का अंधेरा कोई नहीं देखता।\n\nयह कहानी है पहाड़ों के एक छोटे कस्बे से बड़े शहर आए 24 साल के युवा चित्रकार ईशान की — जो 6 महीने में मशहूर होने का सपना लेकर आता है, पर बड़े क्यूरेटर विशाल राठौड़ के दरवाज़े से बार-बार ठुकराया जाता है। बारिश की एक काली रात, जब आठवीं बार रिजेक्ट होकर वह अपने रंगों का बक्सा कूड़ेदान के पास छोड़कर हार मानने ही वाला था... तब उसकी मुलाक़ात होती है शांत और अनुभवी बुज़ुर्ग कला गुरु आचार्य रघुनाथ से।\n\nगुरुजी ने उसे तुरंत किसी बड़ी गैलरी की सिफ़ारिश नहीं दी — बल्कि 3 महीने तक रंग छूने से मना करके रोज़ तीन पहर सिर्फ़ एक मिट्टी के कुल्हड़ और उसकी परछाई बनाने को कहा! जब ईशान का धैर्य टूटा, तब उसे बांस के पेड़ का वह जीवन-सबक मिला जिसने उसकी पूरी ज़िंदगी बदल दी:\n\n\"बांस का पेड़ ज़मीन के अंदर पाँच साल तक सिर्फ़ जड़ें फैलाता है, बाहर एक इंच भी नहीं बढ़ता... और फिर छह हफ़्तों में नब्बे फ़ीट ऊँचा हो जाता है।\"\n\nअगर आपकी कोशिशें भी बार-बार नाकाम हो रही हैं, लोग आपके सपनों पर ",
+      "tags": [
+        "hindi motivational story",
+        "motivational story in hindi",
+        "patience motivational story",
+        "never give up story hindi",
+        "struggle to success story",
+        "ishan raghunath story",
+        "bamboo tree motivation hindi",
+        "धैर्य और निरंतर प्रयास",
+        "हिंदी मोटिवेशनल कहानी",
+        "सफलता की कहानी",
+        "motivational video hindi",
+        "steps of tomorrow",
+        "life changing motivational video",
+        "heart touching story hindi"
+      ],
+      "top_comments": []
+    },
+    {
+      "video_id": "MLZAqDL0PB8",
+      "url": "https://youtu.be/MLZAqDL0PB8",
+      "thumbnail_url": "https://i.ytimg.com/vi/MLZAqDL0PB8/mqdefault.jpg",
+      "title": "99 बार हार के बाद क्या होता है? सौवाँ प्रहार | Patience Motivation #Shorts | Steps of Tomorrow",
+      "format": "short",
+      "duration_sec": 164,
+      "privacy": "public",
+      "scheduled_publish_ist": "",
+      "published_ist": "2026-12-20 18:02 IST",
+      "views": 53,
+      "likes": 2,
+      "comments": 0,
+      "description": "रात के तीन बजे जब चौथी बार नतीजा शून्य आता है... तब ऐसा लगता है जैसे सारी मेहनत बेकार चली गई। लेकिन क्या पहले 99 प्रहार सचमुच बेकार होते हैं?\n\nयह 2.5 मिनट की प्रेरणादायक कहानी है कबीर, उसके दादाजी और एक मेहनती संगतराश की — जो हमें सिखाती है कि दुनिया सिर्फ़ टूटने वाला आखिरी पल देखती है, उससे पहले की खामोशी नहीं!\n\nअगर आप भी अभी अपने 'निन्यानवे प्रहारों' के दौर से गुज़र रहे हैं, तो आज रुकिए मत — क्या पता आपकी सफलता अगले ही सौवें प्रहार पर आपका इंतज़ार कर रही हो! 🔥✨\n\n🎭 मुख्य आवाज़ें:\n• कथावाचक, कबीर और दादाजी\n\n🎵 Background Music Credits (Royalty-Free / Mixkit Stock Music License):\nAll instrumental tracks are royalty-free and licensed for commercial & YouTube use via Mixkit:\n• Heartbreak (Mixkit)\n• Epical Drums (Mixkit)\n• Tears of Joy (Mixkit)\n\n❤️ इस कहानी ने आपका हौसला बढ़ाया हो तो वीडियो को Like करें, अपनी राय Comment में लिखें, और इसे अपने संघर्ष कर रहे दोस्तों के साथ Share ज़रूर करें। चैनल Steps of Tomorrow को Subscribe करना न भूलें!\n\n#Shorts #MotivationalShorts #PatienceAndPerseveranc",
+      "tags": [
+        "hindi motivational shorts",
+        "motivational story hindi",
+        "patience motivation",
+        "never give up shorts",
+        "100th strike story",
+        "sauva prahar",
+        "student motivation hindi",
+        "inspirational shorts hindi",
+        "धैर्य और मेहनत",
+        "सफलता की कहानी",
+        "steps of tomorrow",
+        "motivational video hindi",
+        "hard work pays off",
+        "exam failure motivation"
+      ],
+      "top_comments": []
+    },
+    {
+      "video_id": "8K6U5IfCb2I",
+      "url": "https://youtu.be/8K6U5IfCb2I",
+      "thumbnail_url": "https://i.ytimg.com/vi/8K6U5IfCb2I/mqdefault.jpg",
+      "title": "बड़ी हवेली, छोटे दिल | Saas Bahu Emotional Hindi Web Series | Full Episode",
+      "format": "long",
+      "duration_sec": 277,
+      "privacy": "public",
+      "scheduled_publish_ist": "",
+      "published_ist": "2026-12-20 11:30 IST",
+      "views": 51,
+      "likes": 4,
+      "comments": 0,
+      "description": "जब बहू के संस्कार और खामोशी को उसकी कमज़ोरी समझ लिया जाए, तब वक़्त ऐसा मोड़ लेता है कि पूरी हवेली का गुरूर टूट जाता है! देखिए सास-बहू के तानों, घर-परिवार के संघर्ष और एक छिपी हुई काबिलियत की दिल छू लेने वाली संपूर्ण हिंदी वेब सीरीज़ — \"बड़ी हवेली, छोटे दिल\" (Full Single Episode).\n\n📌 मुख्य किरदार:\n• काव्या वर्मा (बहू — गोल्ड मेडलिस्ट CA)\n• सुमित्रा वर्मा (सास)\n• आर्यन वर्मा (पति)\n• सेठ मेहरा (डायरेक्टर)\n\nअगर आपको यह कहानी पसंद आई हो, तो वीडियो को Like करें, अपनी राय Comment में लिखें और Steps of Tomorrow को Subscribe ज़रूर करें! 🔔\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n🎵 Music Credits (Royalty-Free / Copyright-Free):\n• \"Dhaka\" & \"Jalandhar\" by Kevin MacLeod (incompetech.com)\n  Licensed under Creative Commons: By Attribution 4.0 License\n  http://creativecommons.org/licenses/by/4.0/\n• \"Eastern Thought\" by Kevin MacLeod (incompetech.com) - CC BY 4.0\n• Indian Bansuri & Cinematic Emotional Scores (#21, #601, #614, #714) via Mixkit Stock Music License (https://mixkit.co/license/)\n━━━━━━━━━━━━━━━━━━━━━",
+      "tags": [
+        "hindi web series",
+        "saas bahu drama",
+        "badi haveli chhote dil",
+        "emotional hindi story",
+        "saas bahu ki kahani",
+        "hindi motivational web series",
+        "indian family drama",
+        "heart touching story hindi",
+        "gold medalist bahu story",
+        "full episode hindi drama",
+        "steps of tomorrow",
+        "sasural story hindi",
+        "hindi natak"
+      ],
+      "top_comments": []
+    },
+    {
+      "video_id": "N3um0J2ApIc",
+      "url": "https://youtu.be/N3um0J2ApIc",
+      "thumbnail_url": "https://i.ytimg.com/vi/N3um0J2ApIc/mqdefault.jpg",
+      "title": "पृथ्वी का जन्म कैसे हुआ? 4.6 अरब सालों की अनकही अंतरिक्ष गाथा | Earth Documentary in Hindi",
+      "format": "long",
+      "duration_sec": 748,
+      "privacy": "public",
+      "scheduled_publish_ist": "",
+      "published_ist": "2026-12-19 18:16 IST",
+      "views": 52,
+      "likes": 6,
+      "comments": 0,
+      "description": "अंतरिक्ष के घुप्प अंधेरे से लेकर आज की धड़कती धरती तक — आखिर 4.6 अरब सालों में हमारी पृथ्वी पर क्या-क्या हुआ? जानिए एक महाकाव्य साइंस-फिक्शन डॉक्यूमेंट्री में।\n\nजब ब्रह्मांड में धूल और गैस के सिवा कुछ नहीं था, तब एक सुपरनोवा विस्फोट ने हमारे सौर मंडल की नींव रखी। जलते हुए लावे के गोले से थिया (Theia) ग्रह की महाटक्कर, चाँद का जन्म, लाखों सालों की बारिश से बने महासागर, बर्फीली 'स्नोबॉल अर्थ' का प्रलय, डायनासोरों का साम्राज्य और 6.6 करोड़ साल पहले अंतरिक्ष से आई तबाही — इस डॉक्यूमेंट्री में देखें पृथ्वी के पूरे सफ़र की कहानी।\n\nअध्याय (Chapters):\n00:00 परिचय — शून्य से धड़कती धरती तक\n00:06 अध्याय 1 - अंतरिक्ष का शून्य और पृथ्वी का जन्म (4.6 अरब वर्ष पूर्व)\n01:40 अध्याय 2 - आग का गोला और थिया की महाटक्कर (4.5 अरब वर्ष पूर्व)\n03:01 अध्याय 3 - आसमान से बरसा पानी और पहले महासागर (4.4 – 3.8 अरब वर्ष पूर्व)\n04:21 अध्याय 4 - जीवन की पहली चिंगारी और हिमयुग का संकट (3.8 – 2.4 अरब वर्ष पूर्व)\n05:48 अध्याय 5 - जीवन का विस्फोट और हरे-भरे जंगल (54 – 30 करोड़ वर्ष पूर्व)\n06:48 अध्याय 6 - विशालकाय डायना",
+      "tags": [
+        "prithvi ka itihas",
+        "history of earth in hindi",
+        "earth documentary in hindi",
+        "prithvi ka janm kaise hua",
+        "dharti ki shuruat kaise hui",
+        "how earth was formed in hindi",
+        "space documentary in hindi",
+        "antariksh documentary",
+        "4.6 billion years earth history",
+        "theia collision moon formation",
+        "dinosaur extinction asteroid",
+        "snowball earth hindi",
+        "evolution of life on earth",
+        "sci fi documentary hindi"
+      ],
+      "top_comments": []
+    }
+  ],
+  "webhook_info": {
+    "ok": true,
+    "bot_username": "@Stepsoftomorrowbot",
+    "url_tail": "CKvsQHkv7Qjgnc-FGgqee80wVeuwys1/exec",
+    "is_exec": true,
+    "pending_update_count": 0,
+    "last_error_date_ist": "",
+    "last_error_message": ""
+  },
+  "config_status": {
+    "GEMINI_API_KEY": true,
+    "GEMINI_API_KEY_BACKUP": true,
+    "LLAMA_API_KEY": true,
+    "YT_CLIENT_ID": true,
+    "YT_CLIENT_SECRET": true,
+    "YT_REFRESH_TOKEN": true,
+    "TELEGRAM_BOT_TOKEN": true,
+    "ALLOWED_CHAT_ID": true,
+    "GH_PAT": true,
+    "GITHUB_REPO": true
+  }
+}
