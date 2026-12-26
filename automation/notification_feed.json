@@ -1,5 +1,6 @@
 [
   {
+<<<<<<< Updated upstream
     "id": "feed_1798297252936_episode_dry_run",
     "timestamp_ist": "2026-12-26T20:30:52+05:30",
     "event": "episode_dry_run",
@@ -111,6 +112,22 @@
         "98"
       ],
       "tg_message_id": "98"
+=======
+    "id": "feed_1798297359070_night_summary",
+    "timestamp_ist": "2026-12-26T20:32:39+05:30",
+    "event": "night_summary",
+    "title": "Steps of Tomorrow — Night Daily Progress Report",
+    "message": "*Steps of Tomorrow — Night Daily Progress Report*\nDate: 26 Dec 2026 (Saturday)\n\n*1. Morning Check Status:*\n- Morning check ran cleanly and found today's schedule already covered (no duplicate created).\n\n*2. Today's Production & Scheduling:*\n- No new automated video was produced today.\n\n*3. Overall Channel & Analytics Summary:*\n- Recent 14 public videos average *326* views each.\n- Scheduled queue covered through *03 Jan 2027*.\n- YouTube Analytics (28d): *3014* views, *3484* watch minutes (58.1h), avg retention *49.5%*, net subscribers *+21*.",
+    "source": "pipeline",
+    "metadata": {
+      "date": "2026-12-26",
+      "gh_run_id": "51960920129",
+      "gh_run_number": "95",
+      "tg_message_ids": [
+        "110"
+      ],
+      "tg_message_id": "110"
+>>>>>>> Stashed changes
     }
   },
   {
