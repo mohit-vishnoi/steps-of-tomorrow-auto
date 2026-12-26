@@ -18,12 +18,23 @@
   "vars": {
     "GITHUB_REPO": "mohit-vishnoi/steps-of-tomorrow-auto",
     "WORKFLOW_FILENAME": "auto-video.yml",
-    "DEFAULT_TIMEZONE": "Asia/Kolkata"
+    "DEFAULT_TIMEZONE": "Asia/Kolkata",
+    "AI_GATEWAY_ID": "steps-of-tomorrow-gw"
+  },
+  "triggers": {
+    "crons": ["*/5 * * * *"]
   },
   "kv_namespaces": [
     {
       "binding": "STUDIO_KV",
       "id": "f4c9c8d3986045f59709d38ba76f727a"
+    }
+  ],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "steps-of-tomorrow-db",
+      "database_id": "0dcbe897-bb8d-424a-a2e6-01d9c60b1d28"
     }
   ],
   "ai": {

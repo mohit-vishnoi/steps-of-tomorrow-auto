@@ -192,7 +192,12 @@ function getConfigStatusMap(env) {
     GH_PAT: Boolean(String(env.GH_PAT || "").trim()),
     GITHUB_REPO: Boolean(getRepo(env)),
     CLOUDFLARE_EDGE: true,
-    WORKERS_AI_IMAGE: Boolean(env.AI)
+    D1_DATABASE: Boolean(env.DB),
+    AI_GATEWAY: Boolean(String(env.AI_GATEWAY_ID || "steps-of-tomorrow-gw").trim()),
+    CLOUDFLARE_AI_TEXT: Boolean(env.AI),
+    WORKERS_AI_IMAGE: Boolean(env.AI),
+    CRON_TRIGGERS: true,
+    R2_MEDIA_BUCKET: Boolean(env.MEDIA_BUCKET)
   };
 }
 
@@ -218,6 +223,18 @@ function uint8ToBase64(bytes) {
     bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   }
   return btoa(bin);
+}
+
+async function runAiBinding(env, model, inputs) {
+  const gwId = String(env.AI_GATEWAY_ID || "steps-of-tomorrow-gw").trim();
+  if (gwId) {
+    try {
+      return await env.AI.run(model, inputs, { gateway: { id: gwId } });
+    } catch (err) {
+      logEvent("warn", "ai_gateway_fallback", { model, err: String(err && err.message ? err.message : err).slice(0, 120) });
+    }
+  }
+  return await env.AI.run(model, inputs);
 }
 
 async function generateWorkersAiImage(env, payload = {}) {
@@ -248,7 +265,7 @@ async function generateWorkersAiImage(env, payload = {}) {
       form.append("height", String(reqH));
       if (hasSeed) form.append("seed", String(Math.floor(Number(payload.seed))));
       const formResp = new Response(form);
-      const resp = await env.AI.run(model, {
+      const resp = await runAiBinding(env, model, {
         multipart: {
           body: formResp.body,
           contentType: formResp.headers.get("content-type")
@@ -287,7 +304,7 @@ async function generateWorkersAiImage(env, payload = {}) {
   }
 
   try {
-    const resp = await env.AI.run("@cf/black-forest-labs/flux-1-schnell", { prompt, steps: 6 });
+    const resp = await runAiBinding(env, "@cf/black-forest-labs/flux-1-schnell", { prompt, steps: 6 });
     if (resp && typeof resp === "object" && typeof resp.image === "string" && resp.image.length > 100) {
       return {
         ok: true,
@@ -336,6 +353,82 @@ async function kvPutJson(env, key, obj, ttlSec = 0) {
     await env.STUDIO_KV.put(key, JSON.stringify(obj), opts);
   } catch (err) {
     logEvent("error", "kv_put_failed", { key, error: String(err) });
+  }
+}
+
+async function d1Run(env, sql, params = []) {
+  if (!env.DB) return null;
+  try {
+    return await env.DB.prepare(sql).bind(...params).run();
+  } catch (err) {
+    logEvent("warn", "d1_exec_warn", { error: String(err && err.message ? err.message : err).slice(0, 120) });
+    return null;
+  }
+}
+
+async function d1All(env, sql, params = []) {
+  if (!env.DB) return [];
+  try {
+    const r = await env.DB.prepare(sql).bind(...params).all();
+    return (r && Array.isArray(r.results)) ? r.results : [];
+  } catch {
+    return [];
+  }
+}
+
+async function logAiUsageToD1(env, { channel = "portal", provider = "", model = "", slot = "", toolsUsed = [], latencyMs = 0, ok = true }) {
+  if (!env.DB) return;
+  await d1Run(
+    env,
+    "INSERT INTO ai_usage_logs (id, channel, provider, model, slot, tools_used, latency_ms, ok, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    [`ai_${Date.now()}_${randomHex(6)}`, String(channel), String(provider), String(model), String(slot), JSON.stringify(toolsUsed || []), Math.round(Number(latencyMs || 0)), ok ? 1 : 0, new Date().toISOString()]
+  );
+}
+
+async function syncTelemetryToD1(env, sched, analytics, videos) {
+  if (!env.DB) return;
+  try {
+    const stmts = [];
+    const nowIso = new Date().toISOString();
+    const todayIst = (sched && sched.schedule_decision && sched.schedule_decision.today_ist) || istDateStr(new Date());
+    const ch = (sched && sched.channel) || {};
+    const s28 = (analytics && analytics.summary_28d) || {};
+    stmts.push(
+      env.DB.prepare(
+        "INSERT OR REPLACE INTO analytics_history (day_ist, subscribers, total_views, video_count, views_28d, watch_min_28d, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)"
+      ).bind(
+        String(todayIst),
+        Number(ch.subscribers || 0),
+        Number(ch.total_views || 0),
+        Number(ch.video_count || 0),
+        Number(s28.views || 0),
+        Math.round(Number(s28.estimatedMinutesWatched || 0)),
+        nowIso
+      )
+    );
+    for (const v of (videos || []).slice(0, 40)) {
+      if (!v || !v.video_id) continue;
+      stmts.push(
+        env.DB.prepare(
+          "INSERT OR REPLACE INTO videos_cache (video_id, title, format, privacy, publish_ist, views, likes, comments, duration_sec, thumbnail_url, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+        ).bind(
+          String(v.video_id),
+          String(v.title || "").slice(0, 200),
+          String(v.format || ""),
+          String(v.privacy || ""),
+          String(v.scheduled_publish_ist || v.published_ist || ""),
+          Number(v.views || 0),
+          Number(v.likes || 0),
+          Number(v.comments || 0),
+          Number(v.duration_sec || 0),
+          String(v.thumbnail_url || ""),
+          nowIso
+        )
+      );
+    }
+    if (stmts.length) await env.DB.batch(stmts);
+  } catch (err) {
+    logEvent("warn", "d1_sync_warn", { error: String(err && err.message ? err.message : err).slice(0, 120) });
   }
 }
 
@@ -497,15 +590,21 @@ async function savePortalPrefs(env, email, partial) {
 async function appendWebActivityLog(env, title, message, eventName) {
   const list = await kvGetJson(env, "web_activity_log", []);
   const next = Array.isArray(list) ? list : [];
-  next.unshift({
+  const entry = {
     id: `web_${Date.now()}`,
     timestamp_ist: new Date().toISOString(),
     event: eventName || "portal_action",
     title: String(title || "Studio Activity").slice(0, 100),
     message: String(message || "").slice(0, 260),
     source: "web_portal"
-  });
+  };
+  next.unshift(entry);
   await kvPutJson(env, "web_activity_log", next.slice(0, 20));
+  await d1Run(
+    env,
+    "INSERT OR REPLACE INTO activity_events (id, event, title, message, source, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+    [entry.id, entry.event, entry.title, entry.message, entry.source, entry.timestamp_ist]
+  );
 }
 
 async function getDeletedTestSet(env) {
@@ -856,7 +955,12 @@ async function fetchNotificationFeed(env, limit = 30) {
     } catch {}
   }
   const webLogs = await kvGetJson(env, "web_activity_log", []);
-  const combined = [...ghItems, ...(Array.isArray(webLogs) ? webLogs : [])]
+  let mergedWeb = Array.isArray(webLogs) ? webLogs : [];
+  if (!mergedWeb.length && env.DB) {
+    const d1Rows = await d1All(env, "SELECT id, event, title, message, source, created_at AS timestamp_ist FROM activity_events ORDER BY created_at DESC LIMIT ?", [limit]);
+    if (d1Rows.length) mergedWeb = d1Rows;
+  }
+  const combined = [...ghItems, ...mergedWeb]
     .filter((it) => !isNotificationDeleted(it, delMap))
     .sort((a, b) => String(b.timestamp_ist || b.created_at_ist || "").localeCompare(String(a.timestamp_ist || a.created_at_ist || "")));
   return combined.slice(0, limit);
@@ -909,14 +1013,34 @@ async function getWorkflowRunsAndState(env, limit = 15, bypassCache = false) {
         if (jResp.ok) {
           const jobs = (await jResp.json()).jobs || [];
           const activeStep = [];
+          const doneSteps = [];
+          let totalSteps = 0;
           for (const jb of jobs) {
             for (const st of jb.steps || []) {
-              if (st.status === "in_progress") activeStep.push(st.name);
+              totalSteps += 1;
+              if (st.status === "completed") doneSteps.push(st.name);
+              else if (st.status === "in_progress") activeStep.push(st.name);
             }
           }
           if (activeStep.length) r.active_step = activeStep.join(" • ");
+          if (totalSteps > 0) {
+            r.total_steps = totalSteps;
+            r.completed_steps = doneSteps.length;
+            r.completed_gh_steps = doneSteps;
+            r.active_step_number = Math.min(totalSteps, doneSteps.length + (activeStep.length ? 1 : 0));
+            r.progress_pct = Math.round((doneSteps.length / totalSteps) * 100);
+          }
         }
       } catch {}
+      const pipeProg = await kvGetJson(env, `pipeline_progress:${r.id}`, null);
+      if (pipeProg && pipeProg.stage) {
+        if (pipeProg.percent !== undefined) r.progress_pct = Number(pipeProg.percent);
+        if (pipeProg.stage_label) r.active_step = `${pipeProg.stage_label}${pipeProg.detail ? ` — ${pipeProg.detail}` : ""}`;
+        if (pipeProg.detail) r.stage_detail = String(pipeProg.detail);
+        if (Array.isArray(pipeProg.completed_stages)) r.completed_stages = pipeProg.completed_stages;
+        if (Array.isArray(pipeProg.remaining_stages)) r.remaining_stages = pipeProg.remaining_stages;
+        if (pipeProg.title && !r.pipeline_title) r.pipeline_title = String(pipeProg.title);
+      }
     }
     enrichedRuns.push(r);
   }
@@ -1551,9 +1675,62 @@ function isSwitchableAiErr(errText) {
   return ["429", "resource_exhausted", "quota", "rate", "limit", "api_key_invalid", "invalid", "401", "402", "403", "503", "unavailable", "overloaded"].some((t) => low.includes(t));
 }
 
+async function callCloudflareWorkersAiChat(env, sysInst, question, openAiTools) {
+  if (!env.AI || typeof env.AI.run !== "function") {
+    throw new Error("Cloudflare Workers AI binding missing.");
+  }
+  const cfModels = [
+    "@cf/meta/llama-4-scout-17b-16e-instruct",
+    "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+  ];
+  let lastCfErr = "";
+  for (const model of cfModels) {
+    try {
+      const toolsUsed = [];
+      const messages = [
+        { role: "system", content: sysInst },
+        { role: "user", content: question }
+      ];
+      let ansTxt = "";
+      for (let round = 0; round < 5; round++) {
+        const payload = round === 0
+          ? { messages, tools: openAiTools, temperature: 0.35 }
+          : { messages, temperature: 0.35 };
+        const resp = await runAiBinding(env, model, payload);
+        const msg = resp && Array.isArray(resp.choices) && resp.choices[0] ? (resp.choices[0].message || {}) : null;
+        const tcs = (msg && Array.isArray(msg.tool_calls) && msg.tool_calls.length)
+          ? msg.tool_calls
+          : (Array.isArray(resp && resp.tool_calls) ? resp.tool_calls : []);
+        if (tcs.length && round < 4) {
+          messages.push({ role: "assistant", content: (msg && msg.content) || "", tool_calls: tcs });
+          for (let i = 0; i < tcs.length; i++) {
+            const tc = tcs[i] || {};
+            const fn = tc.function || tc;
+            const fnName = String(fn.name || "");
+            let fArgs = {};
+            try { fArgs = typeof fn.arguments === "string" ? JSON.parse(fn.arguments || "{}") : (fn.arguments || {}); } catch {}
+            if (fnName) {
+              toolsUsed.push(fnName);
+              const out = await dispatchAiTool(env, fnName, fArgs, question);
+              messages.push({ role: "tool", tool_call_id: tc.id || `call_${i}`, name: fnName, content: JSON.stringify(out) });
+            }
+          }
+          continue;
+        }
+        ansTxt = stripEmojis((msg && msg.content) || (resp && resp.response) || "").trim();
+        if (ansTxt) return { answer: ansTxt, model, keySlot: "CLOUDFLARE_AI", toolsUsed };
+      }
+    } catch (e) {
+      lastCfErr = String(e && e.message ? e.message : e);
+    }
+  }
+  throw new Error(`Cloudflare AI fallback failed: ${lastCfErr}`);
+}
+
 async function askAiResearchAgent(env, question, threadKey = "default") {
+  const startedMs = Date.now();
   const pool = await getAiTextPool(env);
-  if (!pool.length) throw new Error("No AI API keys configured (GEMINI_API_KEY, GEMINI_API_KEY_BACKUP, or LLAMA_API_KEY).");
+  if (!pool.length && !env.AI) throw new Error("No AI API keys or Cloudflare AI binding configured.");
 
   const sysInst =
     "You are the private, intelligent AI assistant & workflow controller for the YouTube channel 'Steps of Tomorrow'.\n" +
@@ -1614,6 +1791,7 @@ async function askAiResearchAgent(env, question, threadKey = "default") {
           if (!ansTxt) throw new Error(`Empty response from ${model}`);
           if (data.id) await kvPutJson(env, `prev_int:${threadKey}`, { id: data.id }, 86400);
           await kvPutJson(env, "ai_active_slot", { slot: slotObj.slot, model }, 21600);
+          await logAiUsageToD1(env, { channel: threadKey, provider: "gemini", model, slot: slotObj.slot, toolsUsed, latencyMs: Date.now() - startedMs, ok: true });
           return { answer: ansTxt, model, keySlot: slotObj.slot, toolsUsed };
         } else {
           const lCfg = detectLlamaBackend(env, slotObj.key);
@@ -1649,6 +1827,7 @@ async function askAiResearchAgent(env, question, threadKey = "default") {
           }
           if (!ansTxt) throw new Error(`Empty response from ${model}`);
           await kvPutJson(env, "ai_active_slot", { slot: slotObj.slot, model }, 21600);
+          await logAiUsageToD1(env, { channel: threadKey, provider: "llama", model, slot: slotObj.slot, toolsUsed, latencyMs: Date.now() - startedMs, ok: true });
           return { answer: ansTxt, model, keySlot: slotObj.slot, toolsUsed };
         }
       } catch (err) {
@@ -1663,6 +1842,18 @@ async function askAiResearchAgent(env, question, threadKey = "default") {
       }
     }
   }
+
+  if (env.AI) {
+    try {
+      const cfRes = await callCloudflareWorkersAiChat(env, sysInst, question, openAiTools);
+      await kvPutJson(env, "ai_active_slot", { slot: "CLOUDFLARE_AI", model: cfRes.model }, 21600);
+      await logAiUsageToD1(env, { channel: threadKey, provider: "cloudflare_workers_ai", model: cfRes.model, slot: "CLOUDFLARE_AI", toolsUsed: cfRes.toolsUsed, latencyMs: Date.now() - startedMs, ok: true });
+      return cfRes;
+    } catch (cfErr) {
+      lastErr = `${lastErr} | ${cfErr && cfErr.message ? cfErr.message : String(cfErr)}`;
+    }
+  }
+  await logAiUsageToD1(env, { channel: threadKey, provider: "failed", model: "", slot: "NONE", toolsUsed: [], latencyMs: Date.now() - startedMs, ok: false });
   throw new Error(`All AI providers failed: ${lastErr}`);
 }
 
@@ -1685,11 +1876,80 @@ async function sendTelegramMessage(token, chatId, text) {
   return { ok: true };
 }
 
-async function transcribeTelegramAudio(env, token, fileId, mimeType = "audio/ogg") {
+async function transcribeAudioBase64(env, b64, mimeType = "audio/mp4", rawBytes = null, channel = "voice_stt") {
+  const cleanB64 = String(b64 || "").replace(/^data:[^;]+;base64,/, "").trim();
+  if (!cleanB64) return { ok: false, transcript: "", provider: "none", model: "", error: "Empty audio payload." };
+  const startedMs = Date.now();
   const kMain = String(env.GEMINI_API_KEY || "").trim();
   const kBak = String(env.GEMINI_API_KEY_BACKUP || "").trim();
   const gemKeys = [kMain, kBak].filter(Boolean);
-  if (!gemKeys.length || !fileId) return "";
+  let lastErr = "";
+
+  // Tier 1: Gemini Multimodal Audio Transcription (best Hindi/Hinglish/English accuracy)
+  for (const model of GEMINI_TEXT_MODELS) {
+    for (let i = 0; i < gemKeys.length; i++) {
+      try {
+        const gResp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+          method: "POST",
+          headers: { "x-goog-api-key": gemKeys[i], "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{
+              parts: [
+                { inlineData: { mimeType: mimeType || "audio/mp4", data: cleanB64 } },
+                { text: "Transcribe this Hindi, Hinglish, or English voice command accurately word for word. Return ONLY the clean spoken text with proper punctuation, no markdown or commentary." }
+              ]
+            }]
+          })
+        });
+        if (gResp.ok) {
+          const j = await gResp.json();
+          const parts = (((j.candidates || [])[0] || {}).content || {}).parts || [];
+          const txt = stripEmojis(parts.map((p) => p.text || "").join(" ").trim());
+          if (txt) {
+            await logAiUsageToD1(env, { channel, provider: "gemini_stt", model, slot: i === 0 ? "MAIN" : "BACKUP", toolsUsed: [], latencyMs: Date.now() - startedMs, ok: true });
+            return { ok: true, transcript: txt, provider: "gemini", model };
+          }
+        } else {
+          lastErr = `Gemini STT HTTP ${gResp.status}`;
+        }
+      } catch (e) {
+        lastErr = String(e && e.message ? e.message : e);
+      }
+    }
+  }
+
+  // Tier 2: Cloudflare Workers AI Whisper via AI Gateway (zero Gemini quota dependency)
+  if (env.AI) {
+    try {
+      const turboRes = await runAiBinding(env, "@cf/openai/whisper-large-v3-turbo", { audio: cleanB64 });
+      const txt = stripEmojis(String((turboRes && (turboRes.text || (turboRes.result && turboRes.result.text))) || "").trim());
+      if (txt) {
+        await logAiUsageToD1(env, { channel, provider: "cloudflare_workers_ai_stt", model: "@cf/openai/whisper-large-v3-turbo", slot: "CLOUDFLARE_AI", toolsUsed: [], latencyMs: Date.now() - startedMs, ok: true });
+        return { ok: true, transcript: txt, provider: "cloudflare_ai", model: "@cf/openai/whisper-large-v3-turbo" };
+      }
+    } catch (e) {
+      lastErr = String(e && e.message ? e.message : e);
+    }
+    if (rawBytes && rawBytes.length > 0 && rawBytes.length <= 450000) {
+      try {
+        const wRes = await runAiBinding(env, "@cf/openai/whisper", { audio: Array.from(rawBytes) });
+        const txt = stripEmojis(String((wRes && (wRes.text || (wRes.result && wRes.result.text))) || "").trim());
+        if (txt) {
+          await logAiUsageToD1(env, { channel, provider: "cloudflare_workers_ai_stt", model: "@cf/openai/whisper", slot: "CLOUDFLARE_AI", toolsUsed: [], latencyMs: Date.now() - startedMs, ok: true });
+          return { ok: true, transcript: txt, provider: "cloudflare_ai", model: "@cf/openai/whisper" };
+        }
+      } catch (e2) {
+        lastErr = String(e2 && e2.message ? e2.message : e2);
+      }
+    }
+  }
+
+  await logAiUsageToD1(env, { channel, provider: "stt_failed", model: "", slot: "NONE", toolsUsed: [], latencyMs: Date.now() - startedMs, ok: false });
+  return { ok: false, transcript: "", provider: "none", model: "", error: lastErr || "Speech-to-text could not transcribe audio." };
+}
+
+async function transcribeTelegramAudio(env, token, fileId, mimeType = "audio/ogg") {
+  if (!token || !fileId) return "";
   try {
     const gFileR = await fetch(`https://api.telegram.org/bot${token}/getFile?file_id=${encodeURIComponent(fileId)}`);
     const gFile = await gFileR.json();
@@ -1700,31 +1960,11 @@ async function transcribeTelegramAudio(env, token, fileId, mimeType = "audio/ogg
     const buf = new Uint8Array(await binR.arrayBuffer());
     let bin = "";
     for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
-    const b64 = btoa(bin);
-    for (const model of GEMINI_TEXT_MODELS) {
-      for (const gKey of gemKeys) {
-        const gResp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-          method: "POST",
-          headers: { "x-goog-api-key": gKey, "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [{
-              parts: [
-                { inlineData: { mimeType, data: b64 } },
-                { text: "Transcribe this Hindi/English/Hinglish voice message accurately word for word. Return only the spoken words." }
-              ]
-            }]
-          })
-        });
-        if (gResp.ok) {
-          const j = await gResp.json();
-          const parts = (((j.candidates || [])[0] || {}).content || {}).parts || [];
-          const txt = parts.map((p) => p.text || "").join(" ").trim();
-          if (txt) return txt;
-        }
-      }
-    }
-  } catch {}
-  return "";
+    const res = await transcribeAudioBase64(env, btoa(bin), mimeType, buf, "telegram_stt");
+    return res.ok ? res.transcript : "";
+  } catch {
+    return "";
+  }
 }
 
 async function processTelegramUpdate(env, update) {
@@ -1937,12 +2177,73 @@ async function handlePortalApi(request, env, payload) {
     const isPipe = await isAuthorizedPipelineCall(request, env, payload);
     const sessOk = isPipe ? { email: "pipeline@system" } : await requireWebSession(env, payload);
     if (!sessOk) return { ok: false, auth_required: true, error: "Unauthorized AI image request." };
-    return generateWorkersAiImage(env, payload);
+    const startedMs = Date.now();
+    const imgRes = await generateWorkersAiImage(env, payload);
+    await logAiUsageToD1(env, {
+      channel: isPipe ? "pipeline" : "portal",
+      provider: "cloudflare_workers_ai",
+      model: imgRes.model || "flux-2-klein",
+      slot: "WORKERS_AI_IMAGE",
+      toolsUsed: [],
+      latencyMs: Date.now() - startedMs,
+      ok: Boolean(imgRes.ok)
+    });
+    return imgRes;
+  }
+
+  if (action === "pipeline_progress" || new URL(request.url).pathname === "/pipeline_progress") {
+    const isPipe = await isAuthorizedPipelineCall(request, env, payload);
+    if (!isPipe) return { ok: false, auth_required: true, error: "Unauthorized progress update." };
+    const runId = String(payload.run_id || "").trim();
+    if (!runId) return { ok: false, error: "run_id required" };
+    const rec = {
+      run_id: runId,
+      title: String(payload.title || "").slice(0, 140),
+      video_type: String(payload.video_type || ""),
+      percent: Math.min(100, Math.max(0, Number(payload.percent || 0))),
+      stage: String(payload.stage || ""),
+      stage_label: String(payload.stage_label || payload.stage || ""),
+      detail: String(payload.detail || "").slice(0, 180),
+      completed_stages: Array.isArray(payload.completed_stages) ? payload.completed_stages : [],
+      remaining_stages: Array.isArray(payload.remaining_stages) ? payload.remaining_stages : [],
+      elapsed_sec: Math.max(0, Math.round(Number(payload.elapsed_sec || 0))),
+      notify_lang: String(payload.notify_lang || "hi"),
+      updated_at: new Date().toISOString()
+    };
+    await kvPutJson(env, `pipeline_progress:${runId}`, rec, 7200);
+    await d1Run(env, "INSERT OR REPLACE INTO kv_meta (k, v, updated_at) VALUES (?, ?, ?)", [`progress:${runId}`, JSON.stringify(rec), rec.updated_at]);
+    await invalidateStudioCaches(env);
+    return { ok: true, run_id: runId, percent: rec.percent };
   }
 
   // Protected portal actions below
   const sess = await requireWebSession(env, payload);
   if (!sess) return { ok: false, auth_required: true, error: "Session expired. Please sign in again." };
+
+  if (action === "system_stats") {
+    const [evCnt, aiCnt, anCnt, vidCnt, recentAi, recentHist] = await Promise.all([
+      d1All(env, "SELECT COUNT(*) AS c FROM activity_events"),
+      d1All(env, "SELECT COUNT(*) AS c FROM ai_usage_logs"),
+      d1All(env, "SELECT COUNT(*) AS c FROM analytics_history"),
+      d1All(env, "SELECT COUNT(*) AS c FROM videos_cache"),
+      d1All(env, "SELECT provider, model, slot, latency_ms, ok, created_at FROM ai_usage_logs ORDER BY created_at DESC LIMIT 8"),
+      d1All(env, "SELECT day_ist, subscribers, views_28d, watch_min_28d FROM analytics_history ORDER BY day_ist DESC LIMIT 7")
+    ]);
+    return {
+      ok: true,
+      config_status: getConfigStatusMap(env),
+      ai_gateway_id: String(env.AI_GATEWAY_ID || "steps-of-tomorrow-gw"),
+      cron_schedule: "*/5 * * * *",
+      d1_counts: {
+        activity_events: Number((evCnt[0] && evCnt[0].c) || 0),
+        ai_usage_logs: Number((aiCnt[0] && aiCnt[0].c) || 0),
+        analytics_history: Number((anCnt[0] && anCnt[0].c) || 0),
+        videos_cache: Number((vidCnt[0] && vidCnt[0].c) || 0)
+      },
+      recent_ai_logs: recentAi,
+      analytics_history: recentHist
+    };
+  }
 
   if (action === "dashboard_snapshot") {
     const bypass = Boolean(payload.bypass_cooldown || payload.force);
@@ -1966,6 +2267,7 @@ async function handlePortalApi(request, env, payload) {
       loadPortalPrefs(env, sess.email),
       kvGetJson(env, "ai_active_slot", { slot: "MAIN" })
     ]);
+    const mappedVideos = mapRecentVideos(core, 40);
     const out = {
       ok: true,
       backend: "cloudflare_workers",
@@ -1974,7 +2276,7 @@ async function handlePortalApi(request, env, payload) {
       channel: sched.channel,
       schedule_decision: sched.schedule_decision,
       analytics,
-      videos: mapRecentVideos(core, 40),
+      videos: mappedVideos,
       workflow,
       notifications: feed,
       webhook_info: webhookInfo,
@@ -1982,6 +2284,7 @@ async function handlePortalApi(request, env, payload) {
       config_status: getConfigStatusMap(env),
       portal_prefs: prefs
     };
+    await syncTelemetryToD1(env, sched, analytics, mappedVideos);
     const runs = (workflow && workflow.workflow_runs) || [];
     const hasActive = runs.some((r) => ["in_progress", "queued", "pending", "waiting", "requested"].includes(r.status));
     await kvPutJson(env, "cache:dash_snap_v3", out, hasActive ? 25 : 90);
@@ -2063,6 +2366,22 @@ async function handlePortalApi(request, env, payload) {
     return { ok: true };
   }
 
+  if (action === "transcribe_voice") {
+    const b64 = String(payload.audio_base64 || "").replace(/^data:[^;]+;base64,/, "").trim();
+    const mimeType = String(payload.mime_type || "audio/mp4").trim();
+    if (!b64) return { ok: false, error: "Recorded audio missing." };
+    if (b64.length > 8000000) return { ok: false, error: "Voice clip too long (max ~6 MB)." };
+    let rawBytes = null;
+    if (b64.length <= 600000) {
+      try {
+        const binStr = atob(b64);
+        rawBytes = new Uint8Array(binStr.length);
+        for (let i = 0; i < binStr.length; i++) rawBytes[i] = binStr.charCodeAt(i);
+      } catch { rawBytes = null; }
+    }
+    return transcribeAudioBase64(env, b64, mimeType, rawBytes, `app_voice_${sess.email}`);
+  }
+
   if (action === "control_trigger") {
     const res = await toolTriggerVideoWorkflow(env, payload.params || {});
     if (res.ok) {
@@ -2133,7 +2452,77 @@ async function handlePortalApi(request, env, payload) {
   return { ok: false, error: `Unsupported action: ${action}` };
 }
 
+function buildProgressBarStr(pct) {
+  const filled = Math.min(10, Math.max(0, Math.round(Number(pct || 0) / 10)));
+  return `[${"#".repeat(filled)}${"-".repeat(10 - filled)}] ${Math.round(Number(pct || 0))}%`;
+}
+
+async function runCronProgressAndSync(controller, env) {
+  const token = String(env.TELEGRAM_BOT_TOKEN || "").trim();
+  const chatIds = String(env.ALLOWED_CHAT_ID || "").split(",").map((s) => s.trim()).filter(Boolean);
+  const wf = await getWorkflowRunsAndState(env, 5, true);
+  const runs = Array.isArray(wf.workflow_runs) ? wf.workflow_runs : [];
+  const activeRun = runs.find((r) => ["queued", "in_progress", "pending", "waiting", "requested"].includes(r.status));
+  const tracker = (await kvGetJson(env, "cron_run_tracker", null)) || {};
+  const nowMs = Date.now();
+  const ownerEmail = getAllowedOwnerEmails(env)[0] || "";
+  const prefs = ownerEmail ? await loadPortalPrefs(env, ownerEmail) : { default_notify_lang: "hi" };
+
+  if (activeRun && token && chatIds.length) {
+    const rid = String(activeRun.id);
+    const sameRun = String(tracker.run_id || "") === rid;
+    const elapsedSinceNotify = nowMs - Number(tracker.last_notified_ms || 0);
+    if (!sameRun || elapsedSinceNotify >= 255000) {
+      const inp = activeRun.inputs || {};
+      const langPref = String(inp.notify_lang || prefs.default_notify_lang || "hi").toLowerCase();
+      const useHi = langPref !== "en";
+      const pct = Number(activeRun.progress_pct || (activeRun.status === "queued" ? 5 : 40));
+      const titleTxt = activeRun.pipeline_title || inp.topic || activeRun.display_title || "Auto Video";
+      const doneArr = (activeRun.completed_stages && activeRun.completed_stages.length)
+        ? activeRun.completed_stages
+        : (activeRun.completed_gh_steps || []).slice(-4);
+      const remArr = (activeRun.remaining_stages && activeRun.remaining_stages.length)
+        ? activeRun.remaining_stages
+        : [];
+      const curStep = activeRun.active_step || activeRun.status || "in_progress";
+      const bar = buildProgressBarStr(pct);
+      const text = useHi
+        ? `लाइव वीडियो प्रोग्रेस अपडेट (${bar})\n• शीर्षक: ${titleTxt}\n• रन ID: #${rid}\n• अभी चल रहा है: ${curStep}\n• हो चुका काम: ${doneArr.length ? doneArr.join(", ") : "शुरुआत हो रही है"}\n• बाकी काम: ${remArr.length ? remArr.join(", ") : "रेंडर व अंतिम जांच"}`
+        : `Live Video Progress Update (${bar})\n- Title: ${titleTxt}\n- Run ID: #${rid}\n- In Progress: ${curStep}\n- Completed: ${doneArr.length ? doneArr.join(", ") : "Initializing runner"}\n- Remaining: ${remArr.length ? remArr.join(", ") : "Rendering and final QA"}`;
+      await sendTelegramMessage(token, chatIds[0], text);
+      await appendWebActivityLog(env, `Live 5m Progress: ${bar}`, `${titleTxt} — ${curStep}`, "cron_progress");
+      await kvPutJson(env, "cron_run_tracker", { run_id: rid, in_flight: true, last_notified_ms: nowMs }, 7200);
+      await d1Run(env, "INSERT OR REPLACE INTO kv_meta (k, v, updated_at) VALUES (?, ?, ?)", ["cron_run_tracker", JSON.stringify({ run_id: rid, in_flight: true, last_notified_ms: nowMs }), new Date().toISOString()]);
+    }
+  } else if (!activeRun && tracker && tracker.in_flight && tracker.run_id && token && chatIds.length) {
+    const fin = runs.find((r) => String(r.id) === String(tracker.run_id));
+    if (fin && fin.status === "completed") {
+      const ok = fin.conclusion === "success";
+      const finMsg = `वीडियो वर्कफ़्लो #${fin.id} समाप्त: ${ok ? "सफल (Success)" : `स्थिति: ${fin.conclusion || fin.status}`}\nलॉग्स: ${fin.html_url || ""}`;
+      await sendTelegramMessage(token, chatIds[0], finMsg);
+      await appendWebActivityLog(env, `Workflow #${fin.id} ${fin.conclusion || "completed"}`, fin.html_url || "", "cron_run_finished");
+    }
+    await kvPutJson(env, "cron_run_tracker", { run_id: String(tracker.run_id), in_flight: false, last_notified_ms: nowMs }, 7200);
+  }
+
+  const utcMin = new Date(controller && controller.scheduledTime ? controller.scheduledTime : nowMs).getUTCMinutes();
+  if (!activeRun && (utcMin % 30) < 5) {
+    try {
+      const core = await fetchRecentVideosCore(env, 45, true);
+      const sched = buildScheduleFromCore(core);
+      const analytics = await toolYouTubeAnalytics(env, { days: 28, dimensions: "bundle" }, true);
+      await syncTelemetryToD1(env, sched, analytics, mapRecentVideos(core, 40));
+    } catch (e) {
+      logEvent("warn", "cron_telemetry_warn", { error: String(e && e.message ? e.message : e).slice(0, 120) });
+    }
+  }
+}
+
 export default {
+  async scheduled(controller, env, ctx) {
+    ctx.waitUntil(runCronProgressAndSync(controller, env));
+  },
+
   async fetch(request, env, ctx) {
     try {
       const url = new URL(request.url);
@@ -2141,14 +2530,38 @@ export default {
         return new Response(null, { status: 204, headers: CORS_HEADERS });
       }
       if (request.method === "GET") {
+        if (url.pathname.startsWith("/media/")) {
+          if (!env.MEDIA_BUCKET) return jsonResponse({ ok: false, error: "R2 MEDIA_BUCKET is not enabled in Cloudflare Dashboard yet." }, 503);
+          const key = decodeURIComponent(url.pathname.slice(7)).replace(/^\/+/, "");
+          if (!key) return jsonResponse({ ok: false, error: "Media key missing" }, 400);
+          const obj = await env.MEDIA_BUCKET.get(key);
+          if (!obj) return jsonResponse({ ok: false, error: "Object not found" }, 404);
+          const hdrs = new Headers(CORS_HEADERS);
+          obj.writeHttpMetadata(hdrs);
+          hdrs.set("etag", obj.httpEtag);
+          hdrs.set("Accept-Ranges", "bytes");
+          return new Response(obj.body, { headers: hdrs });
+        }
         return jsonResponse({
           ok: true,
           service: "Steps of Tomorrow Cloudflare Studio & Bot API",
-          time_ist: formatIst(new Date(), true)
+          time_ist: formatIst(new Date(), true),
+          features: { d1: Boolean(env.DB), ai: Boolean(env.AI), r2: Boolean(env.MEDIA_BUCKET), cron: "*/5 * * * *" }
         });
       }
       if (request.method !== "POST") {
         return jsonResponse({ ok: false, error: "Method not allowed" }, 405);
+      }
+
+      if (url.pathname === "/media_upload") {
+        if (!env.MEDIA_BUCKET) return jsonResponse({ ok: false, error: "Enable R2 in Cloudflare Dashboard before uploading to MEDIA_BUCKET." }, 503);
+        const key = decodeURIComponent(url.searchParams.get("key") || "").replace(/^\/+/, "");
+        const authOk = await isAuthorizedPipelineCall(request, env, {});
+        if (!authOk) return jsonResponse({ ok: false, error: "Unauthorized upload" }, 403);
+        if (!key) return jsonResponse({ ok: false, error: "Missing key query param" }, 400);
+        const ct = request.headers.get("Content-Type") || "application/octet-stream";
+        await env.MEDIA_BUCKET.put(key, request.body, { httpMetadata: { contentType: ct } });
+        return jsonResponse({ ok: true, key, url: `${url.origin}/media/${encodeURIComponent(key)}` });
       }
 
       const rawText = await request.text();

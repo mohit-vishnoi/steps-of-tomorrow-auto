@@ -3,15 +3,19 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import shutil
 import sys
+import time
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from .config import IST, NOTIFY_STATE_FILE, ROOT_DIR, STATE_FILE
+import requests
+
+from .config import CLOUDFLARE_WORKER_URL, IST, NOTIFY_STATE_FILE, ROOT_DIR, STATE_FILE
 from .gemini_keyring import configure_keyring
 from .gemini_pipeline import (
     build_dialogue_and_subtitles,
@@ -42,6 +46,54 @@ from .youtube_client import (
     YouTubeClient,
     YouTubeCredentials,
 )
+
+
+_PIPE_START_TS = time.monotonic()
+
+
+def _report_cf_progress(
+    *,
+    stage: str,
+    stage_label: str,
+    percent: int,
+    title: str = "",
+    video_type: str = "",
+    detail: str = "",
+    completed_stages: list[str] | None = None,
+    remaining_stages: list[str] | None = None,
+    notify_lang: str = "hi",
+) -> None:
+    """Report live production stage progress to Cloudflare Worker/D1 for 5m Telegram & banner telemetry."""
+    try:
+        run_id = os.environ.get("GITHUB_RUN_ID", "").strip()
+        if not run_id:
+            return
+        tok = (os.environ.get("TELEGRAM_BOT_TOKEN") or os.environ.get("GH_PAT") or os.environ.get("GITHUB_TOKEN") or "").strip()
+        if not tok:
+            return
+        auth = hashlib.sha256(f"sot-ai-img:{tok}".encode("utf-8")).hexdigest()
+        base = (os.environ.get("CLOUDFLARE_WORKER_URL") or CLOUDFLARE_WORKER_URL).strip().rstrip("/")
+        requests.post(
+            f"{base}/pipeline_progress",
+            headers={"Content-Type": "application/json", "X-Pipeline-Auth": auth},
+            json={
+                "action": "pipeline_progress",
+                "run_id": run_id,
+                "title": title,
+                "video_type": video_type,
+                "percent": percent,
+                "stage": stage,
+                "stage_label": stage_label,
+                "detail": detail,
+                "completed_stages": completed_stages or [],
+                "remaining_stages": remaining_stages or [],
+                "elapsed_sec": int(max(0.0, time.monotonic() - _PIPE_START_TS)),
+                "notify_lang": notify_lang,
+            },
+            timeout=4,
+        )
+    except Exception:
+        pass
 
 
 def _load_topic_history() -> list[dict[str, Any]]:
@@ -257,6 +309,18 @@ def _produce_single_episode(
     meta_out = out_dir / f"{slug}-metadata.json"
 
     print(f"TOPIC_SELECTED: {plan['title']} ({slug})")
+    n_lang = getattr(args, "resolved_notify_lang", "hi")
+    _report_cf_progress(
+        stage="script_ready",
+        stage_label="AI Script & Scene Plan Ready",
+        percent=12,
+        title=plan["title"],
+        video_type=profile.kind,
+        detail=f"{len(plan.get('beats') or [])} beats planned",
+        completed_stages=["Setup", "AI Script & Plan"],
+        remaining_stages=["HD Voiceover", "Subtitles", "Visuals & AI Images", "Audio Mix", "MP4 Render & QA", "Publish"],
+        notify_lang=n_lang,
+    )
     target_pub_preview = (
         publish_at_override.strip()
         or (
@@ -288,6 +352,17 @@ def _produce_single_episode(
         )
     print("STAGE_1_TTS: synthesizing Hindi narration...")
     beat_records = synthesize_beats(api_key, plan["beats"], work_dir)
+    _report_cf_progress(
+        stage="tts_done",
+        stage_label="HD Hindi Voiceover Complete",
+        percent=28,
+        title=plan["title"],
+        video_type=profile.kind,
+        detail=f"{len(beat_records)} voice beats ready",
+        completed_stages=["AI Script & Plan", "HD Voiceover"],
+        remaining_stages=["Subtitles", "Visuals & AI Images", "Audio Mix", "MP4 Render & QA", "Publish"],
+        notify_lang=n_lang,
+    )
     print("STAGE_2_SUBS: building aligned Hindi subtitles...")
     sub_info = build_dialogue_and_subtitles(
         api_key=api_key,
@@ -298,6 +373,17 @@ def _produce_single_episode(
         ass_out_path=ass_out,
         hook_badge_text=str(plan.get("topic_summary") or plan.get("title") or ""),
     )
+    _report_cf_progress(
+        stage="subs_done",
+        stage_label="Subtitles Synchronized",
+        percent=40,
+        title=plan["title"],
+        video_type=profile.kind,
+        detail=f"{sub_info.get('cue_count', 0)} aligned cues",
+        completed_stages=["AI Script & Plan", "HD Voiceover", "Subtitles"],
+        remaining_stages=["Visuals & AI Images", "Audio Mix", "MP4 Render & QA", "Publish"],
+        notify_lang=n_lang,
+    )
     print("STAGE_3_MEDIA: downloading visuals/BGM/SFX & rendering plates...")
     media_assets = prepare_media_and_audio_assets(
         plan=plan,
@@ -307,6 +393,17 @@ def _produce_single_episode(
         thumb_out_path=thumb_out,
         force_download_bgm=args.auto_bgm,
     )
+    _report_cf_progress(
+        stage="media_done",
+        stage_label="Visuals, B-Roll & Cloudflare AI Images Ready",
+        percent=64,
+        title=plan["title"],
+        video_type=profile.kind,
+        detail=f"{len(media_assets.get('beat_visuals') or {})} scene assets prepared",
+        completed_stages=["AI Script & Plan", "HD Voiceover", "Subtitles", "Visuals & AI Images"],
+        remaining_stages=["Audio Mix", "MP4 Render & QA", "Publish"],
+        notify_lang=n_lang,
+    )
     print("STAGE_4_MIX: mixing master dialogue + ducked BGM + SFX...")
     final_audio_path = work_dir / "final_audio.wav"
     mix_master_audio(
@@ -314,6 +411,17 @@ def _produce_single_episode(
         bgm_path=Path(media_assets["bgm_path"]),
         sfx_events=media_assets["sfx_events"],
         final_audio_out=final_audio_path,
+    )
+    _report_cf_progress(
+        stage="audio_mix_done",
+        stage_label="Broadcast Audio Mastered",
+        percent=74,
+        title=plan["title"],
+        video_type=profile.kind,
+        detail="HD audio & BGM mix ready",
+        completed_stages=["AI Script & Plan", "HD Voiceover", "Subtitles", "Visuals & AI Images", "Audio Mix"],
+        remaining_stages=["MP4 Render & QA", "Publish"],
+        notify_lang=n_lang,
     )
     sub_info["bgm_credit"] = media_assets["bgm_credit"]
     max_render_attempts = 3
@@ -344,6 +452,17 @@ def _produce_single_episode(
         )
         qa_report["frame_qa"] = frame_qa
         if frame_qa.get("overall_qa_ok"):
+            _report_cf_progress(
+                stage="qa_verified",
+                stage_label="MP4 Rendered & Broadcast QA Passed",
+                percent=90,
+                title=plan["title"],
+                video_type=profile.kind,
+                detail=f"{qa_report.get('duration_sec', '-')}s MP4 ready",
+                completed_stages=["AI Script & Plan", "HD Voiceover", "Subtitles", "Visuals & AI Images", "Audio Mix", "MP4 Render & QA"],
+                remaining_stages=["YouTube / Telegram Delivery"],
+                notify_lang=n_lang,
+            )
             break
         print(f"VIDEO_QA_REPAIR_TRIGGERED (attempt {render_attempt}): {frame_qa['issues']}")
         if render_attempt == max_render_attempts:
@@ -536,6 +655,17 @@ def _produce_single_episode(
             "title": plan["title"],
             "dry_run": bool(args.dry_run),
         },
+    )
+    _report_cf_progress(
+        stage="completed",
+        stage_label="Pipeline Completed",
+        percent=100,
+        title=plan["title"],
+        video_type=profile.kind,
+        detail=f"Status: {upload_status}",
+        completed_stages=["AI Script & Plan", "HD Voiceover", "Subtitles", "Visuals & AI Images", "Audio Mix", "MP4 Render & QA", "Delivery"],
+        remaining_stages=[],
+        notify_lang=n_lang,
     )
 
     summary_lines = [

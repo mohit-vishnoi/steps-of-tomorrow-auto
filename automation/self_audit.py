@@ -69,6 +69,8 @@ def run_self_audit(check_youtube: bool = False) -> dict[str, Any]:
     """Run deterministic config, audio conditioning, Sunday rule, and FFmpeg QA detection tests."""
     # 1. Config & bundled media asset invariants
     _assert(SHORT_PROFILE.ass_margin_v >= 500, f"Short marginV too low: {SHORT_PROFILE.ass_margin_v}")
+    _assert(SHORT_PROFILE.ass_fontsize >= 70, f"Short caption fontsize too small: {SHORT_PROFILE.ass_fontsize}")
+    _assert(LONG_PROFILE.ass_fontsize >= 64, f"Long caption fontsize too small: {LONG_PROFILE.ass_fontsize}")
     _assert(120.0 < SHORT_MIN_SECONDS < SHORT_MAX_SECONDS < 180.0, "Short bounds not strictly 2-3m")
     _assert(SHORT_IMAGES_PER_PHOTO_BEAT >= 2, "Shorts multi-image density < 2")
     _assert(LONG_IMAGES_PER_PHOTO_BEAT >= 3, "Long multi-image density < 3")
@@ -122,7 +124,7 @@ def run_self_audit(check_youtube: bool = False) -> dict[str, Any]:
         [(0.1, 0.4), (0.4, 0.8), (0.8, 1.1), (1.1, 1.5), (1.5, 1.8), (1.8, 2.1)],
         0.1,
     )
-    _assert(r"\k" in karaoke_txt, f"Karaoke ASS missing tags: {karaoke_txt}")
+    _assert(r"\kf" in karaoke_txt and r"\1c" in karaoke_txt and r"\blur" in karaoke_txt, f"Colorful karaoke ASS missing tags: {karaoke_txt}")
     def _has_emoji(txt: str) -> bool:
         return any(
             0x2600 <= ord(ch) <= 0x27BF or 0x1F300 <= ord(ch) <= 0x1FAFF or ord(ch) == 0xFE0F
@@ -480,8 +482,8 @@ def run_self_audit(check_youtube: bool = False) -> dict[str, Any]:
         _assert("--sidebar-bg:" in styles_css and "--header-bg:" in styles_css and ".sr-live-announcer" in styles_css, "docs/styles.css missing sidebar/header tokens or .sr-live-announcer")
         cf_worker_js = (ROOT_DIR / "cloud" / "cloudflare_worker" / "worker.js").read_text(encoding="utf-8")
         cf_wrangler = (ROOT_DIR / "cloud" / "cloudflare_worker" / "wrangler.jsonc").read_text(encoding="utf-8")
-        _assert('"binding": "AI"' in cf_wrangler and '"binding": "STUDIO_KV"' in cf_wrangler, "wrangler.jsonc missing AI or STUDIO_KV binding")
-        for cf_marker in ("notify_lang", "LANGUAGE MIRRORING", "delete_test_video", "save_portal_prefs", "thumbnail_url", "video_details", "analytics_breakdown", "webhook_health", "preview_video_url", "GEMINI_API_KEY_BACKUP", "LLAMA_API_KEY", "getAiTextPool", "detectLlamaBackend", "askAiResearchAgent", "github_artifacts_deleted", "getConfigStatusMap", "generateWorkersAiImage", "/ai_image", "/telegram"):
+        _assert('"binding": "AI"' in cf_wrangler and '"binding": "STUDIO_KV"' in cf_wrangler and '"binding": "DB"' in cf_wrangler and '"crons"' in cf_wrangler and '"traces"' in cf_wrangler, "wrangler.jsonc missing AI, STUDIO_KV, D1 DB, crons, or traces")
+        for cf_marker in ("notify_lang", "LANGUAGE MIRRORING", "delete_test_video", "save_portal_prefs", "thumbnail_url", "video_details", "analytics_breakdown", "webhook_health", "preview_video_url", "GEMINI_API_KEY_BACKUP", "LLAMA_API_KEY", "getAiTextPool", "detectLlamaBackend", "askAiResearchAgent", "callCloudflareWorkersAiChat", "runCronProgressAndSync", "/pipeline_progress", "D1_DATABASE", "AI_GATEWAY", "CLOUDFLARE_AI_TEXT", "github_artifacts_deleted", "getConfigStatusMap", "generateWorkersAiImage", "/ai_image", "/telegram"):
             _assert(cf_marker in cf_worker_js, f"Cloudflare worker.js missing {cf_marker}")
         _assert((ROOT_DIR / "automation" / "export_snapshot.py").exists(), "Missing automation/export_snapshot.py")
         sync_wf = ROOT_DIR / ".github" / "workflows" / "sync-snapshot.yml"
@@ -508,7 +510,8 @@ def run_self_audit(check_youtube: bool = False) -> dict[str, Any]:
         _assert('"160k"' in notifier_py and '"48000"' in notifier_py and '_upload_preview_assets_to_github' in notifier_py, "notifier.py must preserve HD 160k/48kHz audio and direct GitHub release preview upload")
         gp_py = (ROOT_DIR / "automation" / "gemini_pipeline.py").read_text(encoding="utf-8")
         mb_py = (ROOT_DIR / "automation" / "media_builder.py").read_text(encoding="utf-8")
-        _assert("start_threshold=-70dB" in gp_py and "afade=t=out" in gp_py and "_generate_json_with_failover" in gp_py and "use_ai_image" in gp_py and "ai_image_prompt" in gp_py and "visual_style_guide" in gp_py and "_try_cloudflare_ai_image" in mb_py and "ThreadPoolExecutor" in mb_py and "tail_clone_sec" in mb_py, "Pipeline missing tail fade, 3-way failover, Cloudflare AI image generation, or parallel prefetch")
+        rp_py = (ROOT_DIR / "automation" / "run_pipeline.py").read_text(encoding="utf-8")
+        _assert("start_threshold=-70dB" in gp_py and "afade=t=out" in gp_py and "_generate_json_with_failover" in gp_py and "use_ai_image" in gp_py and "ai_image_prompt" in gp_py and "visual_style_guide" in gp_py and "_try_cloudflare_ai_image" in mb_py and "ThreadPoolExecutor" in mb_py and "tail_clone_sec" in mb_py and "_report_cf_progress" in rp_py, "Pipeline missing tail fade, 3-way failover, Cloudflare AI image generation, parallel prefetch, or progress reporting")
         en_morning = format_morning_schedule_message(monday, [{"format": "short", "time_ist": "2027-01-04 17:00 IST", "title": "S"}], [], lang="en")
         en_prod = format_production_message({"status": "public", "video_type": "short", "title": "Space Fact", "duration_sec": 135}, lang="en")
         en_night = format_night_summary_message(today_ist=monday, recent_videos=[], history=[], analytics=sample_analytics, lang="en")

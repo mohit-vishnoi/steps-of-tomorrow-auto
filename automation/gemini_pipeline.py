@@ -1192,7 +1192,7 @@ def _normalize_hindi_token(token: str) -> str:
 
 def _split_cue_two_lines(tokens: list[str]) -> str:
     joined = " ".join(tokens)
-    if len(tokens) <= 3 or len(joined) <= 26:
+    if len(tokens) <= 2 or len(joined) <= 21:
         return joined
     best_idx = len(tokens) // 2
     best_score = 99999
@@ -1208,21 +1208,81 @@ def _split_cue_two_lines(tokens: list[str]) -> str:
     return " ".join(tokens[:best_idx]) + "\n" + " ".join(tokens[best_idx:])
 
 
+_ASS_CAPTION_PALETTES = [
+    {
+        "style": "CapGold",
+        "primary": "&H002EE6FF",    # Vivid Solar Gold (#FFE62E)
+        "secondary": "&H00FFFFFF",  # Crisp Pure White upcoming text
+        "outline": "&H002A0F08",    # Deep Cosmos Navy stroke
+        "emphasis": "&H00FFE626",   # Neon Electric Cyan accent
+    },
+    {
+        "style": "CapCyan",
+        "primary": "&H00FFE626",    # Electric Cosmos Cyan (#26E6FF)
+        "secondary": "&H00F8FAFF",
+        "outline": "&H002C1009",
+        "emphasis": "&H0038EEFF",   # Bright Solar Amber accent
+    },
+    {
+        "style": "CapMint",
+        "primary": "&H009AFF5C",    # Aurora Mint-Green (#5CFF9A)
+        "secondary": "&H00FFFFFF",
+        "outline": "&H001B1C06",
+        "emphasis": "&H0064A6FF",   # Supernova Coral-Orange accent
+    },
+    {
+        "style": "CapRose",
+        "primary": "&H0064AEFF",    # Sunset Apricot-Gold (#FFAE64)
+        "secondary": "&H00FFFFFF",
+        "outline": "&H00260A1D",
+        "emphasis": "&H00FF96E8",   # Nebula Orchid-Pink accent
+    },
+]
+
+_CAPTION_POWER_TOKENS = {
+    "अंतरिक्ष", "ब्रह्मांड", "ब्लैक", "होल", "सूरज", "धरती", "चंद्रमा", "मंगल",
+    "वैज्ञानिक", "भविष्य", "इंसान", "करोड़", "अरब", "लाख", "हज़ार", "रॉकेट",
+    "तारा", "तारे", "आकाशगंगा", "समय", "रोशनी", "दिमाग", "तकनीक", "गूगल",
+    "रोबोट", "खतरनाक", "चमत्कार", "रहस्य", "सबूत", "सवाल", "सोचिए", "सच",
+}
+
+
+def _is_caption_emphasis_token(tok: str) -> bool:
+    """Highlight numeric values and high-impact power words inside bilingual Hindi captions."""
+    norm = _normalize_hindi_token(tok)
+    if not norm:
+        return False
+    if any(ch.isdigit() for ch in tok) or "%" in tok:
+        return True
+    if norm in _CAPTION_POWER_TOKENS:
+        return True
+    if tok.isascii() and len(norm) >= 2 and tok.isupper():
+        return True
+    return False
+
+
 def _build_karaoke_ass_line(
     tokens: list[str],
     word_spans: list[tuple[float, float]],
     cue_start_rel: float,
+    primary_colour: str = "&H002EE6FF",
+    emphasis_colour: str = "&H00FFE626",
 ) -> str:
-    """Format a 2-line ASS dialogue text with per-word \\k karaoke timing tags."""
+    """Format a colorful 2-line ASS dialogue text with smooth \\kf sweep and keyword glow."""
     wrapped = _split_cue_two_lines(tokens)
     lines = wrapped.split("\n")
     tok_idx = 0
     cursor_t = cue_start_rel
     out_lines: list[str] = []
+    # Guarantee at most 2 highlighted words per cue so contrast remains punchy, never noisy
+    accent_budget = 2
+    has_explicit_power = any(_is_caption_emphasis_token(t) for t in tokens)
+    fallback_mid = len(tokens) // 2 if (not has_explicit_power and len(tokens) >= 3) else -1
+
     for line in lines:
         parts = line.split(" ") if line else []
         tagged_parts: list[str] = []
-        for p_idx, tok in enumerate(parts):
+        for tok in parts:
             if tok_idx < len(word_spans):
                 ws, we = word_spans[tok_idx]
             else:
@@ -1230,10 +1290,19 @@ def _build_karaoke_ass_line(
             lead_cs = max(0, int(round((ws - cursor_t) * 100)))
             word_cs = max(6, int(round(max(0.06, we - ws) * 100)))
             cursor_t = max(cursor_t, we)
+            cur_idx = tok_idx
             tok_idx += 1
-            prefix = f"{{\\k{lead_cs}}}" if lead_cs > 0 else ""
+            prefix = f"{{\\kf{lead_cs}}}" if lead_cs > 0 else ""
             safe_tok = tok.replace("{", "").replace("}", "")
-            tagged_parts.append(f"{prefix}{{\\k{word_cs}}}{safe_tok}")
+            is_accent = accent_budget > 0 and (
+                _is_caption_emphasis_token(tok) or cur_idx == fallback_mid
+            )
+            if is_accent:
+                accent_budget -= 1
+                color_tag = f"\\1c{emphasis_colour}&\\blur2.2"
+            else:
+                color_tag = f"\\1c{primary_colour}&\\blur0.8"
+            tagged_parts.append(f"{prefix}{{\\kf{word_cs}{color_tag}}}{safe_tok}")
         out_lines.append(" ".join(tagged_parts))
     return "\\N".join(out_lines)
 
@@ -1515,9 +1584,9 @@ def build_dialogue_and_subtitles(
             char_len = len(" ".join(cur))
             is_punct_end = bool(re.search(r"[,|\u0964|!|\?]$", tok))
             should_break = (
-                (len(cur) >= 4 and is_punct_end and rem >= 2)
-                or (len(cur) >= 7 and rem >= 3)
-                or (char_len >= 44 and len(cur) >= 5 and rem >= 2)
+                (len(cur) >= 3 and is_punct_end and rem >= 2)
+                or (len(cur) >= 6 and rem >= 2)
+                or (char_len >= 34 and len(cur) >= 4 and rem >= 2)
             )
             if should_break or si == n_s - 1:
                 chunks.append(
@@ -1534,13 +1603,21 @@ def build_dialogue_and_subtitles(
         for c_idx, ch in enumerate(chunks):
             if c_idx < len(chunks) - 1:
                 ch["end"] = chunks[c_idx + 1]["start"]
+            pal = _ASS_CAPTION_PALETTES[len(all_cues) % len(_ASS_CAPTION_PALETTES)]
             all_cues.append(
                 {
                     "index": len(all_cues) + 1,
                     "start": ch["start"],
                     "end": max(ch["start"] + 0.35, ch["end"]),
+                    "style": pal["style"],
                     "text": _split_cue_two_lines(ch["tokens"]),
-                    "ass_text": _build_karaoke_ass_line(ch["tokens"], ch["word_spans"], ch["rel_start"]),
+                    "ass_text": _build_karaoke_ass_line(
+                        ch["tokens"],
+                        ch["word_spans"],
+                        ch["rel_start"],
+                        primary_colour=pal["primary"],
+                        emphasis_colour=pal["emphasis"],
+                    ),
                 }
             )
 
@@ -1554,7 +1631,13 @@ def build_dialogue_and_subtitles(
 
     font_name = _detect_subtitle_font()
     badge_mv = 128 if profile.kind == "short" else 34
-    badge_fs = 34 if profile.kind == "short" else 30
+    badge_fs = 42 if profile.kind == "short" else 34
+    palette_styles = "\n".join(
+        f"Style: {pal['style']},{font_name},{profile.ass_fontsize},{pal['primary']},{pal['secondary']},"
+        f"{pal['outline']},&HB8040814,-1,0,0,0,100,100,0.4,0,1,6,3.2,2,"
+        f"{profile.ass_margin_l},{profile.ass_margin_r},{profile.ass_margin_v},1"
+        for pal in _ASS_CAPTION_PALETTES
+    )
     ass_header = (
         "[Script Info]\n"
         "Title: Steps of Tomorrow Hindi Captions\n"
@@ -1567,11 +1650,12 @@ def build_dialogue_and_subtitles(
         "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, "
         "BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, "
         "BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n"
-        f"Style: Default,{font_name},{profile.ass_fontsize},&H0014E6FF,&H00FFFFFF,&H00000000,"
-        f"&H99040814,-1,0,0,0,100,100,0,0,1,4,2,2,{profile.ass_margin_l},{profile.ass_margin_r},"
+        f"Style: Default,{font_name},{profile.ass_fontsize},&H002EE6FF,&H00FFFFFF,&H002A0F08,"
+        f"&HB8040814,-1,0,0,0,100,100,0.4,0,1,6,3.2,2,{profile.ass_margin_l},{profile.ass_margin_r},"
         f"{profile.ass_margin_v},1\n"
+        f"{palette_styles}\n"
         f"Style: HookBadge,{font_name},{badge_fs},&H0024BFFB,&H00FFFFFF,&H0028130B,"
-        f"&HCC28130B,-1,0,0,0,100,100,0,0,3,14,0,8,60,60,{badge_mv},1\n"
+        f"&HD028130B,-1,0,0,0,100,100,0,0,3,16,0,8,60,60,{badge_mv},1\n"
         f"Style: ProgTrack,{font_name},20,&H55FFFFFF,&H00FFFFFF,&H00000000,"
         "&H00000000,0,0,0,0,100,100,0,0,1,0,0,7,0,0,0,1\n"
         f"Style: ProgFill,{font_name},20,&H00F8BD38,&H00FFFFFF,&H00000000,"
@@ -1596,12 +1680,14 @@ def build_dialogue_and_subtitles(
             badge_clean = badge_clean[:39].rsplit(" ", 1)[0] + "..."
         hook_end = _format_ass_time(min(4.4, max(2.2, dlg_dur * 0.25)))
         ass_events.append(
-            f"Dialogue: 2,0:00:00.20,{hook_end},HookBadge,,0,0,0,," + r"{\fad(240,340)}" + badge_clean
+            f"Dialogue: 2,0:00:00.20,{hook_end},HookBadge,,0,0,0,,"
+            + r"{\fad(240,340)\fscx90\fscy90\t(0,180,\fscx100\fscy100)}"
+            + badge_clean
         )
 
     ass_events.extend(
-        f"Dialogue: 0,{_format_ass_time(c['start'])},{_format_ass_time(c['end'])},Default,,0,0,0,,"
-        + r"{\fad(50,35)\fscx95\fscy95\t(0,90,\fscx100\fscy100)}"
+        f"Dialogue: 0,{_format_ass_time(c['start'])},{_format_ass_time(c['end'])},{c.get('style', 'Default')},,0,0,0,,"
+        + r"{\fad(80,60)\blur2.8\t(0,125,\blur0.8)\fscx91\fscy91\t(0,115,\fscx103\fscy103)\t(115,195,\fscx100\fscy100)}"
         + str(c.get("ass_text") or c["text"].replace("\n", "\\N"))
         for c in all_cues
     )

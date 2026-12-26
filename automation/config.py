@@ -137,10 +137,10 @@ SHORT_PROFILE = RenderProfile(
     plate_height=2560,
     target_beats=10,
     max_words_per_beat=52,
-    ass_fontsize=56,
-    ass_margin_l=85,
-    ass_margin_r=155,
-    ass_margin_v=520,
+    ass_fontsize=72,
+    ass_margin_l=64,
+    ass_margin_r=128,
+    ass_margin_v=505,
 )
 
 LONG_PROFILE = RenderProfile(
@@ -152,10 +152,10 @@ LONG_PROFILE = RenderProfile(
     plate_height=1080,
     target_beats=18,
     max_words_per_beat=85,
-    ass_fontsize=52,
-    ass_margin_l=110,
-    ass_margin_r=110,
-    ass_margin_v=65,
+    ass_fontsize=68,
+    ass_margin_l=96,
+    ass_margin_r=96,
+    ass_margin_v=60,
 )
 
 
