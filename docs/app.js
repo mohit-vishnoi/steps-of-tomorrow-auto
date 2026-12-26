@@ -18,7 +18,8 @@
     chat: "sot_portal_chat_history",
     videoView: "sot_portal_video_view",
     snapshot: "sot_portal_last_snapshot",
-    thumbPrefix: "sot_thumb_v1_"
+    thumbPrefix: "sot_thumb_v1_",
+    backupGeminiKey: "sot_portal_backup_gemini_key"
   };
 
   const ICONS = {
@@ -200,7 +201,10 @@
       applyDensity(prefs.density);
     }
     if (state.page === "create" && !window.__sotCreateUserEdited) {
-      if ($("create-type") && prefs.default_video_type) $("create-type").value = prefs.default_video_type;
+      if ($("create-type") && prefs.default_video_type) {
+        $("create-type").value = prefs.default_video_type;
+        if (typeof window.__sotSyncDurationPresets === "function") window.__sotSyncDurationPresets();
+      }
       if ($("create-mode") && prefs.default_publish_mode) {
         $("create-mode").value = prefs.default_publish_mode;
         setVisible($("custom-ist-group"), prefs.default_publish_mode === "custom_ist");
@@ -212,7 +216,7 @@
       if ($("pref-default-format")) $("pref-default-format").value = prefs.default_video_type || "short";
       if ($("pref-default-mode")) $("pref-default-mode").value = prefs.default_publish_mode || "test_only";
       if ($("pref-notify-lang")) $("pref-notify-lang").value = prefs.default_notify_lang || "auto";
-      if ($("pref-refresh-sec")) $("pref-refresh-sec").value = String(prefs.refresh_interval_sec !== undefined ? prefs.refresh_interval_sec : 30);
+      if ($("pref-refresh-sec")) $("pref-refresh-sec").value = String(prefs.refresh_interval_sec !== undefined ? prefs.refresh_interval_sec : 90);
     }
   }
 
@@ -482,7 +486,9 @@
     const inp = r.inputs;
     if (inp && typeof inp === "object") {
       if (inp.video_type) chips.push({ lbl: "Format", val: String(inp.video_type).toUpperCase() });
+      if (inp.target_duration_sec) chips.push({ lbl: "Length", val: String(inp.target_duration_sec) });
       chips.push({ lbl: "Topic", val: inp.topic ? inp.topic : "AI Auto Discovery" });
+      if (inp.custom_prompt) chips.push({ lbl: "Notes", val: String(inp.custom_prompt).slice(0, 60) });
       if (inp.audit_only === "true") chips.push({ lbl: "Mode", val: "QA Audit Only" });
       else if (inp.night_summary === "true") chips.push({ lbl: "Mode", val: "Night Recap" });
       else if (inp.dry_run === "true") chips.push({ lbl: "Mode", val: "Test Preview Only" });
@@ -559,6 +565,61 @@
     return String((it && (it.tg_thumb_file_id || (it.metadata && it.metadata.tg_thumb_file_id))) || "").trim();
   }
 
+  function getItemThumbDataUrl(it) {
+    return String((it && (it.thumb_data_url || (it.metadata && it.metadata.thumb_data_url))) || "").trim();
+  }
+
+  function getItemMeta(it) {
+    const raw = (it && it.metadata && typeof it.metadata === "object") ? it.metadata : {};
+    const fmt = String(raw.video_type || "").trim().toLowerCase();
+    const tags = Array.isArray(raw.tags) ? raw.tags.map(String).filter(Boolean) : [];
+    const hashtags = Array.isArray(raw.hashtags) ? raw.hashtags.map(String).filter(Boolean) : [];
+    const keyPoints = Array.isArray(raw.key_points) ? raw.key_points.map(String).filter(Boolean) : [];
+    const sources = Array.isArray(raw.sources) ? raw.sources.map(String).filter(Boolean) : [];
+    return {
+      format: fmt ? fmt.toUpperCase() : "PREVIEW",
+      durationSec: Number(raw.duration_sec || 0),
+      sizeMb: Number(raw.size_mb || 0),
+      topicSummary: String(raw.topic_summary || "").trim(),
+      description: String(raw.description || "").trim(),
+      tags: tags,
+      hashtags: hashtags,
+      keyPoints: keyPoints,
+      sources: sources,
+      engagementComment: String(raw.engagement_comment || "").trim(),
+      bgmId: String(raw.bgm_id || "").trim(),
+      trendSource: String(raw.trend_source || "").trim(),
+      lufs: raw.lufs !== undefined ? raw.lufs : "",
+      truePeakDb: raw.true_peak_db !== undefined ? raw.true_peak_db : "",
+      shotCount: Number(raw.shot_count || 0),
+      clipShots: Number(raw.video_clip_shots || 0),
+      targetDuration: String(raw.target_duration_sec || "").trim(),
+      thumbnailTitle: String(raw.thumbnail_title || "").trim()
+    };
+  }
+
+  function applyTestThumbToImg(imgEl, item) {
+    if (!imgEl || !item) return;
+    const inlineUrl = getItemThumbDataUrl(item);
+    const showLoaded = function (src) {
+      if (!src || !imgEl) return;
+      imgEl.src = src;
+      imgEl.hidden = false;
+      const fb = imgEl.parentElement && imgEl.parentElement.querySelector(".video-thumb-fallback");
+      if (fb) fb.hidden = true;
+    };
+    if (inlineUrl) {
+      showLoaded(inlineUrl);
+      return;
+    }
+    const thumbId = getItemThumbId(item);
+    if (thumbId && !imgEl.getAttribute("src")) {
+      resolveTestThumbUrl(thumbId).then(function (dataUrl) {
+        if (dataUrl) showLoaded(dataUrl);
+      });
+    }
+  }
+
   function getItemMsgId(it) {
     return String((it && (it.tg_message_id || (it.metadata && it.metadata.tg_message_id))) || "").trim();
   }
@@ -624,26 +685,21 @@
   function bindTestPreviewActions(rootEl, items) {
     if (!rootEl) return;
     items.forEach(function (it) {
-      const thumbId = getItemThumbId(it);
-      if (thumbId) {
-        const imgEl = rootEl.querySelector('[data-thumb-id="' + thumbId + '"]');
-        if (imgEl && !imgEl.getAttribute("src")) {
-          resolveTestThumbUrl(thumbId).then(function (dataUrl) {
-            if (dataUrl && imgEl) {
-              imgEl.src = dataUrl;
-              imgEl.hidden = false;
-              const fb = imgEl.parentElement && imgEl.parentElement.querySelector(".video-thumb-fallback");
-              if (fb) fb.hidden = true;
-            }
-          });
-        }
-      }
+      const imgEl = rootEl.querySelector('[data-test-card-img="' + CSS.escape(String(it.id || "")) + '"]');
+      if (imgEl) applyTestThumbToImg(imgEl, it);
     });
     rootEl.querySelectorAll("[data-play-test]").forEach(function (btn) {
       btn.addEventListener("click", function () {
         const id = btn.getAttribute("data-play-test");
         const item = items.find(function (x) { return x.id === id; });
         if (item) openTestPlayerModal(item);
+      });
+    });
+    rootEl.querySelectorAll("[data-test-details]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        const id = btn.getAttribute("data-test-details");
+        const item = items.find(function (x) { return x.id === id; });
+        if (item) openTestDetailsModal(item);
       });
     });
     rootEl.querySelectorAll("[data-delete-test]").forEach(function (btn) {
@@ -655,8 +711,98 @@
     });
   }
 
+  function openTestDetailsModal(item) {
+    const meta = getItemMeta(item);
+    const titleSafe = escapeHtml(item.title || "Private Test Video");
+    const durText = meta.durationSec > 0 ? fmtDuration(meta.durationSec) + " (" + meta.durationSec + "s)" : "--";
+    const sizeText = meta.sizeMb > 0 ? meta.sizeMb + " MB" : "--";
+    const tagsHtml = meta.tags.map(function (t) { return '<span class="pill">' + escapeHtml(t) + '</span>'; }).join("");
+    const hashHtml = meta.hashtags.map(function (h) { return '<span class="pill pill-info">' + escapeHtml(h) + '</span>'; }).join("");
+    const kpHtml = meta.keyPoints.length
+      ? '<ul style="margin:4px 0 0 18px;padding:0">' + meta.keyPoints.map(function (k) { return '<li class="small">' + escapeHtml(k) + '</li>'; }).join("") + '</ul>'
+      : "";
+    const srcHtml = meta.sources.length
+      ? '<p class="tiny muted" style="margin:4px 0 0">' + meta.sources.map(escapeHtml).join(" • ") + '</p>'
+      : "";
+
+    openModal({
+      title: "Test Preview Thumbnail & Metadata",
+      wide: true,
+      html:
+        '<div class="stack-form">' +
+          '<div class="card-subtle" style="text-align:center">' +
+            '<img id="td-thumb-img" class="test-detail-thumb hidden" hidden alt="Thumbnail preview for ' + titleSafe + '" />' +
+            '<p id="td-thumb-empty" class="muted tiny" style="margin:8px 0">Loading thumbnail preview...</p>' +
+            (meta.thumbnailTitle ? '<p class="tiny muted" style="margin:6px 0 0"><strong>Poster Text:</strong> ' + escapeHtml(meta.thumbnailTitle) + '</p>' : '') +
+          '</div>' +
+          '<div><h3 class="section-heading">' + titleSafe + '</h3>' +
+          '<p class="tiny muted" style="margin:4px 0 0">Private Test Build (Not Uploaded to YouTube)' + (getItemTime(item) ? " • " + escapeHtml(getItemTime(item)) : "") + '</p></div>' +
+          '<div class="grid-3">' +
+            '<div class="card-subtle"><span class="kpi-label">Format &amp; Length</span><div class="small" style="font-weight:700">' + escapeHtml(meta.format) + ' • ' + escapeHtml(durText) + '</div></div>' +
+            '<div class="card-subtle"><span class="kpi-label">Render Size &amp; Audio</span><div class="small" style="font-weight:700">' + escapeHtml(sizeText) + (meta.lufs !== "" ? " • " + escapeHtml(String(meta.lufs)) + " LUFS" : "") + '</div></div>' +
+            '<div class="card-subtle"><span class="kpi-label">Visual Cuts / BGM</span><div class="small" style="font-weight:700">' + (meta.shotCount > 0 ? meta.shotCount + " cuts (" + meta.clipShots + " clips)" : "QA Verified") + (meta.bgmId ? " • " + escapeHtml(meta.bgmId) : "") + '</div></div>' +
+          '</div>' +
+          (meta.topicSummary ? '<div class="field-group"><span class="sub-heading">Topic Summary</span><p class="small" style="margin:0">' + escapeHtml(meta.topicSummary) + '</p></div>' : '') +
+          (meta.description ? '<div class="field-group"><div class="row-between"><span class="sub-heading">Video Description</span><button type="button" id="td-copy-desc-btn" class="btn btn-secondary btn-sm">' + ICONS.copy + '<span>Copy Description</span></button></div><pre class="feed-detail-pre">' + escapeHtml(meta.description) + '</pre></div>' : '') +
+          (tagsHtml ? '<div class="field-group"><div class="row-between"><span class="sub-heading">SEO Tags (' + meta.tags.length + ')</span><button type="button" id="td-copy-tags-btn" class="btn btn-secondary btn-sm">' + ICONS.copy + '<span>Copy Tags</span></button></div><div class="row-wrap">' + tagsHtml + '</div></div>' : '') +
+          (hashHtml ? '<div class="field-group"><span class="sub-heading">Hashtags</span><div class="row-wrap">' + hashHtml + '</div></div>' : '') +
+          (kpHtml ? '<div class="field-group"><span class="sub-heading">Key Takeaways</span>' + kpHtml + '</div>' : '') +
+          (meta.engagementComment ? '<div class="field-group"><span class="sub-heading">Planned Pinned Comment</span><p class="small card-subtle" style="margin:0">' + escapeHtml(meta.engagementComment) + '</p></div>' : '') +
+          (srcHtml ? '<div class="field-group"><span class="sub-heading">Verified Sources</span>' + srcHtml + '</div>' : '') +
+          (!meta.description && !tagsHtml && !meta.topicSummary && item.message ? '<div class="field-group"><span class="sub-heading">Telegram Caption / Info</span><pre class="feed-detail-pre">' + escapeHtml(item.message) + '</pre></div>' : '') +
+          '<div class="row-wrap" style="justify-content:flex-end">' +
+            '<button type="button" id="td-watch-btn" class="btn btn-primary btn-sm" data-autofocus>' + ICONS.play + '<span>Watch MP4 Preview</span></button>' +
+            '<button type="button" id="td-delete-btn" class="btn btn-danger btn-sm">' + ICONS.trash + '<span>Delete Preview</span></button>' +
+          '</div>' +
+        '</div>',
+      onMount: function () {
+        const img = $("td-thumb-img");
+        const emptyMsg = $("td-thumb-empty");
+        const inlineUrl = getItemThumbDataUrl(item);
+        const showThumb = function (src) {
+          if (src && img && document.contains(img)) {
+            img.src = src;
+            setVisible(img, true);
+            setVisible(emptyMsg, false);
+          } else if (emptyMsg && document.contains(emptyMsg)) {
+            emptyMsg.textContent = "Thumbnail image preview was not attached to this older test entry.";
+          }
+        };
+        if (inlineUrl) {
+          showThumb(inlineUrl);
+        } else {
+          const tId = getItemThumbId(item);
+          if (tId) {
+            resolveTestThumbUrl(tId).then(function (u) { showThumb(u); });
+          } else {
+            showThumb("");
+          }
+        }
+        if ($("td-copy-desc-btn")) {
+          $("td-copy-desc-btn").addEventListener("click", function () {
+            navigator.clipboard.writeText(meta.description).then(function () {
+              announce("Description copied to clipboard");
+              $("td-copy-desc-btn").innerHTML = ICONS.copy + '<span>Copied!</span>';
+            });
+          });
+        }
+        if ($("td-copy-tags-btn")) {
+          $("td-copy-tags-btn").addEventListener("click", function () {
+            navigator.clipboard.writeText(meta.tags.join(", ")).then(function () {
+              announce("Tags copied to clipboard");
+              $("td-copy-tags-btn").innerHTML = ICONS.copy + '<span>Copied!</span>';
+            });
+          });
+        }
+        $("td-watch-btn").addEventListener("click", function () { openTestPlayerModal(item); });
+        $("td-delete-btn").addEventListener("click", function () { openDeleteTestModal(item); });
+      }
+    });
+  }
+
   function openTestPlayerModal(item) {
     const titleSafe = escapeHtml(item.title || "Test Preview Video");
+    const meta = getItemMeta(item);
     openModal({
       title: "Preview Player — " + (item.title || "Test Video"),
       wide: true,
@@ -680,11 +826,13 @@
               '<button type="button" class="btn btn-secondary btn-sm" data-speed="2" aria-pressed="false">2x</button>' +
             '</div>' +
             '<div class="row-wrap">' +
+              '<button type="button" id="modal-player-meta-btn" class="btn btn-secondary btn-sm">' + ICONS.info + '<span>Thumbnail &amp; Metadata</span></button>' +
               '<a id="modal-download-mp4" href="#" download="preview.mp4" class="btn btn-secondary btn-sm hidden" hidden>Download MP4</a>' +
               '<button type="button" id="modal-player-delete-btn" class="btn btn-danger btn-sm">' + ICONS.trash + '<span>Delete</span></button>' +
             '</div>' +
           '</div>' +
-          '<p class="tiny muted" style="margin:0">' + titleSafe + (getItemTime(item) ? " • " + escapeHtml(getItemTime(item)) : "") + '</p>' +
+          '<p class="tiny muted" style="margin:0">' + titleSafe + (meta.durationSec > 0 ? " • " + fmtDuration(meta.durationSec) : "") + (meta.sizeMb > 0 ? " • " + meta.sizeMb + " MB" : "") + (getItemTime(item) ? " • " + escapeHtml(getItemTime(item)) : "") + '</p>' +
+          (meta.topicSummary ? '<p class="small" style="margin:0">' + escapeHtml(meta.topicSummary) + '</p>' : '') +
         '</div>',
       onMount: function (body) {
         const videoEl = $("modal-test-video");
@@ -695,6 +843,22 @@
         const progBar = $("player-progressbar");
         const dlBtn = $("modal-download-mp4");
         const delBtn = $("modal-player-delete-btn");
+        const metaBtn = $("modal-player-meta-btn");
+
+        const inlineThumb = getItemThumbDataUrl(item);
+        if (inlineThumb && videoEl) {
+          videoEl.poster = inlineThumb;
+        } else {
+          const tId = getItemThumbId(item);
+          if (tId && videoEl) {
+            resolveTestThumbUrl(tId).then(function (u) {
+              if (u && videoEl && document.contains(videoEl)) videoEl.poster = u;
+            });
+          }
+        }
+        if (metaBtn) {
+          metaBtn.addEventListener("click", function () { openTestDetailsModal(item); });
+        }
 
         body.querySelectorAll("[data-speed]").forEach(function (spBtn) {
           spBtn.addEventListener("click", function () {
@@ -1022,20 +1186,29 @@
           const titleSafe = escapeHtml(it.title || "Private Test Video");
           const tThumb = getItemThumbId(it);
           const tWhen = getItemTime(it) || "Ready to play";
+          const meta = getItemMeta(it);
+          const rightBadge = (meta.durationSec > 0 ? meta.format + " • " + fmtDuration(meta.durationSec) : meta.format);
+          const metaParts = ["Private Test"];
+          if (meta.durationSec > 0) metaParts.push(fmtDuration(meta.durationSec));
+          if (meta.sizeMb > 0) metaParts.push(meta.sizeMb + " MB");
+          metaParts.push(tWhen);
           return (
             '<article class="card video-card">' +
               '<div class="video-thumb-wrap" aria-hidden="true">' +
-                '<img data-thumb-id="' + escapeHtml(tThumb) + '" alt="" aria-hidden="true" class="video-thumb" hidden />' +
+                '<img data-test-card-img="' + escapeHtml(it.id || "") + '" data-thumb-id="' + escapeHtml(tThumb) + '" alt="" aria-hidden="true" class="video-thumb" hidden />' +
                 '<div class="video-thumb-fallback">' + ICONS.film + '<span>MP4 Preview</span></div>' +
-                '<span class="pill pill-accent thumb-badge">Test MP4</span>' +
+                '<span class="pill pill-accent thumb-badge">Test Preview</span>' +
+                '<span class="pill thumb-badge-right">' + escapeHtml(rightBadge) + '</span>' +
               '</div>' +
               '<div class="video-card-body">' +
                 '<div>' +
                   '<h3 class="video-card-title">' + titleSafe + '</h3>' +
-                  '<p class="video-meta-line">Private Test Preview • ' + escapeHtml(tWhen) + '</p>' +
+                  '<p class="video-meta-line">' + escapeHtml(metaParts.join(" • ")) + '</p>' +
+                  (meta.topicSummary ? '<p class="tiny muted" style="margin:4px 0 0">' + escapeHtml(meta.topicSummary) + '</p>' : '') +
                 '</div>' +
                 '<div class="video-actions">' +
-                  '<button type="button" class="btn btn-primary btn-sm" data-play-test="' + escapeHtml(it.id) + '" aria-label="Play test preview: ' + titleSafe + '">' + ICONS.play + '<span>Watch</span></button>' +
+                  '<button type="button" class="btn btn-primary btn-sm" data-play-test="' + escapeHtml(it.id) + '" aria-label="Watch test preview: ' + titleSafe + '">' + ICONS.play + '<span>Watch</span></button>' +
+                  '<button type="button" class="btn btn-secondary btn-sm" data-test-details="' + escapeHtml(it.id) + '" aria-label="Thumbnail and metadata for ' + titleSafe + '">' + ICONS.info + '<span>Details</span></button>' +
                   '<button type="button" class="btn btn-danger btn-sm" data-delete-test="' + escapeHtml(it.id) + '" aria-label="Delete preview: ' + titleSafe + '">' + ICONS.trash + '<span>Delete</span></button>' +
                 '</div>' +
               '</div>' +
@@ -1246,6 +1419,7 @@
                 '<p class="feed-body-preview">' + escapeHtml(n.message || "") + '</p>' +
                 '<div class="row-wrap">' +
                   '<button type="button" class="btn btn-secondary btn-sm" data-inspect-feed="' + escapeHtml(n.id || "") + '">Inspect Message</button>' +
+                  (hasVideo ? '<button type="button" class="btn btn-secondary btn-sm" data-test-details="' + escapeHtml(n.id) + '">' + ICONS.info + '<span>Details</span></button>' : '') +
                   (hasVideo ? '<button type="button" class="btn btn-primary btn-sm" data-play-test="' + escapeHtml(n.id) + '">' + ICONS.play + '<span>Watch MP4</span></button>' : '') +
                 '</div>' +
               '</article>'
@@ -1304,6 +1478,82 @@
     }
   }
 
+  function buildLocalSnapshotFallbackAnswer(question, snap) {
+    const isHindi = /[\u0900-\u097F]/.test(String(question || ""));
+    if (!snap) {
+      return isHindi
+        ? "अभी Apps Script का UrlFetch कोटा पूरा है और स्थानीय कैश उपलब्ध नहीं है। Settings में Backup Gemini API Key जोड़कर तुरंत जारी रखें।"
+        : "Google Apps Script's daily UrlFetch quota is temporarily reached and no cached studio data is available yet. Add a Backup Gemini API Key in Settings to bypass this limit.";
+    }
+    const ch = snap.channel || {};
+    const sd = snap.schedule_decision || {};
+    const s28 = (snap.analytics && snap.analytics.summary_28d) || {};
+    const upList = sd.upcoming_scheduled_videos || [];
+    const nextUp = upList.length ? (upList[0].title + " (" + upList[0].publish_ist + ")") : (sd.scheduled_until || "None");
+    if (isHindi) {
+      return (
+        "Apps Script UrlFetch कोटा सीमा के कारण कैश डेटा से जवाब (अंतिम सिंक: " + (snap.synced_at_ist || "recent") + "):\n\n" +
+        "• चैनल: " + (ch.title || "Steps of Tomorrow") + " | सब्सक्राइबर्स: " + fmtNum(ch.subscribers) + " | कुल व्यूज़: " + fmtNum(ch.total_views) + "\n" +
+        "• आज की वीडियो स्थिति (" + (sd.today_ist || "") + "): " + (sd.will_produce_today ? "आज नई वीडियो बनानी शेष है" : "आज की शेड्यूल्ड वीडियो पूरी तरह कवर्ड है") + "\n" +
+        "• अगली वीडियो: " + nextUp + "\n" +
+        "• 28-दिन: " + fmtNum(s28.views) + " व्यूज़, " + fmtNum(Math.round(s28.estimatedMinutesWatched || 0)) + " वॉच मिनट\n\n" +
+        "Settings में अपनी Backup Gemini API Key सेव करने पर लाइव AI बिना कोटा रुकावट जवाब देगा।"
+      );
+    }
+    return (
+      "Cached Studio Summary (Apps Script UrlFetch quota reached; synced " + (snap.synced_at_ist || "recently") + "):\n\n" +
+      "- Channel: " + (ch.title || "Steps of Tomorrow") + " | Subscribers: " + fmtNum(ch.subscribers) + " | Total Views: " + fmtNum(ch.total_views) + "\n" +
+      "- Today (" + (sd.today_ist || "") + "): " + (sd.will_produce_today ? "Production needed today (" + (sd.formats_needed_today || ["short"]).join(", ") + ")" : "Today's release is already covered on YouTube") + "\n" +
+      "- Next Scheduled Video: " + nextUp + "\n" +
+      "- 28-Day Analytics: " + fmtNum(s28.views) + " views, " + fmtNum(Math.round(s28.estimatedMinutesWatched || 0)) + " watch min\n\n" +
+      "Tip: Save a Backup Gemini API Key in Settings for full direct AI responses during Apps Script quota windows."
+    );
+  }
+
+  async function callDirectBrowserGeminiFallback(question, apiKey, snap) {
+    const cleanSnap = snap ? {
+      synced_at_ist: snap.synced_at_ist,
+      channel: snap.channel,
+      schedule_decision: snap.schedule_decision,
+      analytics_summary_28d: snap.analytics && snap.analytics.summary_28d,
+      recent_videos: (snap.videos || []).slice(0, 12).map(function (v) {
+        return { title: v.title, format: v.format, privacy: v.privacy, views: v.views, scheduled_publish_ist: v.scheduled_publish_ist, published_ist: v.published_ist };
+      }),
+      recent_runs: getWorkflowRuns(snap).slice(0, 5).map(function (r) {
+        return { id: r.id, status: r.status, conclusion: r.conclusion, created_at_ist: r.created_at_ist, active_step: r.active_step };
+      })
+    } : {};
+
+    const sysPrompt =
+      "You are Studio AI for YouTube channel 'Steps of Tomorrow'. Respond strictly in the SAME language/script as the user (Hindi Devanagari if Hindi, English if English, Hinglish if Hinglish). " +
+      "Never use emojis (screen-reader accessibility). Use ONLY this cached studio context below and clarify if user wants to launch a new GitHub workflow from Create Video when Apps Script quota is exhausted:\n" +
+      JSON.stringify(cleanSnap);
+
+    const models = ["gemini-2.5-flash", "gemini-2.0-flash"];
+    for (let i = 0; i < models.length; i++) {
+      try {
+        const resp = await fetch(
+          "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(models[i]) + ":generateContent?key=" + encodeURIComponent(apiKey),
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              systemInstruction: { parts: [{ text: sysPrompt }] },
+              contents: [{ role: "user", parts: [{ text: question }] }]
+            })
+          }
+        );
+        if (resp.ok) {
+          const data = await resp.json();
+          const txt = (((data.candidates || [])[0] || {}).content || {}).parts || [];
+          const out = txt.map(function (p) { return p.text || ""; }).join("\n").trim();
+          if (out) return out + "\n\n(Answered via Direct Backup Gemini Key — Apps Script UrlFetch quota is resting)";
+        }
+      } catch (e) {}
+    }
+    return "";
+  }
+
   function renderSettingsPage(snap, opts) {
     if ($("settings-user-email")) $("settings-user-email").textContent = state.email || snap.email || "owner";
     const cfgEl = $("settings-config-status");
@@ -1313,6 +1563,13 @@
         const ok = Boolean(cfg[k]);
         return '<span class="pill ' + (ok ? "pill-ok" : "pill-danger") + '">' + escapeHtml(k) + ': ' + (ok ? "Configured" : "Missing") + '</span>';
       }).join("");
+    }
+    const bStatus = $("backup-gemini-status");
+    if (bStatus) {
+      let hasBk = false;
+      try { hasBk = Boolean(localStorage.getItem(KEYS.backupGeminiKey)); } catch (e) {}
+      bStatus.className = "pill " + (hasBk ? "pill-ok" : "pill-warn");
+      bStatus.textContent = hasBk ? "Saved Locally (Ready)" : "Not Set";
     }
   }
 
@@ -1376,7 +1633,21 @@
         if (res && res.ok && (res.answer || res.reply)) {
           reply = res.answer || res.reply;
         } else {
-          reply = (res && res.error) || "Assistant could not produce a response.";
+          const errStr = String((res && res.error) || "");
+          const isQuota = Boolean(res && res.quota_urlfetch_exceeded) || /urlfetch|too many times/i.test(errStr);
+          if (isQuota) {
+            let bk = "";
+            try { bk = (localStorage.getItem(KEYS.backupGeminiKey) || "").trim(); } catch (e) {}
+            if (bk) {
+              const directAns = await callDirectBrowserGeminiFallback(q, bk, state.snapshot);
+              if (directAns) reply = directAns;
+            }
+            if (!reply) {
+              reply = (res && res.fallback_answer) || buildLocalSnapshotFallbackAnswer(q, state.snapshot);
+            }
+          } else {
+            reply = errStr || "Assistant could not produce a response.";
+          }
         }
       } catch (err) {
         reply = "Network error while contacting AI Assistant: " + (err && err.message ? err.message : "Request failed.");
@@ -1415,8 +1686,68 @@
 
   function initCreatePage() {
     const form = $("create-video-form");
+    const typeEl = $("create-type");
     const modeEl = $("create-mode");
     const istGroup = $("custom-ist-group");
+    const durSelect = $("create-duration-preset");
+    const customDurRow = $("create-custom-dur-row");
+
+    const SHORT_DUR_OPTIONS = [
+      { v: "", l: "Auto Default (2m15s – 2m40s Short)" },
+      { v: "30-45s", l: "Short Quick: 30 – 45 sec" },
+      { v: "45-60s", l: "Short Standard: 45 – 60 sec" },
+      { v: "60-90s", l: "Short Medium: 60 – 90 sec" },
+      { v: "120-165s", l: "Short Story: 2m – 2m 45s" },
+      { v: "custom", l: "Custom Min–Max Range..." }
+    ];
+    const LONG_DUR_OPTIONS = [
+      { v: "", l: "Auto Default (8 – 12 min Feature)" },
+      { v: "180-300s", l: "Short Feature: 3 – 5 min" },
+      { v: "300s", l: "Exact 5 Minutes (300s)" },
+      { v: "300-480s", l: "Deep Dive: 5 – 8 min" },
+      { v: "480-720s", l: "Standard Documentary: 8 – 12 min" },
+      { v: "900-1200s", l: "Extended Documentary: 15 – 20 min" },
+      { v: "custom", l: "Custom Min–Max Range..." }
+    ];
+
+    function syncDurationOptions() {
+      if (!durSelect || !typeEl) return;
+      const fmt = typeEl.value;
+      const prev = durSelect.value;
+      const list = fmt === "long" ? LONG_DUR_OPTIONS : SHORT_DUR_OPTIONS;
+      durSelect.innerHTML = list.map(function (o) {
+        return '<option value="' + escapeHtml(o.v) + '">' + escapeHtml(o.l) + '</option>';
+      }).join("");
+      if (list.some(function (o) { return o.v === prev; })) {
+        durSelect.value = prev;
+      } else {
+        durSelect.value = "";
+      }
+      if ($("create-dur-unit")) {
+        $("create-dur-unit").value = fmt === "long" ? "m" : "s";
+        if (durSelect.value !== "custom") {
+          $("create-dur-min").value = fmt === "long" ? "5" : "45";
+          $("create-dur-max").value = fmt === "long" ? "8" : "60";
+        }
+      }
+      setVisible(customDurRow, durSelect.value === "custom");
+    }
+    window.__sotSyncDurationPresets = syncDurationOptions;
+    syncDurationOptions();
+
+    if (typeEl) {
+      typeEl.addEventListener("change", function () {
+        syncDurationOptions();
+        announce("Video format changed to " + typeEl.value);
+      });
+    }
+    if (durSelect) {
+      durSelect.addEventListener("change", function () {
+        const isC = durSelect.value === "custom";
+        setVisible(customDurRow, isC);
+        announce(isC ? "Custom min-max video length controls opened" : ("Duration set to " + (durSelect.value || "Auto default")));
+      });
+    }
 
     form.addEventListener("input", function () { window.__sotCreateUserEdited = true; });
     form.addEventListener("change", function () { window.__sotCreateUserEdited = true; });
@@ -1445,9 +1776,21 @@
         const rawDt = $("create-custom-ist").value;
         if (rawDt) publishAt = rawDt.length === 16 ? rawDt + ":00+05:30" : rawDt + "+05:30";
       }
+      let targetDur = durSelect ? durSelect.value : "";
+      if (targetDur === "custom") {
+        const minV = Number(($("create-dur-min") && $("create-dur-min").value) || 0);
+        const maxV = Number(($("create-dur-max") && $("create-dur-max").value) || 0);
+        const unit = ($("create-dur-unit") && $("create-dur-unit").value) || "s";
+        if (minV > 0 && maxV > minV) targetDur = minV + "-" + maxV + unit;
+        else if (minV > 0) targetDur = minV + unit;
+        else if (maxV > 0) targetDur = maxV + unit;
+        else targetDur = "";
+      }
       const params = {
-        video_type: $("create-type").value,
+        video_type: typeEl.value,
         topic: $("create-topic").value.trim(),
+        target_duration_sec: targetDur,
+        custom_prompt: ($("create-custom-prompt") && $("create-custom-prompt").value.trim()) || "",
         viral_time_ist: $("create-viral-time").value.trim() || "auto",
         publish_at: publishAt,
         force_run: $("create-force-run").checked,
@@ -1749,6 +2092,29 @@
     });
 
     $("settings-logout-btn").addEventListener("click", handleLogout);
+
+    if ($("save-backup-gemini-btn")) {
+      $("save-backup-gemini-btn").addEventListener("click", function () {
+        const val = ($("backup-gemini-key-input") && $("backup-gemini-key-input").value.trim()) || "";
+        if (!val) {
+          showGlobalAlert("Enter your Gemini API key before saving.", "err");
+          return;
+        }
+        try { localStorage.setItem(KEYS.backupGeminiKey, val); } catch (e) {}
+        $("backup-gemini-key-input").value = "";
+        showGlobalAlert("Saved Backup Gemini API key locally on this browser.", "ok");
+        announce("Saved backup direct AI key in local browser storage", true);
+        if (state.snapshot) renderSettingsPage(state.snapshot, { force: true });
+      });
+    }
+    if ($("clear-backup-gemini-btn")) {
+      $("clear-backup-gemini-btn").addEventListener("click", function () {
+        try { localStorage.removeItem(KEYS.backupGeminiKey); } catch (e) {}
+        showGlobalAlert("Cleared local Backup Gemini API key.", "ok");
+        announce("Cleared backup direct AI key", true);
+        if (state.snapshot) renderSettingsPage(state.snapshot, { force: true });
+      });
+    }
     fetchWebhookHealth(false, false);
   }
 
@@ -1767,6 +2133,29 @@
     });
     setVisible($("verify-form"), false);
     setVisible($("auth-alert"), false);
+    const labelMap = {
+      login: "Sign In mode selected. Enter your email address and password.",
+      signup: "Sign Up mode selected. Enter your channel owner email and create a password.",
+      reset: "Password Reset mode selected. Enter your registered email to receive a reset code."
+    };
+    const msg = labelMap[tab] || "Authentication mode changed.";
+    if ($("auth-live-status")) $("auth-live-status").textContent = msg;
+    announce(msg, true);
+  }
+
+  function clearAuthInvalid(formEl) {
+    if (!formEl) return;
+    formEl.querySelectorAll("[aria-invalid]").forEach(function (el) {
+      el.removeAttribute("aria-invalid");
+    });
+  }
+
+  function flagAuthInvalid(inputEl, msg) {
+    if (inputEl) {
+      inputEl.setAttribute("aria-invalid", "true");
+      inputEl.focus();
+    }
+    showAuthAlert(msg, "err");
   }
 
   function showAuthAlert(msg, kind) {
@@ -1775,7 +2164,8 @@
     a.className = "alert-box " + (kind === "ok" ? "ok" : "err");
     a.textContent = msg;
     setVisible(a, true);
-    announce(msg, kind !== "ok");
+    if ($("auth-live-status")) $("auth-live-status").textContent = msg;
+    announce(msg, true);
   }
 
   function initAuthForms() {
@@ -1795,32 +2185,47 @@
         btn.setAttribute("aria-pressed", show ? "true" : "false");
         btn.setAttribute("aria-label", show ? "Hide password" : "Show password");
         btn.innerHTML = show ? ICONS.eyeOff : ICONS.eye;
+        announce(show ? "Password text visible" : "Password text hidden", false);
       });
     });
 
     $("login-form").addEventListener("submit", async function (e) {
       e.preventDefault();
+      clearAuthInvalid($("login-form"));
+      const em = $("login-email").value.trim();
+      const pw = $("login-password").value;
+      if (!em || em.indexOf("@") === -1) {
+        flagAuthInvalid($("login-email"), "Please enter a valid email address.");
+        return;
+      }
+      if (!pw) {
+        flagAuthInvalid($("login-password"), "Please enter your password.");
+        return;
+      }
       const btn = $("login-submit-btn");
       btn.disabled = true;
-      const res = await apiPost("auth_login", {
-        email: $("login-email").value.trim(),
-        password: $("login-password").value
-      });
+      btn.setAttribute("aria-busy", "true");
+      if ($("auth-live-status")) $("auth-live-status").textContent = "Signing in to Steps of Tomorrow studio...";
+      announce("Signing in, please wait", false);
+      const res = await apiPost("auth_login", { email: em, password: pw });
       btn.disabled = false;
+      btn.removeAttribute("aria-busy");
       if (res && res.ok && res.token) {
         state.token = res.token;
-        state.email = res.email || $("login-email").value.trim();
+        state.email = res.email || em;
         try {
           localStorage.setItem(KEYS.session, state.token);
           localStorage.setItem(KEYS.email, state.email);
         } catch (err) {}
+        announce("Signed in successfully. Opening Control Panel.", true);
         enterPortal();
       } else if (res && res.needs_verification) {
-        state.pendingEmail = res.email || $("login-email").value.trim();
+        state.pendingEmail = res.email || em;
         $("verify-email-label").textContent = state.pendingEmail;
         setVisible($("login-form"), false);
         setVisible($("verify-form"), true);
         showAuthAlert("Please enter the 6-digit verification code sent to your email.", "ok");
+        window.setTimeout(function () { if ($("verify-otp")) $("verify-otp").focus(); }, 60);
       } else {
         showAuthAlert((res && res.error) || "Sign in failed.", "err");
       }
@@ -1828,22 +2233,36 @@
 
     $("signup-form").addEventListener("submit", async function (e) {
       e.preventDefault();
+      clearAuthInvalid($("signup-form"));
+      const email = $("signup-email").value.trim();
       const pw = $("signup-password").value;
+      if (!email || email.indexOf("@") === -1) {
+        flagAuthInvalid($("signup-email"), "Please enter a valid owner email address.");
+        return;
+      }
+      if (pw.length < 8) {
+        flagAuthInvalid($("signup-password"), "Password must be at least 8 characters long.");
+        return;
+      }
       if (pw !== $("signup-confirm").value) {
-        showAuthAlert("Passwords do not match.", "err");
+        flagAuthInvalid($("signup-confirm"), "Passwords do not match.");
         return;
       }
       const btn = $("signup-submit-btn");
       btn.disabled = true;
-      const email = $("signup-email").value.trim();
+      btn.setAttribute("aria-busy", "true");
+      if ($("auth-live-status")) $("auth-live-status").textContent = "Creating account and sending OTP email...";
+      announce("Sending 6-digit verification code to " + email, false);
       const res = await apiPost("auth_signup", { email: email, password: pw });
       btn.disabled = false;
+      btn.removeAttribute("aria-busy");
       if (res && res.ok) {
         state.pendingEmail = email;
         $("verify-email-label").textContent = email;
         setVisible($("signup-form"), false);
         setVisible($("verify-form"), true);
-        showAuthAlert("Verification code sent to " + email, "ok");
+        showAuthAlert("Verification code sent to " + email + ". Enter the 6-digit OTP.", "ok");
+        window.setTimeout(function () { if ($("verify-otp")) $("verify-otp").focus(); }, 60);
       } else {
         showAuthAlert((res && res.error) || "Sign up failed.", "err");
       }
@@ -1851,10 +2270,20 @@
 
     $("verify-form").addEventListener("submit", async function (e) {
       e.preventDefault();
+      clearAuthInvalid($("verify-form"));
+      const otpVal = $("verify-otp").value.trim();
+      if (!/^\d{6}$/.test(otpVal)) {
+        flagAuthInvalid($("verify-otp"), "Please enter the 6-digit numeric OTP code.");
+        return;
+      }
+      const btn = $("verify-submit-btn");
+      if (btn) { btn.disabled = true; btn.setAttribute("aria-busy", "true"); }
+      announce("Verifying 6-digit OTP code", false);
       const res = await apiPost("auth_verify_email", {
         email: state.pendingEmail || $("signup-email").value.trim(),
-        otp: $("verify-otp").value.trim()
+        otp: otpVal
       });
+      if (btn) { btn.disabled = false; btn.removeAttribute("aria-busy"); }
       if (res && res.ok && res.token) {
         state.token = res.token;
         state.email = res.email || state.pendingEmail;
@@ -1862,6 +2291,7 @@
           localStorage.setItem(KEYS.session, state.token);
           localStorage.setItem(KEYS.email, state.email);
         } catch (err) {}
+        announce("Account verified and signed in.", true);
         enterPortal();
       } else {
         showAuthAlert((res && res.error) || "Verification failed.", "err");
@@ -1870,32 +2300,57 @@
 
     $("resend-verify-btn").addEventListener("click", async function () {
       const email = state.pendingEmail || $("login-email").value.trim() || $("signup-email").value.trim();
+      announce("Resending verification code", false);
       const res = await apiPost("auth_resend_otp", { email: email, purpose: "verify" });
       showAuthAlert(res && res.ok ? "Sent a fresh 6-digit verification code." : ((res && res.error) || "Could not resend."), res && res.ok ? "ok" : "err");
     });
 
     $("reset-form").addEventListener("submit", async function (e) {
       e.preventDefault();
+      clearAuthInvalid($("reset-form"));
       const step2Visible = !$("reset-step2").hidden;
       const email = $("reset-email").value.trim();
+      if (!email || email.indexOf("@") === -1) {
+        flagAuthInvalid($("reset-email"), "Please enter your registered email address.");
+        return;
+      }
+      const btn = $("reset-submit-btn");
       if (!step2Visible) {
+        if (btn) { btn.disabled = true; btn.setAttribute("aria-busy", "true"); }
+        announce("Sending password reset code", false);
         const r = await apiPost("auth_forgot_password", { email: email });
+        if (btn) { btn.disabled = false; btn.removeAttribute("aria-busy"); }
         if (r && r.ok) {
           setVisible($("reset-step2"), true);
           $("reset-submit-btn").textContent = "Confirm Password Reset";
-          showAuthAlert("Reset code sent to " + email, "ok");
+          showAuthAlert("Reset code sent to " + email + ". Enter OTP and new password.", "ok");
+          window.setTimeout(function () { if ($("reset-otp")) $("reset-otp").focus(); }, 60);
         } else {
           showAuthAlert((r && r.error) || "Could not send reset code.", "err");
         }
       } else {
+        const otpR = $("reset-otp").value.trim();
+        const npw = $("reset-new-password").value;
+        if (!/^\d{6}$/.test(otpR)) {
+          flagAuthInvalid($("reset-otp"), "Enter the 6-digit reset OTP code.");
+          return;
+        }
+        if (npw.length < 8) {
+          flagAuthInvalid($("reset-new-password"), "New password must be at least 8 characters.");
+          return;
+        }
+        if (btn) { btn.disabled = true; btn.setAttribute("aria-busy", "true"); }
+        announce("Updating password", false);
         const r2 = await apiPost("auth_reset_password", {
           email: email,
-          otp: $("reset-otp").value.trim(),
-          new_password: $("reset-new-password").value
+          otp: otpR,
+          new_password: npw
         });
+        if (btn) { btn.disabled = false; btn.removeAttribute("aria-busy"); }
         if (r2 && r2.ok) {
           setAuthTab("login");
-          showAuthAlert("Password updated. Please sign in.", "ok");
+          showAuthAlert("Password updated. Please sign in with your new password.", "ok");
+          window.setTimeout(function () { if ($("login-email")) $("login-email").focus(); }, 60);
         } else {
           showAuthAlert((r2 && r2.error) || "Password reset failed.", "err");
         }
@@ -1923,7 +2378,7 @@
     if (rBtn && opts.force) rBtn.disabled = true;
 
     try {
-      const snap = await apiPost("dashboard_snapshot", {});
+      const snap = await apiPost("dashboard_snapshot", { force: Boolean(opts.force) });
       if (snap && snap.auth_required) {
         handleLogout();
         return;
@@ -1932,6 +2387,11 @@
         state.snapshot = snap;
         try { localStorage.setItem(KEYS.snapshot, JSON.stringify(snap)); } catch (e) {}
         renderPageFromSnapshot(snap, { force: Boolean(opts.force), background: Boolean(opts.background) });
+        if (snap.quota_warning && opts.force) {
+          showGlobalAlert("Apps Script UrlFetch quota is temporarily resting — displaying cached studio data cleanly.", "warn");
+        }
+      } else if (snap && snap.quota_urlfetch_exceeded && opts.force) {
+        showGlobalAlert(snap.error || "Daily UrlFetch quota exceeded — using cached data.", "warn");
       }
     } catch (e) {
       if (opts.force) showGlobalAlert("Could not reach backend service.", "err");
@@ -1944,17 +2404,26 @@
 
   function scheduleRefresh() {
     if (state.refreshTimer) clearTimeout(state.refreshTimer);
+    if (document.hidden) return;
     const prefs = state.snapshot && state.snapshot.portal_prefs;
-    let intervalSec = prefs && prefs.refresh_interval_sec !== undefined ? Number(prefs.refresh_interval_sec) : 30;
+    let intervalSec = prefs && prefs.refresh_interval_sec !== undefined ? Number(prefs.refresh_interval_sec) : 90;
     const runs = getWorkflowRuns(state.snapshot);
     const hasActive = runs.some(isRunActive);
-    if (hasActive && intervalSec > 0) intervalSec = 8;
+    if (hasActive && intervalSec > 0) intervalSec = 15;
     if (!intervalSec || intervalSec <= 0) return;
 
     state.refreshTimer = window.setTimeout(function () {
       refreshDashboard({ background: true });
     }, intervalSec * 1000);
   }
+
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden) {
+      if (state.refreshTimer) clearTimeout(state.refreshTimer);
+    } else if (state.token) {
+      scheduleRefresh();
+    }
+  });
 
   function enterPortal() {
     if ($("auth-view")) {

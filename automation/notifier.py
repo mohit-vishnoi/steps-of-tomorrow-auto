@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import html as html_lib
 import json
 import os
@@ -819,6 +820,10 @@ def _record_notification_feed(
         entry["metadata"] = metadata
 
     updated = [entry, *existing][:40]
+    # Keep compact embedded thumbnail previews on newest 12 items so JSON stays fast & lightweight
+    for idx, row in enumerate(updated):
+        if idx >= 12 and isinstance(row, dict) and isinstance(row.get("metadata"), dict):
+            row["metadata"].pop("thumb_data_url", None)
     try:
         feed_path.parent.mkdir(parents=True, exist_ok=True)
         feed_path.write_text(json.dumps(updated, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -827,14 +832,51 @@ def _record_notification_feed(
     return updated
 
 
+def _build_compact_thumb_data_url(thumb_path: Path | None) -> str:
+    """Create a compact <=26 KB base64 JPEG data URL so test thumbnails show instantaneously everywhere."""
+    if not thumb_path or not thumb_path.exists():
+        return ""
+    tmp_jpg = thumb_path.with_name(f"{thumb_path.stem}_web_preview.jpg")
+    try:
+        subprocess.run(
+            [
+                "ffmpeg",
+                "-nostdin",
+                "-y",
+                "-i",
+                str(thumb_path),
+                "-vf",
+                "scale='min(360,iw)':-2",
+                "-q:v",
+                "6",
+                "-frames:v",
+                "1",
+                str(tmp_jpg),
+            ],
+            check=True,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=25,
+        )
+        raw = tmp_jpg.read_bytes()
+        if 100 < len(raw) <= 26000:
+            return "data:image/jpeg;base64," + base64.b64encode(raw).decode("ascii")
+    except Exception:
+        pass
+    finally:
+        tmp_jpg.unlink(missing_ok=True)
+    return ""
+
+
 def send_telegram_video(
     video_path: Path,
     *,
     caption: str = "",
     thumb_path: Path | None = None,
     title: str = "",
+    metadata: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Send rendered MP4 directly to Telegram and return opaque file_id for web playback."""
+    """Send rendered MP4 directly to Telegram and persist thumbnail & rich metadata for studio playback."""
     token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
     raw_chats = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
     if not token or not raw_chats or not video_path.exists():
@@ -890,10 +932,23 @@ def send_telegram_video(
 
     chat_ids = [c.strip() for c in raw_chats.split(",") if c.strip()]
     results: list[dict[str, Any]] = []
-    cap_html = _markdown_to_telegram_html(caption)[:1000] if caption else ""
+    cap_parts: list[str] = []
+    if caption:
+        cap_parts.append(caption.strip())
+    elif title:
+        cap_parts.append(f"*{title}*")
+    if isinstance(metadata, dict):
+        tsum = str(metadata.get("topic_summary") or "").strip()
+        if tsum and tsum not in (caption or ""):
+            cap_parts.append(f"Summary: {tsum}")
+        ht_list = [str(x).strip() for x in (metadata.get("hashtags") or []) if str(x).strip()][:5]
+        if ht_list:
+            cap_parts.append(" ".join(ht_list))
+    cap_html = _markdown_to_telegram_html("\n".join(cap_parts))[:1000] if cap_parts else ""
     captured_file_id = ""
     captured_message_id = ""
     captured_thumb_id = ""
+    compact_thumb_data_url = _build_compact_thumb_data_url(thumb_path)
     try:
         for chat_id in chat_ids:
             try:
@@ -947,9 +1002,30 @@ def send_telegram_video(
                             file_id = str(doc_obj.get("file_id") or "")
                             msg_id = str(r_res.get("message_id") or "")
                             thumb_id = str(((doc_obj.get("thumbnail") or {}).get("file_id")) or "")
+                if not thumb_id and thumb_path and thumb_path.exists():
+                    try:
+                        with thumb_path.open("rb") as pf:
+                            resp_ph = requests.post(
+                                f"https://api.telegram.org/bot{token}/sendPhoto",
+                                data={
+                                    "chat_id": chat_id,
+                                    "caption": f"Thumbnail Preview: {(title or video_path.name)[:180]}",
+                                    "disable_notification": "true",
+                                },
+                                files={"photo": (thumb_path.name, pf, "image/jpeg")},
+                                timeout=60,
+                            )
+                            if resp_ph.ok:
+                                photos = (resp_ph.json().get("result") or {}).get("photo") or []
+                                if photos:
+                                    thumb_id = str((photos[-1] or {}).get("file_id") or "")
+                    except Exception:
+                        pass
                 if file_id and not captured_file_id:
                     captured_file_id = file_id
                     captured_message_id = msg_id
+                    captured_thumb_id = thumb_id
+                elif thumb_id and not captured_thumb_id:
                     captured_thumb_id = thumb_id
                 results.append({"provider": "telegram_video", "ok": sent_ok, "status": last_status, "chat_id": chat_id, "file_id": file_id})
                 print(f"TELEGRAM_VIDEO_{'OK' if sent_ok else 'WARN'}: status={last_status}")
@@ -961,22 +1037,29 @@ def send_telegram_video(
             temp_preview.unlink(missing_ok=True)
 
     if captured_file_id and os.environ.get("SKIP_FEED_WRITE") != "1":
-        meta: dict[str, Any] = {
-            "tg_file_id": captured_file_id,
-            "filename": video_path.name,
-            "title": title or video_path.name,
-        }
+        meta: dict[str, Any] = dict(metadata) if isinstance(metadata, dict) else {}
+        meta["tg_file_id"] = captured_file_id
+        meta["filename"] = video_path.name
+        meta["title"] = title or str(meta.get("title") or video_path.name)
         if captured_message_id:
             meta["tg_message_id"] = captured_message_id
         if captured_thumb_id:
             meta["tg_thumb_file_id"] = captured_thumb_id
+        if compact_thumb_data_url:
+            meta["thumb_data_url"] = compact_thumb_data_url
         _record_notification_feed(
-            caption or f"परीक्षण वीडियो तैयार होकर Telegram व वेबसाइट पर उपलब्ध है: {title or video_path.name}",
+            caption or f"परीक्षण वीडियो तैयार होकर Telegram व वेबसाइट पर उपलब्ध है: {meta['title']}",
             event="test_video_ready",
             metadata=meta,
         )
 
-    return {"sent": any(r.get("ok") for r in results), "skipped": False, "file_id": captured_file_id, "providers": results}
+    return {
+        "sent": any(r.get("ok") for r in results),
+        "skipped": False,
+        "file_id": captured_file_id,
+        "thumb_file_id": captured_thumb_id,
+        "providers": results,
+    }
 
 
 def send_notifications(

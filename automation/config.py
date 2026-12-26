@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+import re
+from dataclasses import dataclass, replace
 from datetime import timedelta, timezone
 from pathlib import Path
 
@@ -107,6 +108,8 @@ class RenderProfile:
     ass_margin_l: int
     ass_margin_r: int
     ass_margin_v: int
+    target_min_sec: float = 0.0
+    target_max_sec: float = 0.0
 
 
 SHORT_MIN_WORDS = 315
@@ -149,3 +152,56 @@ LONG_PROFILE = RenderProfile(
     ass_margin_r=110,
     ass_margin_v=65,
 )
+
+
+def parse_target_duration_spec(spec: str, kind: str) -> tuple[float, float] | None:
+    """Parse duration or min-max range (seconds or minutes) into safe bounds for short/long renders."""
+    raw = str(spec or "").strip().lower()
+    if not raw or raw in ("auto", "default"):
+        return None
+
+    nums = [float(x) for x in re.findall(r"\d+(?:\.\d+)?", raw)]
+    if not nums:
+        return None
+
+    is_min_unit = bool(re.search(r"(?:min|minute|minutes|m\b|मिनट)", raw)) and not re.search(r"\d\s*s\b", raw)
+    if is_min_unit:
+        nums = [n * 60.0 for n in nums]
+
+    lo_cap, hi_cap = (22.0, 175.0) if kind == "short" else (120.0, 1800.0)
+    if len(nums) == 1:
+        center = max(lo_cap, min(hi_cap, nums[0]))
+        lo_s = max(lo_cap, round(center * 0.90, 1))
+        hi_s = min(hi_cap, round(center * 1.10, 1))
+        if hi_s <= lo_s:
+            hi_s = min(hi_cap, lo_s + 8.0)
+        return (lo_s, hi_s)
+
+    a, b = min(nums[0], nums[1]), max(nums[0], nums[1])
+    lo_s = max(lo_cap, min(hi_cap, round(a, 1)))
+    hi_s = max(lo_s + 4.0, min(hi_cap, round(b, 1)))
+    return (lo_s, min(hi_cap, hi_s))
+
+
+def resolve_render_profile(video_type: str, target_duration_spec: str = "") -> RenderProfile:
+    """Return SHORT_PROFILE or LONG_PROFILE optionally adapted to a custom target duration or range."""
+    base = LONG_PROFILE if str(video_type or "").strip().lower() == "long" else SHORT_PROFILE
+    bounds = parse_target_duration_spec(target_duration_spec, base.kind)
+    if not bounds:
+        return base
+
+    lo_s, hi_s = bounds
+    mid_s = (lo_s + hi_s) * 0.5
+    if base.kind == "short":
+        beats = max(3, min(10, int(round(mid_s / 15.0))))
+    else:
+        beats = max(6, min(20, int(round(mid_s / 33.0))))
+    est_words = mid_s * 2.45
+    max_w = max(28, min(120, int(round((est_words / beats) * 1.35)) + 10))
+    return replace(
+        base,
+        target_beats=beats,
+        max_words_per_beat=max_w,
+        target_min_sec=lo_s,
+        target_max_sec=hi_s,
+    )

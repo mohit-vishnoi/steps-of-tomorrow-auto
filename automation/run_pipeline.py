@@ -224,8 +224,12 @@ def _produce_single_episode(
     performance_brief: dict[str, Any] | None = None,
     posted_comments: list[str] | None = None,
 ) -> list[str]:
-    profile = load_render_profile(kind)
-    print(f"PRODUCER_START: type={profile.kind} | known_titles={len(known_titles)} | dry_run={args.dry_run}")
+    profile = load_render_profile(kind, getattr(args, "target_duration", ""))
+    print(
+        f"PRODUCER_START: type={profile.kind} | beats={profile.target_beats} | "
+        f"target_dur={profile.target_min_sec or 'default'}-{profile.target_max_sec or 'default'}s | "
+        f"known_titles={len(known_titles)} | dry_run={args.dry_run}"
+    )
     plan = generate_episode_plan(
         api_key,
         profile,
@@ -233,6 +237,7 @@ def _produce_single_episode(
         custom_topic=args.topic,
         viral_hits=viral_hits,
         performance_brief=performance_brief,
+        custom_prompt=getattr(args, "custom_prompt", ""),
     )
     slug = "".join(ch if ch.isalnum() or ch in "-_" else "-" for ch in plan["slug"].lower()).strip("-") or "auto-episode"
 
@@ -396,8 +401,18 @@ def _produce_single_episode(
         "video_type": profile.kind,
         "publish_at": publish_at,
         "viral_source": sched_status.viral_source if sched_status else "offline",
+        "topic_summary": plan.get("topic_summary", ""),
+        "description": description,
         "tags": plan.get("tags", []),
+        "hashtags": plan.get("hashtags", []),
+        "key_points": plan.get("key_points", []),
+        "sources": plan.get("sources", []),
         "engagement_comment": plan.get("engagement_comment", ""),
+        "bgm_id": plan.get("bgm_id", ""),
+        "trend_source": plan.get("trend_source", ""),
+        "thumbnail": plan.get("thumbnail", {}),
+        "dry_run": bool(args.dry_run),
+        "target_duration_sec": getattr(args, "target_duration", ""),
         "qa": qa_report,
         "cues": sub_info["cue_count"],
     }
@@ -446,11 +461,39 @@ def _produce_single_episode(
     shutil.rmtree(work_dir, ignore_errors=True)
 
     if getattr(args, "send_to_telegram", False):
+        th_info = plan.get("thumbnail") or {}
+        thumb_title = " | ".join(
+            [str(x).strip() for x in (th_info.get("headline_top"), th_info.get("headline_bottom"), th_info.get("sub_banner")) if str(x or "").strip()]
+        )
         send_telegram_video(
             video_out,
-            caption=f"*{plan['title']}*\nअवधि: {qa_report.get('duration_sec', '-')} सेकंड",
+            caption=f"*{plan['title']}*\nFormat: {profile.kind.upper()} | Duration: {qa_report.get('duration_sec', '-')}s | Size: {qa_report.get('size_mb', '-')} MB",
             thumb_path=thumb_out,
             title=plan["title"],
+            metadata={
+                "slug": slug,
+                "video_type": profile.kind,
+                "topic_summary": str(plan.get("topic_summary") or ""),
+                "description": description[:2800],
+                "tags": list(plan.get("tags") or [])[:16],
+                "hashtags": list(plan.get("hashtags") or [])[:8],
+                "key_points": list(plan.get("key_points") or [])[:8],
+                "sources": list(plan.get("sources") or [])[:6],
+                "engagement_comment": str(plan.get("engagement_comment") or ""),
+                "bgm_id": str(plan.get("bgm_id") or ""),
+                "trend_source": str(plan.get("trend_source") or ""),
+                "thumbnail_title": thumb_title,
+                "duration_sec": qa_report.get("duration_sec"),
+                "size_mb": qa_report.get("size_mb"),
+                "shot_count": qa_report.get("shot_count", 0),
+                "video_clip_shots": qa_report.get("video_clip_shots", 0),
+                "cues": sub_info.get("cue_count", 0),
+                "lufs": frame_qa.get("lufs"),
+                "true_peak_db": frame_qa.get("true_peak_db"),
+                "avg_luma": frame_qa.get("avg_luma"),
+                "dry_run": bool(args.dry_run),
+                "target_duration_sec": getattr(args, "target_duration", ""),
+            },
         )
 
     if upload_status in ("scheduled", "public"):
@@ -520,6 +563,8 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Steps of Tomorrow daily schedule check & auto producer.")
     parser.add_argument("--type", choices=["auto", "short", "long"], default=os.environ.get("VIDEO_TYPE", "auto"))
     parser.add_argument("--topic", default=os.environ.get("CUSTOM_TOPIC", ""))
+    parser.add_argument("--target-duration", default=os.environ.get("TARGET_DURATION_SEC", ""))
+    parser.add_argument("--custom-prompt", default=os.environ.get("CUSTOM_PROMPT", ""))
     parser.add_argument("--publish-at", default=os.environ.get("PUBLISH_AT", ""))
     parser.add_argument("--viral-time", default=os.environ.get("VIRAL_TIME_IST", "auto"))
     parser.add_argument(
@@ -591,6 +636,20 @@ def main() -> int:
 
     event_name = os.environ.get("GITHUB_EVENT_NAME", "").strip().lower()
     now_ist_entry = datetime.now(IST)
+    # Fail-safe guard: never let dry_run or Telegram-only test previews upload publicly or privately to YouTube
+    test_hint_text = f"{args.topic} {args.custom_prompt}".lower()
+    if args.dry_run:
+        args.publish_now = False
+        args.publish_at = ""
+    elif (
+        args.send_to_telegram
+        and not args.publish_now
+        and not args.publish_at.strip()
+        and event_name == "workflow_dispatch"
+        and any(tok in test_hint_text for tok in ("test", "testing", "preview", "sample", "टेस्ट", "परीक्षण"))
+    ):
+        print("TEST_SAFETY_GUARD: Enforcing dry_run=True because request specifies test preview without YouTube publish.")
+        args.dry_run = True
     is_night_summary = _should_run_night_summary(
         args.night_summary,
         event_name,
@@ -703,8 +762,10 @@ def main() -> int:
 
     run_kinds = _decide_run_kinds(args.type, today_ist, args.topic, today_videos=today_vids, force=args.force)
 
-    # Send daily morning Telegram schedule report once per IST day across all scenarios
-    if not args.dry_run and not args.force and not args.topic.strip():
+    # Send daily morning Telegram schedule report once per IST day strictly inside the morning/daytime window
+    # (>= 04:00 IST so post-midnight late-night runs between 00:00-03:59 IST never steal the 05:00 AM morning check)
+    is_morning_window = 4 <= now_ist_entry.hour < 16
+    if not args.dry_run and not args.force and not args.topic.strip() and is_morning_window:
         if notify_state.get("last_morning_date") != today_key:
             morning_msg = format_morning_schedule_message(
                 today_ist=today_ist,

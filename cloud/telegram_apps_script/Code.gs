@@ -394,6 +394,160 @@ function appendWebActivityLog_(title, message, eventName) {
   } catch (e) {}
 }
 
+var __MEM_CORE_VIDEOS_ = null;
+
+function isUrlFetchQuotaError_(err) {
+  var s = String(err && err.message ? err.message : err).toLowerCase();
+  return s.indexOf("urlfetch") !== -1 || s.indexOf("too many times for one day") !== -1;
+}
+
+function cachePutSafe_(key, obj, ttlSec) {
+  try {
+    var raw = JSON.stringify(obj);
+    if (raw && raw.length < 92000) {
+      CacheService.getScriptCache().put(key, raw, ttlSec);
+      return true;
+    }
+  } catch (e) {}
+  return false;
+}
+
+function cacheGetJson_(key) {
+  try {
+    var raw = CacheService.getScriptCache().get(key);
+    return raw ? JSON.parse(raw) : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function invalidateStudioCaches_() {
+  __MEM_CORE_VIDEOS_ = null;
+  try {
+    CacheService.getScriptCache().removeAll([
+      "dash_snap_v2",
+      "core_videos_45_v2",
+      "wf_runs_state_15",
+      "wf_runs_state_10",
+      "gh_notify_feed_v1",
+      "yt_an_bundle_28"
+    ]);
+  } catch (e) {}
+}
+
+function saveSnapshotFallback_(snap) {
+  try {
+    var slimNotifs = (snap.notifications || []).slice(0, 20).map(function (n, idx) {
+      if (idx < 4) return n;
+      var c = Object.assign({}, n);
+      delete c.thumb_data_url;
+      return c;
+    });
+    var fullSlim = Object.assign({}, snap, { notifications: slimNotifs });
+    cachePutSafe_("last_good_snap_full", fullSlim, 21600);
+
+    var mini = {
+      ok: true,
+      cached_fallback: true,
+      quota_warning: true,
+      synced_at_ist: snap.synced_at_ist || "",
+      channel: snap.channel || {},
+      schedule_decision: snap.schedule_decision || {},
+      analytics: {
+        available: Boolean(snap.analytics && snap.analytics.available),
+        period_days: (snap.analytics && snap.analytics.period_days) || 28,
+        summary_28d: (snap.analytics && snap.analytics.summary_28d) || {},
+        summary_7d: (snap.analytics && snap.analytics.summary_7d) || {},
+        daily_trend: [],
+        top_videos: []
+      },
+      videos: (snap.videos || []).slice(0, 10),
+      workflow: {
+        ok: true,
+        daily_notify_state: (snap.workflow && snap.workflow.daily_notify_state) || {},
+        workflow_runs: ((snap.workflow && (snap.workflow.workflow_runs || snap.workflow.recent_runs)) || []).slice(0, 6)
+      },
+      notifications: slimNotifs.slice(0, 6).map(function (n) {
+        var m = Object.assign({}, n);
+        delete m.thumb_data_url;
+        if (m.metadata) {
+          m.metadata = Object.assign({}, m.metadata);
+          delete m.metadata.thumb_data_url;
+          delete m.metadata.description;
+        }
+        return m;
+      }),
+      config_status: snap.config_status || {},
+      portal_prefs: snap.portal_prefs || {}
+    };
+    var miniRaw = JSON.stringify(mini);
+    if (miniRaw.length <= 8500) {
+      PropertiesService.getScriptProperties().setProperty("LAST_GOOD_MINI_SNAP", miniRaw);
+    }
+  } catch (e) {}
+}
+
+function loadSnapshotFallback_(email) {
+  var hit = cacheGetJson_("last_good_snap_full");
+  if (hit && hit.ok) {
+    hit.cached_fallback = true;
+    hit.quota_warning = true;
+    hit.portal_prefs = loadPortalPrefs_(email);
+    return hit;
+  }
+  try {
+    var raw = PropertiesService.getScriptProperties().getProperty("LAST_GOOD_MINI_SNAP");
+    if (raw) {
+      var parsed = JSON.parse(raw);
+      parsed.cached_fallback = true;
+      parsed.quota_warning = true;
+      parsed.portal_prefs = loadPortalPrefs_(email);
+      parsed.config_status = getConfigStatusMap_();
+      return parsed;
+    }
+  } catch (e) {}
+  return null;
+}
+
+function buildCachedQuotaFallbackAnswer_(question, email) {
+  var snap = cacheGetJson_("dash_snap_v2") || loadSnapshotFallback_(email || "");
+  var q = String(question || "");
+  var hasDevanagari = /[\u0900-\u097F]/.test(q);
+  if (!snap) {
+    return hasDevanagari
+      ? "Google Apps Script का दैनिक UrlFetch कोटा अभी पूरा हो गया है (यह दोपहर ~1:30 IST पर रीसेट होता है)। कृपया सेटिंग्स में अपना बैकअप Gemini API Key जोड़ें ताकि AI असिस्टेंट बिना रुके चलता रहे।"
+      : "Google Apps Script's daily UrlFetchApp quota is currently exhausted (resets around 1:30 PM IST). You can add a Backup Gemini API Key in Settings so Studio AI keeps responding directly right away.";
+  }
+  var ch = snap.channel || {};
+  var sd = snap.schedule_decision || {};
+  var s28 = (snap.analytics && snap.analytics.summary_28d) || {};
+  var vids = snap.videos || [];
+  var upList = sd.upcoming_scheduled_videos || [];
+  var nextUp = upList.length ? (upList[0].title + " (" + upList[0].publish_ist + ")") : (sd.scheduled_until || "None");
+  var synced = snap.synced_at_ist || "cached";
+
+  if (hasDevanagari) {
+    return (
+      "Apps Script का दैनिक UrlFetch कोटा अभी सीमित है (डेटा सिंक समय: " + synced + "), लेकिन मेरे पास आपका सहेजा हुआ चैनल डेटा मौजूद है:\n\n" +
+      "• चैनल: " + (ch.title || "Steps of Tomorrow") + " | सब्सक्राइबर्स: " + Number(ch.subscribers || 0) + " | कुल व्यूज़: " + Number(ch.total_views || 0) + "\n" +
+      "• आज की वीडियो स्थिति (" + (sd.today_ist || "आज") + "): " + (sd.will_produce_today ? "आज वीडियो उत्पादन आवश्यक है (" + (sd.formats_needed_today || ["short"]).join(", ") + ")" : "आज की शेड्यूल्ड वीडियो पहले से कवर्ड है") + "\n" +
+      "• अगली शेड्यूल्ड वीडियो: " + nextUp + " (कतार तक: " + (sd.scheduled_until || "N/A") + ")\n" +
+      "• 28-दिन एनालिटिक्स: " + Number(s28.views || 0) + " व्यूज़, " + Math.round(Number(s28.estimatedMinutesWatched || 0)) + " वॉच मिनट\n" +
+      "• नवीनतम वीडियो: " + (vids[0] ? vids[0].title : "कोई नहीं") + "\n\n" +
+      "टिप: कोटा रीसेट (~1:30 PM IST) तक पूरी लाइव AI चैट के लिए Settings में Backup Gemini API Key सेव करें।"
+    );
+  }
+  return (
+    "Apps Script's daily UrlFetchApp quota is currently exhausted (last synced: " + synced + "). Here are your latest cached studio metrics:\n\n" +
+    "- Channel: " + (ch.title || "Steps of Tomorrow") + " | Subscribers: " + Number(ch.subscribers || 0) + " | Total Views: " + Number(ch.total_views || 0) + "\n" +
+    "- Today's Schedule (" + (sd.today_ist || "Today") + "): " + (sd.will_produce_today ? "Video needed today (" + (sd.formats_needed_today || ["short"]).join(", ") + ")" : "Today's release is already covered on YouTube") + "\n" +
+    "- Next Scheduled Release: " + nextUp + " (Queue covered until: " + (sd.scheduled_until || "N/A") + ")\n" +
+    "- 28-Day Analytics: " + Number(s28.views || 0) + " views, " + Math.round(Number(s28.estimatedMinutesWatched || 0)) + " min watch time\n" +
+    "- Latest Video: " + (vids[0] ? vids[0].title : "N/A") + "\n\n" +
+    "Tip: Save a Backup Gemini API Key in Settings to bypass UrlFetchApp limits immediately when quota is low."
+  );
+}
+
 function handleWebPortalApi_(payload) {
   var action = String(payload.action || "").trim();
 
@@ -603,24 +757,55 @@ function handleWebPortalApi_(payload) {
   }
 
   if (action === "dashboard_snapshot") {
-    var sched = toolChannelAndSchedule_();
-    var analytics = toolYouTubeAnalytics_({ days: 28, dimensions: "bundle" });
-    var recent = toolRecentVideos_({ limit: 30 });
-    var workflow = toolWorkflowRunsAndState_({ limit: 15 });
-    var feed = fetchUnifiedNotificationFeed_();
-    return {
-      ok: true,
-      email: sess.email,
-      synced_at_ist: Utilities.formatDate(new Date(), "Asia/Kolkata", "dd MMM yyyy, HH:mm:ss 'IST'"),
-      channel: sched.channel,
-      schedule_decision: sched.schedule_decision,
-      analytics: analytics,
-      videos: recent.videos || [],
-      workflow: workflow,
-      notifications: feed,
-      config_status: getConfigStatusMap_(),
-      portal_prefs: loadPortalPrefs_(sess.email)
-    };
+    var forceSnap = Boolean(payload && payload.force);
+    if (!forceSnap) {
+      var cachedSnap = cacheGetJson_("dash_snap_v2");
+      if (cachedSnap && cachedSnap.ok) {
+        cachedSnap.portal_prefs = loadPortalPrefs_(sess.email);
+        return cachedSnap;
+      }
+    }
+    try {
+      var sched = toolChannelAndSchedule_();
+      var analytics = toolYouTubeAnalytics_({ days: 28, dimensions: "bundle" });
+      var recent = toolRecentVideos_({ limit: 30 });
+      var workflow = toolWorkflowRunsAndState_({ limit: 15 });
+      var feed = fetchUnifiedNotificationFeed_();
+      var snapOut = {
+        ok: true,
+        email: sess.email,
+        synced_at_ist: Utilities.formatDate(new Date(), "Asia/Kolkata", "dd MMM yyyy, HH:mm:ss 'IST'"),
+        channel: sched.channel,
+        schedule_decision: sched.schedule_decision,
+        analytics: analytics,
+        videos: recent.videos || [],
+        workflow: workflow,
+        notifications: feed,
+        config_status: getConfigStatusMap_(),
+        portal_prefs: loadPortalPrefs_(sess.email)
+      };
+      var wfRuns = (workflow && (workflow.workflow_runs || workflow.recent_runs)) || [];
+      var hasActiveRun = wfRuns.some(function (r) {
+        return ["in_progress", "queued", "pending", "waiting", "requested"].indexOf(String((r && r.status) || "")) !== -1;
+      });
+      cachePutSafe_("dash_snap_v2", snapOut, hasActiveRun ? 18 : 50);
+      saveSnapshotFallback_(snapOut);
+      return snapOut;
+    } catch (snapErr) {
+      if (isUrlFetchQuotaError_(snapErr)) {
+        var fb = loadSnapshotFallback_(sess.email);
+        if (fb) {
+          fb.quota_error = String(snapErr).slice(0, 180);
+          return fb;
+        }
+        return {
+          ok: false,
+          quota_urlfetch_exceeded: true,
+          error: "Google Apps Script daily UrlFetch quota exceeded (resets ~1:30 PM IST)."
+        };
+      }
+      throw snapErr;
+    }
   }
 
   if (action === "video_details") {
@@ -629,16 +814,28 @@ function handleWebPortalApi_(payload) {
 
   if (action === "analytics_breakdown") {
     var bdDays = Math.min(Math.max(Number(payload.days || 28), 7), 365);
-    var bundle = toolYouTubeAnalytics_({ days: bdDays, dimensions: "bundle" });
-    var traffic = toolYouTubeAnalytics_({ days: bdDays, dimensions: "insightTrafficSourceType", max_results: 10 });
-    var subSplit = toolYouTubeAnalytics_({ days: bdDays, dimensions: "subscribedStatus", max_results: 5 });
-    return {
-      ok: true,
-      period_days: bdDays,
-      analytics: bundle,
-      traffic_sources: traffic.available ? (traffic.rows || []) : [],
-      audience_split: subSplit.available ? (subSplit.rows || []) : []
-    };
+    var bdKey = "an_bd_" + bdDays;
+    var bdHit = cacheGetJson_(bdKey);
+    if (bdHit && bdHit.ok) return bdHit;
+    try {
+      var bundle = toolYouTubeAnalytics_({ days: bdDays, dimensions: "bundle" });
+      var traffic = toolYouTubeAnalytics_({ days: bdDays, dimensions: "insightTrafficSourceType", max_results: 10 });
+      var subSplit = toolYouTubeAnalytics_({ days: bdDays, dimensions: "subscribedStatus", max_results: 5 });
+      var bdOut = {
+        ok: true,
+        period_days: bdDays,
+        analytics: bundle,
+        traffic_sources: traffic.available ? (traffic.rows || []) : [],
+        audience_split: subSplit.available ? (subSplit.rows || []) : []
+      };
+      cachePutSafe_(bdKey, bdOut, 1800);
+      return bdOut;
+    } catch (bdErr) {
+      if (isUrlFetchQuotaError_(bdErr)) {
+        return { ok: false, quota_urlfetch_exceeded: true, error: "Analytics temporarily limited by daily UrlFetch quota." };
+      }
+      throw bdErr;
+    }
   }
 
   if (action === "webhook_health") {
@@ -652,11 +849,14 @@ function handleWebPortalApi_(payload) {
 
   if (action === "save_portal_prefs") {
     var savedPrefs = savePortalPrefs_(sess.email, payload.prefs || {});
+    invalidateStudioCaches_();
     return { ok: true, portal_prefs: savedPrefs };
   }
 
   if (action === "delete_test_video") {
-    return toolDeleteTestVideo_(payload || {});
+    var delRes = toolDeleteTestVideo_(payload || {});
+    if (delRes && delRes.ok) invalidateStudioCaches_();
+    return delRes;
   }
 
   if (action === "chat_ask") {
@@ -675,11 +875,21 @@ function handleWebPortalApi_(payload) {
         res.toolsUsed.indexOf("update_youtube_video_schedule") !== -1 ||
         res.toolsUsed.indexOf("delete_test_video") !== -1
       )) {
+        invalidateStudioCaches_();
         appendWebActivityLog_("AI Web Command Executed", msgTxt + "\n\n" + res.answer.slice(0, 350), "web_ai_command");
       }
       return { ok: true, answer: res.answer, reply: res.answer, model: res.model, tools_used: res.toolsUsed || [] };
     } catch (chatErr) {
-      return { ok: false, error: "Assistant temporarily unavailable: " + String(chatErr && chatErr.message ? chatErr.message : chatErr).slice(0, 240) };
+      var errMsg = String(chatErr && chatErr.message ? chatErr.message : chatErr);
+      if (isUrlFetchQuotaError_(errMsg)) {
+        return {
+          ok: false,
+          quota_urlfetch_exceeded: true,
+          fallback_answer: buildCachedQuotaFallbackAnswer_(msgTxt, sess.email),
+          error: "Apps Script daily UrlFetchApp quota reached. Using local/cached fallback."
+        };
+      }
+      return { ok: false, error: "Assistant temporarily unavailable: " + errMsg.slice(0, 240) };
     }
   }
 
@@ -691,6 +901,7 @@ function handleWebPortalApi_(payload) {
   if (action === "control_trigger") {
     var trig = toolTriggerVideoWorkflow_(payload.params || {});
     if (trig.ok) {
+      invalidateStudioCaches_();
       appendWebActivityLog_(
         "Workflow Triggered from Web Portal",
         "Mode: " + JSON.stringify(trig.inputs) + "\nRun URL: " + trig.run_url,
@@ -703,6 +914,7 @@ function handleWebPortalApi_(payload) {
   if (action === "control_update_video") {
     var upd = toolUpdateVideoSchedule_(payload.params || {});
     if (upd.ok) {
+      invalidateStudioCaches_();
       appendWebActivityLog_(
         "YouTube Video Schedule Updated",
         upd.title + " -> " + upd.privacy_status + (upd.publish_at ? " (" + upd.publish_at + ")" : " (Public)"),
@@ -713,7 +925,9 @@ function handleWebPortalApi_(payload) {
   }
 
   if (action === "control_cancel_run") {
-    return toolCancelWorkflowRun_(payload.params || {});
+    var cRes = toolCancelWorkflowRun_(payload.params || {});
+    if (cRes && cRes.ok) invalidateStudioCaches_();
+    return cRes;
   }
 
   if (action === "get_test_video") {
@@ -824,15 +1038,19 @@ function handleWebPortalApi_(payload) {
     } catch (e) {}
     var tTok = (PropertiesService.getScriptProperties().getProperty("TELEGRAM_BOT_TOKEN") || "").trim();
     if (!tTok) return { ok: false, error: "TELEGRAM_BOT_TOKEN missing." };
-    var tInfo = JSON.parse(UrlFetchApp.fetch("https://api.telegram.org/bot" + tTok + "/getFile?file_id=" + encodeURIComponent(tId), { muteHttpExceptions: true }).getContentText());
-    if (!tInfo.ok || !tInfo.result || !tInfo.result.file_path) return { ok: false, error: "Thumbnail not found." };
-    var tBin = UrlFetchApp.fetch("https://api.telegram.org/file/bot" + tTok + "/" + tInfo.result.file_path, { muteHttpExceptions: true });
-    if (tBin.getResponseCode() !== 200) return { ok: false, error: "Thumbnail fetch failed." };
-    var dataUrl = "data:image/jpeg;base64," + Utilities.base64Encode(tBin.getBlob().getBytes());
     try {
-      if (dataUrl.length < 95000) tCache.put(tCacheKey, dataUrl, 21600);
-    } catch (e) {}
-    return { ok: true, data_url: dataUrl };
+      var tInfo = JSON.parse(UrlFetchApp.fetch("https://api.telegram.org/bot" + tTok + "/getFile?file_id=" + encodeURIComponent(tId), { muteHttpExceptions: true }).getContentText());
+      if (!tInfo.ok || !tInfo.result || !tInfo.result.file_path) return { ok: false, error: "Thumbnail not found." };
+      var tBin = UrlFetchApp.fetch("https://api.telegram.org/file/bot" + tTok + "/" + tInfo.result.file_path, { muteHttpExceptions: true });
+      if (tBin.getResponseCode() !== 200) return { ok: false, error: "Thumbnail fetch failed." };
+      var dataUrl = "data:image/jpeg;base64," + Utilities.base64Encode(tBin.getBlob().getBytes());
+      try {
+        if (dataUrl.length < 95000) tCache.put(tCacheKey, dataUrl, 21600);
+      } catch (e) {}
+      return { ok: true, data_url: dataUrl };
+    } catch (thumbErr) {
+      return { ok: false, error: isUrlFetchQuotaError_(thumbErr) ? "Daily UrlFetch quota exceeded for thumbnail fetch." : String(thumbErr).slice(0, 180) };
+    }
   }
 
   return { ok: false, error: "Unknown portal action: " + action };
@@ -888,7 +1106,7 @@ function loadPortalPrefs_(email) {
     default_video_type: "short",
     default_publish_mode: "test_only",
     default_notify_lang: "en",
-    refresh_interval_sec: 30
+    refresh_interval_sec: 90
   };
   try {
     var saved = JSON.parse(PropertiesService.getScriptProperties().getProperty(key) || "{}");
@@ -912,16 +1130,24 @@ function savePortalPrefs_(email, incoming) {
 function fetchUnifiedNotificationFeed_() {
   var repo = (PropertiesService.getScriptProperties().getProperty("GITHUB_REPO") || DEFAULT_GITHUB_REPO).trim();
   var items = [];
-  try {
-    var resp = UrlFetchApp.fetch(
-      "https://raw.githubusercontent.com/" + repo + "/main/automation/notification_feed.json?t=" + Date.now(),
-      { muteHttpExceptions: true }
-    );
-    if (resp.getResponseCode() === 200) {
-      var ghArr = JSON.parse(resp.getContentText());
-      if (Array.isArray(ghArr)) items = items.concat(ghArr);
-    }
-  } catch (e) {}
+  var ghCached = cacheGetJson_("gh_notify_feed_v1");
+  if (Array.isArray(ghCached)) {
+    items = items.concat(ghCached);
+  } else {
+    try {
+      var resp = UrlFetchApp.fetch(
+        "https://raw.githubusercontent.com/" + repo + "/main/automation/notification_feed.json?t=" + Math.floor(Date.now() / 25000),
+        { muteHttpExceptions: true }
+      );
+      if (resp.getResponseCode() === 200) {
+        var ghArr = JSON.parse(resp.getContentText());
+        if (Array.isArray(ghArr)) {
+          items = items.concat(ghArr);
+          cachePutSafe_("gh_notify_feed_v1", ghArr.slice(0, 30), 25);
+        }
+      }
+    } catch (e) {}
+  }
 
   try {
     var rawLocal = PropertiesService.getScriptProperties().getProperty("WEB_ACTIVITY_LOG");
@@ -947,6 +1173,7 @@ function fetchUnifiedNotificationFeed_() {
     var copy = Object.assign({}, it);
     if (!copy.tg_file_id && meta.tg_file_id) copy.tg_file_id = String(meta.tg_file_id);
     if (!copy.tg_thumb_file_id && meta.tg_thumb_file_id) copy.tg_thumb_file_id = String(meta.tg_thumb_file_id);
+    if (!copy.thumb_data_url && meta.thumb_data_url) copy.thumb_data_url = String(meta.thumb_data_url);
     if (!copy.tg_message_id && meta.tg_message_id) copy.tg_message_id = String(meta.tg_message_id);
     if (!copy.created_at_ist && copy.timestamp_ist) copy.created_at_ist = copy.timestamp_ist;
     return copy;
@@ -1012,7 +1239,9 @@ function transcribeTelegramAudio_(token, fileId, mimeType) {
           var txt = cand.map(function (p) { return p.text || ""; }).join(" ").trim();
           if (txt) return txt;
         }
-      } catch (e) {}
+      } catch (e) {
+        if (isUrlFetchQuotaError_(e)) break;
+      }
     }
   } catch (err) {
     console.error("transcribeTelegramAudio_ err: " + err);
@@ -1228,8 +1457,11 @@ function getAssistantTools_() {
       parameters: {
         type: "object",
         properties: {
-          video_type: { type: "string", enum: ["auto", "short", "long"], description: "Video format to create." },
+          video_type: { type: "string", enum: ["auto", "short", "long"], description: "Video format to create ('long' for >=3m / documentary, 'short' for <3m)." },
           topic: { type: "string", description: "Optional custom Hindi/English topic." },
+          target_duration_sec: { type: "string", description: "Optional video duration or range in seconds/minutes, e.g. '45', '45-60', '300' (5 min Long), '300-480'." },
+          custom_prompt: { type: "string", description: "Optional extra creative prompt instructions." },
+          dont_upload: { type: "boolean", description: "MUST be true whenever the user asks for a test/preview video or says DO NOT upload to YouTube." },
           force_run: { type: "boolean", description: "Force creation even if today already has a scheduled video." },
           dry_run: { type: "boolean", description: "Create test video without uploading to YouTube." },
           send_to_telegram: { type: "boolean", description: "Send rendered MP4 video directly to Telegram chat." },
@@ -1305,7 +1537,7 @@ function askGeminiResearchAgent_(question, previousInteractionId) {
     "2. ACCESSIBILITY (SCREEN READERS): Never use emojis anywhere so NVDA and Android TalkBack read responses cleanly.\n" +
     "3. RESEARCH FIRST: Before answering about stats, analytics, schedule, or whether a video will be made today, ALWAYS inspect live tools (`get_channel_and_schedule_status`, `get_youtube_analytics_report`, `get_workflow_runs_and_state`, `inspect_workflow_file`).\n" +
     "4. WORKFLOW CONTROLS:\n" +
-    "   - Test video -> `trigger_video_workflow(video_type='short', dry_run=true, force_run=true, send_to_telegram=true, notify_lang=...)`.\n" +
+    "   - Test / Preview / No-upload video (e.g. '5 min testing video without YouTube upload') -> MUST set `dry_run=true, dont_upload=true, publish_now=false, force_run=true, send_to_telegram=true`, `video_type` ('long' if >=3 min else 'short'), `target_duration_sec` (e.g. '300' for 5 min, '45-60' for 45-60s), and `notify_lang`.\n" +
     "   - Forced creation today -> `force_run=true` with `viral_time_ist='auto'`, custom `publish_at` (+05:30 ISO), or `publish_now=true` for immediate Public release.\n" +
     "   - Reschedule/publish existing video -> resolve `video_id` via `get_channel_and_schedule_status` then call `update_youtube_video_schedule`.\n" +
     "   - Delete test video previews -> call `delete_test_video(target='latest'|'all'|'specific', title=..., file_id=...)`.\n" +
@@ -1339,7 +1571,7 @@ function askGeminiResearchAgent_(question, previousInteractionId) {
         for (var c = 0; c < calls.length; c++) {
           var fc = calls[c];
           toolsUsed.push(fc.name);
-          var out = dispatchTool_(fc.name, fc.arguments || {});
+          var out = dispatchTool_(fc.name, fc.arguments || {}, question);
           toolResults.push({
             type: "function_result",
             name: fc.name,
@@ -1367,6 +1599,9 @@ function askGeminiResearchAgent_(question, previousInteractionId) {
       };
     } catch (err) {
       lastErr = String(err);
+      if (isUrlFetchQuotaError_(lastErr)) {
+        throw new Error("URLFETCH_QUOTA_EXCEEDED: " + lastErr);
+      }
       if (prevId && lastErr.toLowerCase().indexOf("interaction") !== -1) {
         prevId = "";
       }
@@ -1427,18 +1662,36 @@ function extractFinalText_(data) {
   return parts.join("\n").trim();
 }
 
-function dispatchTool_(name, args) {
+function dispatchTool_(name, args, userQuestion) {
   try {
+    var safeArgs = Object.assign({}, args || {});
     if (name === "get_channel_and_schedule_status") return toolChannelAndSchedule_();
-    if (name === "get_youtube_analytics_report") return toolYouTubeAnalytics_(args);
-    if (name === "get_recent_videos_performance") return toolRecentVideos_(args);
-    if (name === "get_workflow_runs_and_state") return toolWorkflowRunsAndState_(args);
-    if (name === "inspect_workflow_file") return toolInspectWorkflowFile_(args);
-    if (name === "get_video_comments_and_details") return toolVideoCommentsAndDetails_(args);
-    if (name === "trigger_video_workflow") return toolTriggerVideoWorkflow_(args);
-    if (name === "update_youtube_video_schedule") return toolUpdateVideoSchedule_(args);
-    if (name === "cancel_workflow_run") return toolCancelWorkflowRun_(args);
-    if (name === "delete_test_video") return toolDeleteTestVideo_(args);
+    if (name === "get_youtube_analytics_report") return toolYouTubeAnalytics_(safeArgs);
+    if (name === "get_recent_videos_performance") return toolRecentVideos_(safeArgs);
+    if (name === "get_workflow_runs_and_state") return toolWorkflowRunsAndState_(safeArgs);
+    if (name === "inspect_workflow_file") return toolInspectWorkflowFile_(safeArgs);
+    if (name === "get_video_comments_and_details") return toolVideoCommentsAndDetails_(safeArgs);
+    if (name === "trigger_video_workflow") {
+      if (userQuestion && !safeArgs._user_question) safeArgs._user_question = String(userQuestion);
+      var tOut = toolTriggerVideoWorkflow_(safeArgs);
+      if (tOut && tOut.ok) invalidateStudioCaches_();
+      return tOut;
+    }
+    if (name === "update_youtube_video_schedule") {
+      var uOut = toolUpdateVideoSchedule_(safeArgs);
+      if (uOut && uOut.ok) invalidateStudioCaches_();
+      return uOut;
+    }
+    if (name === "cancel_workflow_run") {
+      var cOut = toolCancelWorkflowRun_(safeArgs);
+      if (cOut && cOut.ok) invalidateStudioCaches_();
+      return cOut;
+    }
+    if (name === "delete_test_video") {
+      var dOut = toolDeleteTestVideo_(safeArgs);
+      if (dOut && dOut.ok) invalidateStudioCaches_();
+      return dOut;
+    }
     return { ok: false, error: "Unknown tool: " + name };
   } catch (err) {
     return { ok: false, error: String(err) };
@@ -1526,13 +1779,23 @@ function istDateKey_(isoStr) {
 }
 
 function fetchRecentVideosCore_(maxCount) {
+  var cnt = Math.min(Math.max(maxCount || 45, 1), 50);
+  if (__MEM_CORE_VIDEOS_ && __MEM_CORE_VIDEOS_.videos && __MEM_CORE_VIDEOS_.maxCount >= cnt) {
+    return __MEM_CORE_VIDEOS_;
+  }
+  var cHit = cacheGetJson_("core_videos_45_v2");
+  if (cHit && cHit.videos && cHit.channel && cnt <= 45) {
+    __MEM_CORE_VIDEOS_ = cHit;
+    return cHit;
+  }
+
   var ch = ytJsonGet_("https://www.googleapis.com/youtube/v3/channels?part=snippet,statistics,contentDetails&mine=true");
   if (!ch.items || ch.items.length === 0) throw new Error("No YouTube channel found.");
   var item = ch.items[0];
   var uploadsId = item.contentDetails.relatedPlaylists.uploads;
   var pl = ytJsonGet_(
     "https://www.googleapis.com/youtube/v3/playlistItems?part=contentDetails&playlistId=" +
-      encodeURIComponent(uploadsId) + "&maxResults=" + Math.min(Math.max(maxCount || 45, 1), 50)
+      encodeURIComponent(uploadsId) + "&maxResults=" + cnt
   );
   var ids = (pl.items || []).map(function (x) { return x.contentDetails && x.contentDetails.videoId; }).filter(Boolean);
   var videos = [];
@@ -1541,9 +1804,23 @@ function fetchRecentVideosCore_(maxCount) {
       "https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics,status,contentDetails&id=" +
         encodeURIComponent(ids.join(","))
     );
-    videos = vResp.items || [];
+    videos = (vResp.items || []).map(function (v) {
+      var sn = v.snippet || {};
+      return {
+        id: v.id,
+        snippet: {
+          title: sn.title || "",
+          publishedAt: sn.publishedAt || "",
+          thumbnails: sn.thumbnails || {}
+        },
+        statistics: v.statistics || {},
+        status: v.status || {},
+        contentDetails: { duration: (v.contentDetails && v.contentDetails.duration) || "" }
+      };
+    });
   }
-  return {
+  var out = {
+    maxCount: cnt,
     channel: {
       id: item.id,
       title: (item.snippet && item.snippet.title) || "",
@@ -1554,6 +1831,9 @@ function fetchRecentVideosCore_(maxCount) {
     },
     videos: videos
   };
+  __MEM_CORE_VIDEOS_ = out;
+  if (cnt <= 45) cachePutSafe_("core_videos_45_v2", out, 45);
+  return out;
 }
 
 function toolChannelAndSchedule_() {
@@ -1664,6 +1944,10 @@ function toolYouTubeAnalytics_(args) {
   var dim = String(args.dimensions || "").trim();
 
   if (!dim || dim === "bundle") {
+    var anKey = "yt_an_bundle_" + days;
+    var anHit = cacheGetJson_(anKey);
+    if (anHit && anHit.available) return anHit;
+
     var s28 = queryAnalyticsSingle_(startDate, endDate, metrics, "", "", "", 0);
     if (!s28.available) return s28;
     var start7 = Utilities.formatDate(new Date(endMs - 7 * 86400000), "Asia/Kolkata", "yyyy-MM-dd");
@@ -1686,7 +1970,7 @@ function toolYouTubeAnalytics_(args) {
       "",
       10
     );
-    return {
+    var anOut = {
       available: true,
       period_days: days,
       summary_28d: (s28.rows && s28.rows[0]) || {},
@@ -1694,6 +1978,8 @@ function toolYouTubeAnalytics_(args) {
       daily_trend: daily.available ? daily.rows : [],
       top_videos: topVids.available ? topVids.rows : []
     };
+    cachePutSafe_(anKey, anOut, 1800);
+    return anOut;
   }
 
   var sortMap = { day: "day", video: "-estimatedMinutesWatched", insightTrafficSourceType: "-views", subscribedStatus: "-views" };
@@ -1744,6 +2030,10 @@ function getGithubHeaders_(requireAuth) {
 function toolWorkflowRunsAndState_(args) {
   var repo = (PropertiesService.getScriptProperties().getProperty("GITHUB_REPO") || DEFAULT_GITHUB_REPO).trim();
   var limit = Math.min(Math.max(Number(args.limit || 10), 1), 25);
+  var wfCacheKey = "wf_runs_state_" + limit;
+  var wfHit = cacheGetJson_(wfCacheKey);
+  if (wfHit && wfHit.ok) return wfHit;
+
   var headers = getGithubHeaders_(false);
 
   var dispatchHistory = [];
@@ -1837,7 +2127,12 @@ function toolWorkflowRunsAndState_(args) {
     }
   } catch (e) {}
 
-  return { ok: true, repo: repo, daily_notify_state: notifyState, recent_topic_history: history, workflow_runs: runs, recent_runs: runs };
+  var wfOut = { ok: true, repo: repo, daily_notify_state: notifyState, recent_topic_history: history, workflow_runs: runs, recent_runs: runs };
+  var hasActiveWf = runs.some(function (r) {
+    return ["queued", "in_progress", "pending", "waiting", "requested"].indexOf(String((r && r.status) || "")) !== -1;
+  });
+  cachePutSafe_(wfCacheKey, wfOut, hasActiveWf ? 15 : 40);
+  return wfOut;
 }
 
 function toolInspectWorkflowFile_(args) {
@@ -1908,20 +2203,44 @@ function toolTriggerVideoWorkflow_(args) {
   var repo = (PropertiesService.getScriptProperties().getProperty("GITHUB_REPO") || DEFAULT_GITHUB_REPO).trim();
   var vtype = String(args.video_type || "auto").toLowerCase();
   if (["auto", "short", "long"].indexOf(vtype) === -1) vtype = "auto";
-  var bstr = function (v, def) { return (v === undefined ? def : Boolean(v)) ? "true" : "false"; };
-  var dryFlag = bstr(args.dry_run, false);
+  var bstr = function (v, def) {
+    if (v === undefined || v === null || v === "") return def ? "true" : "false";
+    if (typeof v === "string") {
+      return ["true", "1", "yes"].indexOf(v.trim().toLowerCase()) !== -1 ? "true" : "false";
+    }
+    return Boolean(v) ? "true" : "false";
+  };
+
+  var rawQ = String(args._user_question || "").toLowerCase();
+  var rawMetaHint = [rawQ, String(args.topic || ""), String(args.custom_prompt || "")].join(" ").toLowerCase();
+  var explicitTestIntent = /(\b(test|testing|preview|sample|dry[\s_-]*run)\b|upload\s*(mat|nahi|nhi|na)\s*(kar|karna)|do\s*not\s*upload|don't\s*upload|without\s*upload|टेस्ट|परीक्षण|प्रीव्यू|अपलोड\s*मत|मत\s*करना)/.test(rawMetaHint);
+  var rawDry = bstr(args.dry_run, false);
+  var dontUp = bstr(args.dont_upload, false);
+  var isSafeDry = rawDry === "true" || dontUp === "true" || explicitTestIntent;
+
+  // Infer duration minutes/seconds from natural prompt if LLM forgot target_duration_sec
+  var durSpec = String(args.target_duration_sec || "").trim();
+  if (!durSpec && rawQ) {
+    var mMatch = rawQ.match(/(\d+(?:\s*[-–to]+\s*\d+)?)\s*(?:min|mins|minute|minutes|मिनट)\b/);
+    var sMatch = rawQ.match(/(\d+(?:\s*[-–to]+\s*\d+)?)\s*(?:sec|secs|second|seconds|सेकंड)\b/);
+    if (mMatch) durSpec = mMatch[1].replace(/\s+/g, "") + "m";
+    else if (sMatch) durSpec = sMatch[1].replace(/\s+/g, "") + "s";
+  }
+
   var nLang = String(args.notify_lang || "auto").trim().toLowerCase();
   if (["auto", "en", "hi"].indexOf(nLang) === -1) nLang = "auto";
   var inputs = {
     video_type: vtype,
     topic: String(args.topic || "").trim().slice(0, 160),
     viral_time_ist: String(args.viral_time_ist || "auto").trim() || "auto",
-    publish_at: String(args.publish_at || "").trim(),
-    force_run: bstr(args.force_run, dryFlag === "true"),
+    publish_at: isSafeDry ? "" : String(args.publish_at || "").trim(),
+    target_duration_sec: durSpec.slice(0, 32),
+    custom_prompt: String(args.custom_prompt || "").trim().slice(0, 300),
+    force_run: isSafeDry ? "true" : bstr(args.force_run, false),
     auto_bgm: bstr(args.auto_bgm, false),
-    dry_run: dryFlag,
-    publish_now: bstr(args.publish_now, false),
-    send_to_telegram: bstr(args.send_to_telegram, dryFlag === "true"),
+    dry_run: isSafeDry ? "true" : "false",
+    publish_now: isSafeDry ? "false" : bstr(args.publish_now, false),
+    send_to_telegram: isSafeDry ? "true" : bstr(args.send_to_telegram, false),
     notify_lang: nLang,
     audit_only: bstr(args.audit_only, false),
     night_summary: bstr(args.night_summary, false)

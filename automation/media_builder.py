@@ -2298,8 +2298,14 @@ def verify_rendered_video(
             issues.append(f"audio_truncated_{a_dur:.2f}s_vs_{expected_audio_dur:.2f}s")
     if abs(vid_dur - expected_audio_dur) > 1.0:
         issues.append(f"av_sync_diff_{abs(vid_dur - expected_audio_dur):.2f}s")
-    if enforce_short_bounds and profile.kind == "short" and not (120.0 <= vid_dur <= 179.0):
-        issues.append(f"short_duration_out_of_bounds_{vid_dur:.2f}s")
+    if enforce_short_bounds:
+        if getattr(profile, "target_max_sec", 0.0) > 0.0 and getattr(profile, "target_min_sec", 0.0) > 0.0:
+            lo_bound = max(12.0, profile.target_min_sec * 0.78)
+            hi_bound = profile.target_max_sec * 1.22
+            if not (lo_bound <= vid_dur <= hi_bound):
+                issues.append(f"custom_duration_out_of_bounds_{vid_dur:.2f}s")
+        elif profile.kind == "short" and not (120.0 <= vid_dur <= 179.0):
+            issues.append(f"short_duration_out_of_bounds_{vid_dur:.2f}s")
     if shot_count > 0:
         avg_shot = vid_dur / float(shot_count)
         max_shot_avg = 12.5 if profile.kind == "short" else 20.0

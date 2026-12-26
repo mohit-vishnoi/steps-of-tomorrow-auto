@@ -131,6 +131,37 @@
                   </div>
 
                   <div class="field-group">
+                    <label for="create-duration-preset">Target Video Length / Range</label>
+                    <select id="create-duration-preset" aria-describedby="create-duration-hint">
+                      <option value="">Auto Default (Recommended Length)</option>
+                      <option value="30-45s">Short Quick: 30 – 45 sec</option>
+                      <option value="45-60s">Short Standard: 45 – 60 sec</option>
+                      <option value="60-90s">Short Medium: 60 – 90 sec</option>
+                      <option value="120-165s">Short Story: 2m – 2m 45s</option>
+                      <option value="custom">Custom Min–Max Time Range...</option>
+                    </select>
+                    <p id="create-duration-hint" class="muted tiny" style="margin:0">Options automatically adapt between Short (seconds) and Long (minutes) formats.</p>
+                  </div>
+
+                  <div id="create-custom-dur-row" class="grid-3 hidden" hidden>
+                    <div class="field-group">
+                      <label for="create-dur-min">Min Length</label>
+                      <input id="create-dur-min" type="number" min="1" max="1800" value="45" />
+                    </div>
+                    <div class="field-group">
+                      <label for="create-dur-max">Max Length</label>
+                      <input id="create-dur-max" type="number" min="1" max="1800" value="60" />
+                    </div>
+                    <div class="field-group">
+                      <label for="create-dur-unit">Unit</label>
+                      <select id="create-dur-unit">
+                        <option value="s">Seconds (s)</option>
+                        <option value="m">Minutes (m)</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div class="field-group">
                     <label for="create-topic">Custom Topic (Blank = AI Auto Discovery)</label>
                     <input id="create-topic" type="text" maxlength="160" placeholder="e.g., How Europa's subsurface ocean could harbor alien life" />
                     <div class="row-wrap" role="group" aria-label="Topic genre presets" style="margin-top:4px">
@@ -138,6 +169,11 @@
                       <button type="button" class="btn btn-secondary btn-sm" data-topic-preset="Mariana Trench Deepest Creatures Science Explained">Ocean Science</button>
                       <button type="button" class="btn btn-secondary btn-sm" data-topic-preset="Fusion Energy Breakthrough That Could Change Earth">Future Tech</button>
                     </div>
+                  </div>
+
+                  <div class="field-group">
+                    <label for="create-custom-prompt">Additional AI Creative Instructions (Optional)</label>
+                    <textarea id="create-custom-prompt" rows="2" maxlength="300" placeholder="e.g., Keep suspenseful pacing, highlight NASA missions, or emphasize beginner-friendly Hindi"></textarea>
                   </div>
 
                   <div id="custom-ist-group" class="field-group hidden" hidden>

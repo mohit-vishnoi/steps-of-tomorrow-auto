@@ -39,6 +39,7 @@ from .config import (
     TTS_UNARY_MODELS,
     TTS_VOICE,
     RenderProfile,
+    resolve_render_profile,
 )
 
 EPISODE_SCHEMA: dict[str, Any] = {
@@ -311,12 +312,32 @@ def generate_episode_plan(
     custom_topic: str = "",
     viral_hits: list[str] | None = None,
     performance_brief: dict[str, Any] | None = None,
+    custom_prompt: str = "",
 ) -> dict[str, Any]:
     """Generate a complete Hindi viral/trending script, visual cues, and YouTube metadata JSON."""
     client = _get_genai_client(api_key)
     recent_block = "\n".join(f"- {t}" for t in existing_titles[:35]) or "- (none)"
     bgm_menu = "\n".join(f"- {k}: {v['mood']}" for k, v in BGM_TRACKS.items())
     is_short = profile.kind == "short"
+    has_custom_dur = profile.target_max_sec > 0.0 and profile.target_min_sec > 0.0
+    if has_custom_dur:
+        mid_s = (profile.target_min_sec + profile.target_max_sec) * 0.5
+        dur_min_w = max(45, int(round(profile.target_min_sec * 2.34)))
+        dur_max_w = max(dur_min_w + 18, int(round(profile.target_max_sec * 2.48)))
+        dur_t_min_w = max(dur_min_w + 4, int(round((profile.target_min_sec + mid_s) * 0.5 * 2.40)))
+        dur_t_max_w = min(dur_max_w - 4, int(round((profile.target_max_sec + mid_s) * 0.5 * 2.44)))
+        per_b_min = max(12, int(round(dur_t_min_w / profile.target_beats)))
+        per_b_max = max(per_b_min + 6, int(round(dur_t_max_w / profile.target_beats)))
+        format_dur_label = f"{int(round(profile.target_min_sec))}s to {int(round(profile.target_max_sec))}s (~{int(round(mid_s))}s)"
+    else:
+        dur_min_w = SHORT_MIN_WORDS
+        dur_max_w = SHORT_MAX_WORDS
+        dur_t_min_w = SHORT_TARGET_MIN_WORDS
+        dur_t_max_w = SHORT_TARGET_MAX_WORDS
+        per_b_min = 33
+        per_b_max = 38
+        format_dur_label = "strictly 2m15s to 2m40s natural speech" if is_short else "~8 to 12 minutes"
+
     perf_summary = str((performance_brief or {}).get("prompt_summary") or "").strip()
     if custom_topic.strip():
         topic_directive = f'MANDATORY USER TOPIC: "{custom_topic.strip()}"'
@@ -347,10 +368,12 @@ def generate_episode_plan(
             f"LIVE TRENDING & PERFORMANCE SIGNALS:\n{trends_block}"
         )
 
-    prompt = f"""You are an award-winning Hindi storyteller & retention writer for YouTube channel "Steps of Tomorrow".
-Create a complete, factually accurate, deeply human Hindi {"YouTube Shorts (9:16 vertical story, strictly 2m15s to 2m40s natural speech)" if is_short else "Long Documentary Video (16:9 widescreen, ~8 to 12 minutes)"} episode plan.
+    extra_prompt_note = f"\n\nADDITIONAL CREATIVE DIRECTIONS:\n{custom_prompt.strip()}" if custom_prompt.strip() else ""
 
-{topic_directive}
+    prompt = f"""You are an award-winning Hindi storyteller & retention writer for YouTube channel "Steps of Tomorrow".
+Create a complete, factually accurate, deeply human Hindi {"YouTube Shorts (9:16 vertical story, " + format_dur_label + ")" if is_short else "Long Documentary Video (16:9 widescreen, " + format_dur_label + ")"} episode plan.
+
+{topic_directive}{extra_prompt_note}
 
 ALREADY PUBLISHED / SCHEDULED VIDEOS (DO NOT REPEAT THESE TOPICS):
 {recent_block}
@@ -369,7 +392,7 @@ STRICT PRODUCTION & RETENTION RULES:
    - SEAMLESS LOOP ENDING (`beat_{profile.target_beats:02d}`): Deliver the emotional payoff + connect smoothly back to the opening hook + natural CTA mentioning "स्टेप्स ऑफ़ टुमॉरो" and subscribing.
    - Spell out numbers, years, and English acronyms phonetically in Devanagari inside `hindi_narration` so TTS pronounces them cleanly (e.g., "दो सौ पचास प्रकाश वर्ष", "एच डी एक आठ नौ सात तीन तीन बी", "सोलह सौ ईस्वी"), while keeping crisp English/Hindi labels on `plate` and `thumbnail`.
    - Total beats: exactly {profile.target_beats} beats (`beat_01` .. `beat_{profile.target_beats:02d}`).
-   - CRITICAL NATURAL LENGTH RULE: Each beat's `hindi_narration` MUST be {"33 to 38 Hindi words (so TOTAL narration across all 10 beats equals 330 to 375 words — giving natural ~2m20s-2m35s speech WITHOUT needing speed acceleration!)" if is_short else "55 to 85 Hindi words"}.
+   - CRITICAL NATURAL LENGTH RULE: Each beat's `hindi_narration` MUST be {f"{per_b_min} to {per_b_max} Hindi words (so TOTAL narration across all {profile.target_beats} beats equals {dur_t_min_w} to {dur_t_max_w} words — matching {format_dur_label} naturally at 1.0x speed!)" if (is_short or has_custom_dur) else "55 to 85 Hindi words"}.
 2. Title, Slug, Engagement Comment & Metadata:
    - `slug`: short lowercase ASCII kebab-case (max 36 chars, e.g. `mars-deepest-secrets`).
    - `title`: punchy Hindi + English curiosity hook under 90 characters{" ending with #Shorts" if is_short else ""}.
@@ -436,19 +459,19 @@ STRICT PRODUCTION & RETENTION RULES:
                         f"Model {model} returned {len(beats)} beat(s) instead of required {profile.target_beats}."
                     )
 
-                if is_short:
+                if is_short or has_custom_dur:
                     for reb_try in range(2):
                         total_words = sum(len(str(b.get("hindi_narration", "")).split()) for b in plan["beats"])
                         if reb_try == 0:
-                            print(f"SHORT_WORD_COUNT_INITIAL: {total_words} words across {len(plan['beats'])} beats")
-                        if SHORT_MIN_WORDS <= total_words <= SHORT_MAX_WORDS:
+                            print(f"WORD_COUNT_INITIAL ({profile.kind}): {total_words} words across {len(plan['beats'])} beats (target {dur_t_min_w}-{dur_t_max_w})")
+                        if dur_min_w <= total_words <= dur_max_w:
                             break
-                        action_dir = "Condense/trim" if total_words > SHORT_MAX_WORDS else "Expand naturally"
+                        action_dir = "Condense/trim" if total_words > dur_max_w else "Expand naturally"
                         fix_prompt = (
                             f"{action_dir} ONLY the `hindi_narration` of each beat below so EVERY beat is strictly "
-                            f"33 to 37 natural conversational Hindi Devanagari words and the TOTAL word count across all "
-                            f"{len(plan['beats'])} beats is strictly {SHORT_TARGET_MIN_WORDS} to {SHORT_TARGET_MAX_WORDS} words "
-                            f"(current was {total_words} words; must be under {SHORT_MAX_WORDS} words so speech flows naturally at 1.0x speed). "
+                            f"{per_b_min} to {per_b_max} natural conversational Hindi Devanagari words and the TOTAL word count across all "
+                            f"{len(plan['beats'])} beats is strictly {dur_t_min_w} to {dur_t_max_w} words "
+                            f"(current was {total_words} words; must stay within {dur_min_w}-{dur_max_w} words so speech flows naturally at 1.0x speed). "
                             f"Keep the hyper-natural human tone, open loops, phonetic Devanagari numbers/acronyms, and closing CTA.\n\n"
                             + json.dumps(
                                 [{"id": b["id"], "hindi_narration": b["hindi_narration"]} for b in plan["beats"]],
@@ -478,14 +501,15 @@ STRICT PRODUCTION & RETENTION RULES:
                                 if b["id"] in by_id:
                                     b["hindi_narration"] = by_id[b["id"]]
                             new_total = sum(len(str(b.get("hindi_narration", "")).split()) for b in plan["beats"])
-                            print(f"SHORT_WORD_COUNT_REBALANCED (pass {reb_try + 1}): {new_total} words")
+                            print(f"WORD_COUNT_REBALANCED (pass {reb_try + 1}): {new_total} words")
                         except Exception as rex:
-                            print(f"SHORT_REBALANCE_WARN: {rex}")
+                            print(f"WORD_REBALANCE_WARN: {rex}")
                             break
                     final_words = sum(len(str(b.get("hindi_narration", "")).split()) for b in plan["beats"])
-                    if final_words < SHORT_MIN_WORDS - 25 or final_words > SHORT_MAX_WORDS + 25:
+                    slack_w = max(25, int(round(dur_min_w * 0.16)))
+                    if final_words < dur_min_w - slack_w or final_words > dur_max_w + slack_w:
                         raise RuntimeError(
-                            f"Short word count remained wildly out of bounds ({final_words} words) on {model}."
+                            f"Word count remained wildly out of bounds ({final_words} words vs {dur_min_w}-{dur_max_w}) on {model}."
                         )
 
                 print(f"TEXT_MODEL_OK: {model}")
@@ -1239,11 +1263,15 @@ def build_dialogue_and_subtitles(
 
     # Guarantee Shorts stay strictly within 2m06s .. 2m54s (126s .. 174s)
     tempo = 1.0
-    if profile.kind == "short":
-        if dlg_dur < SHORT_MIN_SECONDS:
-            tempo = max(0.86, dlg_dur / 132.0)
-        elif dlg_dur > SHORT_MAX_SECONDS:
-            tempo = min(1.22, dlg_dur / 168.0)
+    custom_bounds = profile.target_max_sec > 0.0 and profile.target_min_sec > 0.0
+    if custom_bounds or profile.kind == "short":
+        min_sec = profile.target_min_sec if custom_bounds else SHORT_MIN_SECONDS
+        max_sec = profile.target_max_sec if custom_bounds else SHORT_MAX_SECONDS
+        mid_target = (min_sec + max_sec) * 0.5
+        if dlg_dur < min_sec:
+            tempo = max(0.86, dlg_dur / ((min_sec + mid_target) * 0.5 if custom_bounds else 132.0))
+        elif dlg_dur > max_sec:
+            tempo = min(1.20, dlg_dur / ((max_sec + mid_target) * 0.5 if custom_bounds else 168.0))
 
         if abs(tempo - 1.0) > 0.005:
             scaled_dlg = work_dir / "master_dialogue_scaled.wav"
@@ -1383,6 +1411,6 @@ def build_dialogue_and_subtitles(
     }
 
 
-def load_render_profile(video_type: str) -> RenderProfile:
-    """Return SHORT_PROFILE or LONG_PROFILE."""
-    return LONG_PROFILE if video_type.strip().lower() == "long" else SHORT_PROFILE
+def load_render_profile(video_type: str, target_duration_spec: str = "") -> RenderProfile:
+    """Return SHORT_PROFILE or LONG_PROFILE optionally tailored for a target duration."""
+    return resolve_render_profile(video_type, target_duration_spec)

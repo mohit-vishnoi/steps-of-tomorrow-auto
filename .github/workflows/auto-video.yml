@@ -43,6 +43,16 @@ on:
         type: string
         default: ''
         required: false
+      target_duration_sec:
+        description: 'Optional target duration/range in seconds (e.g. 45, 45-60, 300, 300-480; blank = default)'
+        type: string
+        default: ''
+        required: false
+      custom_prompt:
+        description: 'Optional creative direction or style instructions for AI script writer'
+        type: string
+        default: ''
+        required: false
       force_run:
         description: 'Create video even if today already has a video scheduled on YouTube'
         type: boolean
@@ -146,6 +156,8 @@ jobs:
           DRY_RUN: ${{ github.event.inputs.dry_run || 'false' }}
           PUBLISH_NOW: ${{ github.event.inputs.publish_now || 'false' }}
           SEND_TO_TELEGRAM: ${{ github.event.inputs.send_to_telegram || 'false' }}
+          TARGET_DURATION_SEC: ${{ github.event.inputs.target_duration_sec || '' }}
+          CUSTOM_PROMPT: ${{ github.event.inputs.custom_prompt || '' }}
           NOTIFY_LANG: ${{ github.event.inputs.notify_lang || 'auto' }}
           AUDIT_ONLY: ${{ github.event.inputs.audit_only || 'false' }}
           NIGHT_SUMMARY: ${{ github.event.inputs.night_summary || 'false' }}
@@ -192,6 +204,9 @@ jobs:
           DRY_RUN: ${{ github.event.inputs.dry_run || 'false' }}
           PUBLISH_NOW: ${{ github.event.inputs.publish_now || 'false' }}
           SEND_TO_TELEGRAM: ${{ github.event.inputs.send_to_telegram || 'false' }}
+          TARGET_DURATION_SEC: ${{ github.event.inputs.target_duration_sec || '' }}
+          CUSTOM_PROMPT: ${{ github.event.inputs.custom_prompt || '' }}
+          NOTIFY_LANG: ${{ github.event.inputs.notify_lang || 'auto' }}
           NIGHT_SUMMARY: ${{ github.event.inputs.night_summary || 'false' }}
           GITHUB_EVENT_NAME: ${{ github.event_name }}
           PYTHONUNBUFFERED: '1'

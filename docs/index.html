@@ -34,13 +34,14 @@
         </div>
       </div>
 
-      <div class="mode-switch">
-        <button type="button" id="auth-tab-login" class="mode-btn active" aria-pressed="true" data-auth-tab="login">Sign In</button>
-        <button type="button" id="auth-tab-signup" class="mode-btn" aria-pressed="false" data-auth-tab="signup">Sign Up</button>
-        <button type="button" id="auth-tab-reset" class="mode-btn" aria-pressed="false" data-auth-tab="reset">Reset Password</button>
+      <div role="group" aria-label="Authentication mode" class="mode-switch">
+        <button type="button" id="auth-tab-login" class="mode-btn active" aria-pressed="true" aria-controls="login-form" data-auth-tab="login">Sign In</button>
+        <button type="button" id="auth-tab-signup" class="mode-btn" aria-pressed="false" aria-controls="signup-form" data-auth-tab="signup">Sign Up</button>
+        <button type="button" id="auth-tab-reset" class="mode-btn" aria-pressed="false" aria-controls="reset-form" data-auth-tab="reset">Reset Password</button>
       </div>
 
-      <div id="auth-alert" class="alert-box hidden" hidden role="alert"></div>
+      <p id="auth-live-status" class="muted tiny" aria-live="polite" style="margin:0 0 10px">Sign in with your verified owner email and password.</p>
+      <div id="auth-alert" class="alert-box hidden" hidden role="alert" aria-live="assertive" aria-atomic="true"></div>
 
       <form id="login-form" class="stack-form" novalidate>
         <div class="field-group">

@@ -154,7 +154,8 @@
                 <div class="field-group">
                   <label for="pref-refresh-sec">Background Sync Interval</label>
                   <select id="pref-refresh-sec">
-                    <option value="30">Every 30 seconds</option>
+                    <option value="90" selected>Every 90 seconds (Recommended — Saves Quota)</option>
+                    <option value="120">Every 120 seconds (Ultra Low Quota)</option>
                     <option value="60">Every 60 seconds</option>
                     <option value="0">Manual refresh only (Strict TalkBack stability)</option>
                   </select>
@@ -190,6 +191,24 @@
                     <button type="button" id="open-api-keys-modal-btn" class="btn btn-secondary btn-sm">Update API Keys</button>
                     <button type="button" id="open-password-modal-btn" class="btn btn-secondary btn-sm">Change Password</button>
                     <button type="button" id="settings-logout-btn" class="btn btn-danger btn-sm">Sign Out</button>
+                  </div>
+                </div>
+              </section>
+
+              <section class="wp-box" aria-labelledby="backup-ai-heading">
+                <div class="wp-box-head">
+                  <h2 id="backup-ai-heading" class="section-heading">Backup Direct AI Fallback (Quota Shield)</h2>
+                </div>
+                <div class="wp-box-body stack-form">
+                  <p class="tiny muted" style="margin:0">Optional personal Gemini API key saved strictly in this browser so AI Assistant keeps replying using cached channel data even if Google Apps Script hits its daily UrlFetch limit.</p>
+                  <div class="field-group">
+                    <label for="backup-gemini-key-input">Local Backup Gemini Key (Stored Only in Browser)</label>
+                    <input id="backup-gemini-key-input" type="password" placeholder="AIza..." autocomplete="off" />
+                  </div>
+                  <div class="row-wrap">
+                    <button type="button" id="save-backup-gemini-btn" class="btn btn-primary btn-sm">Save Local Key</button>
+                    <button type="button" id="clear-backup-gemini-btn" class="btn btn-secondary btn-sm">Clear Key</button>
+                    <span id="backup-gemini-status" class="pill pill-info" role="status">Checking...</span>
                   </div>
                 </div>
               </section>

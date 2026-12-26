@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import time
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -143,6 +144,18 @@ ASSISTANT_TOOLS: list[dict[str, Any]] = [
                     "description": "Video format to create (default 'short' if test short requested, else 'auto').",
                 },
                 "topic": {"type": "string", "description": "Optional custom topic in Hindi or English (blank = AI picks trending)."},
+                "target_duration_sec": {
+                    "type": "string",
+                    "description": "Optional video length or range in seconds/minutes, e.g. '45', '45-60', '300' (5 min Long), '300-480'. Blank = default length.",
+                },
+                "custom_prompt": {
+                    "type": "string",
+                    "description": "Optional extra creative prompt instructions for the AI script writer.",
+                },
+                "dont_upload": {
+                    "type": "boolean",
+                    "description": "Set true whenever user asks for a test/preview video or says DO NOT upload to YouTube.",
+                },
                 "force_run": {"type": "boolean", "description": "Force creation even if today already has a scheduled video."},
                 "dry_run": {"type": "boolean", "description": "Create test video without uploading to YouTube."},
                 "send_to_telegram": {"type": "boolean", "description": "Deliver rendered MP4 file directly in Telegram chat."},
@@ -268,16 +281,28 @@ def _build_workflow_dispatch_inputs(params: dict[str, Any]) -> dict[str, str]:
     if n_lang not in ("auto", "en", "hi"):
         n_lang = "auto"
 
+    # Protect testing/preview requests from accidental YouTube upload
+    prompt_blob = " ".join([
+        str(params.get("topic") or ""),
+        str(params.get("custom_prompt") or ""),
+    ]).lower()
+    explicit_test = bool(re.search(r"\b(test|testing|preview|dry\s*run|sample)\b|टेस्ट|परीक्षण|प्रीव्यू", prompt_blob))
+    dont_upload = _bstr("dont_upload", False) == "true" or explicit_test
+    is_dry = dry_flag == "true" or dont_upload
+    pub_now = "false" if is_dry else _bstr("publish_now", False)
+
     return {
         "video_type": vtype,
         "topic": str(params.get("topic") or "").strip()[:160],
         "viral_time_ist": str(params.get("viral_time_ist") or "auto").strip() or "auto",
-        "publish_at": str(params.get("publish_at") or "").strip(),
-        "force_run": force_flag,
+        "publish_at": "" if is_dry else str(params.get("publish_at") or "").strip(),
+        "target_duration_sec": str(params.get("target_duration_sec") or "").strip()[:32],
+        "custom_prompt": str(params.get("custom_prompt") or "").strip()[:300],
+        "force_run": "true" if is_dry else force_flag,
         "auto_bgm": _bstr("auto_bgm", False),
-        "dry_run": dry_flag,
-        "publish_now": _bstr("publish_now", False),
-        "send_to_telegram": send_tg,
+        "dry_run": "true" if is_dry else "false",
+        "publish_now": pub_now,
+        "send_to_telegram": "true" if is_dry else send_tg,
         "notify_lang": n_lang,
         "audit_only": _bstr("audit_only", False),
         "night_summary": _bstr("night_summary", False),
@@ -699,7 +724,7 @@ def build_assistant_system_instruction(now_ist: datetime | None = None) -> str:
         "2. ACCESSIBILITY (SCREEN READERS): Never use emojis anywhere so NVDA and Android TalkBack read responses cleanly.\n"
         "3. RESEARCH FIRST: Before answering any question about channel stats, analytics, schedule, or whether a video will be made today, ALWAYS call `get_channel_and_schedule_status`, `get_youtube_analytics_report`, `get_workflow_runs_and_state`, or `inspect_workflow_file`.\n"
         "4. WORKFLOW CONTROL COMMANDS:\n"
-        "   - Test video -> `trigger_video_workflow(video_type='short', dry_run=true, force_run=true, send_to_telegram=true, notify_lang=...)`.\n"
+        "   - Test / Preview / No-upload video (e.g. '5 minute testing video', 'test short banao YouTube par upload mat karna') -> MUST pass `dry_run=true, dont_upload=true, publish_now=false, force_run=true, send_to_telegram=true, notify_lang=...`, plus `video_type` ('long' for >=3 min / documentary, 'short' for <3 min) and `target_duration_sec` (e.g. '300' for 5 min, '45-60' for 45-60s).\n"
         "   - Forced creation today -> `force_run=true` with `viral_time_ist='auto'`, explicit `publish_at` (`+05:30` ISO), or `publish_now=true` for immediate Public release.\n"
         "   - Existing video reschedule/publish -> resolve `video_id` via `get_channel_and_schedule_status` then call `update_youtube_video_schedule`.\n"
         "   - Delete test videos -> call `delete_test_video(target='latest'|'all'|'specific', title=..., file_id=...)`.\n"
