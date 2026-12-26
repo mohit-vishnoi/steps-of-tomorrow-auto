@@ -97,13 +97,28 @@
     }
   }
 
+  const announceTimers = {};
+
   function announce(msg, assertive) {
-    const target = $(assertive ? "sr-alert" : "sr-announcer");
-    if (!target) return;
+    const clean = String(msg || "").replace(/\s+/g, " ").trim();
+    const id = assertive ? "sr-alert" : "sr-announcer";
+    const target = $(id);
+    if (!target || !clean) return;
+    const prev = announceTimers[id];
+    if (prev) {
+      window.clearTimeout(prev.inject);
+      window.clearTimeout(prev.clear);
+    }
+    target.removeAttribute("aria-hidden");
     target.textContent = "";
-    window.setTimeout(function () {
-      target.textContent = String(msg || "");
-    }, 30);
+    const injectTimer = window.setTimeout(function () {
+      target.textContent = clean;
+    }, 40);
+    const clearTimer = window.setTimeout(function () {
+      target.textContent = "";
+      target.setAttribute("aria-hidden", "true");
+    }, 2500);
+    announceTimers[id] = { inject: injectTimer, clear: clearTimer };
   }
 
   function showGlobalAlert(msg, kind) {

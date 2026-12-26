@@ -187,6 +187,24 @@ textarea {
   border: 0;
 }
 
+.sr-live-announcer {
+  position: fixed;
+  left: -10000px;
+  top: -10000px;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+  user-select: none;
+}
+
 .skip-link {
   position: fixed;
   top: -120px;

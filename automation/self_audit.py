@@ -469,14 +469,15 @@ def run_self_audit(check_youtube: bool = False) -> dict[str, Any]:
         for page_name in ("index.html", "assistant.html", "create.html", "videos.html", "analytics.html", "activity.html", "settings.html"):
             pg_html = (ROOT_DIR / "docs" / page_name).read_text(encoding="utf-8")
             _assert(pg_html.count("<main") == 1, f"Expected strictly one <main> landmark in docs/{page_name}")
-            for req_marker in ('lang="en"', 'class="skip-link"', 'aria-live="polite"', 'aria-current="page"', 'id="workspace-heading"', 'data-theme-toggle', 'id="modal-root"'):
+            for req_marker in ('lang="en"', 'class="skip-link"', 'aria-live="polite"', 'sr-live-announcer', 'aria-current="page"', 'id="workspace-heading"', 'data-theme-toggle', 'id="modal-root"'):
                 _assert(req_marker in pg_html, f"Missing multi-page studio marker {req_marker} in docs/{page_name}")
+            _assert(pg_html.index('id="sr-announcer"') > pg_html.index('</main>'), f"Live announcer must sit outside header after </main> in docs/{page_name}")
             for bad_trap in ('id="main-content" tabindex="-1"', 'role="tabpanel"', 'role="log"', 'role="feed"', 'backend-url-input', 'save-backend-btn', 'Backend Connection Settings'):
                 _assert(bad_trap not in pg_html, f"Found TalkBack container trap or removed backend UI {bad_trap} in docs/{page_name}")
         _assert('scope="col"' in (ROOT_DIR / "docs" / "videos.html").read_text(encoding="utf-8"), "Missing table scope=col in docs/videos.html")
         styles_css = (ROOT_DIR / "docs" / "styles.css").read_text(encoding="utf-8")
         _assert("backdrop-filter:" not in styles_css and ".bg-orb" not in styles_css and '[data-theme="light"]' in styles_css, "Check light/dark theme or TalkBack overlay CSS in docs/styles.css")
-        _assert("--sidebar-bg:" in styles_css and "--header-bg:" in styles_css, "docs/styles.css missing distinct sidebar/header background tokens")
+        _assert("--sidebar-bg:" in styles_css and "--header-bg:" in styles_css and ".sr-live-announcer" in styles_css, "docs/styles.css missing sidebar/header tokens or .sr-live-announcer")
         cf_worker_js = (ROOT_DIR / "cloud" / "cloudflare_worker" / "worker.js").read_text(encoding="utf-8")
         cf_wrangler = (ROOT_DIR / "cloud" / "cloudflare_worker" / "wrangler.jsonc").read_text(encoding="utf-8")
         _assert('"binding": "AI"' in cf_wrangler and '"binding": "STUDIO_KV"' in cf_wrangler, "wrangler.jsonc missing AI or STUDIO_KV binding")
@@ -498,7 +499,7 @@ def run_self_audit(check_youtube: bool = False) -> dict[str, Any]:
         _assert(km.rotate_text_on_error("HTTP 429 rate_limit") and km.current_text_label() == "MAIN", "Expected LLAMA -> MAIN wrap rotation")
         _assert(detect_llama_provider("gsk_abc")[0] == "groq" and detect_llama_provider("sk-or-abc")[0] == "openrouter" and detect_llama_provider("LLM|123")[0] == "meta", "Llama provider auto-detection mismatch")
         app_js = (ROOT_DIR / "docs" / "app.js").read_text(encoding="utf-8")
-        _assert('https://steps-of-tomorrow-api.pwdmohitvishnoi.workers.dev' in app_js and 'aria-modal' in app_js and 'fetchTestVideoBlobChunked' in app_js and 'shouldSkipDomRewrite' in app_js and 'CONCURRENCY = 3' in app_js and 'getItemFileId' in app_js and 'res.answer || res.reply' in app_js and 'formatWorkflowInputsChips' in app_js and 'preview_video_url' in app_js and 'syncPublicGitHubTelemetry' in app_js and 'studio_snapshot.json' in app_js, "docs/app.js missing Cloudflare Worker URL or required controls")
+        _assert('https://steps-of-tomorrow-api.pwdmohitvishnoi.workers.dev' in app_js and 'aria-modal' in app_js and 'fetchTestVideoBlobChunked' in app_js and 'shouldSkipDomRewrite' in app_js and 'CONCURRENCY = 3' in app_js and 'getItemFileId' in app_js and 'res.answer || res.reply' in app_js and 'formatWorkflowInputsChips' in app_js and 'preview_video_url' in app_js and 'syncPublicGitHubTelemetry' in app_js and 'studio_snapshot.json' in app_js and '2500' in app_js and 'setAttribute("aria-hidden", "true")' in app_js, "docs/app.js missing Cloudflare Worker URL, transient speech auto-clear, or required controls")
         settings_html = (ROOT_DIR / "docs" / "settings.html").read_text(encoding="utf-8")
         _assert("settings-config-status" in settings_html and "open-password-modal-btn" in settings_html and "backup-llama-key-input" not in settings_html and "backup-gemini-key-input" not in settings_html and "backup-gh-pat-input" not in settings_html, "docs/settings.html still contains removed backup key inputs or missing security controls")
         for removed_js in ("script.google.com/macros", "backend-url-input", "save-backend-btn", "STORAGE_API_KEY", "updateBackendStatusHint", "backupGeminiKey", "backupLlamaKey", "backupGhPat", "callDirectBrowserAiFallback"):
