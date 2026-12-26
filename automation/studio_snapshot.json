@@ -1,8 +1,8 @@
 {
   "ok": true,
   "snapshot_source": "github_actions_sync",
-  "synced_at_ist": "26 Dec 2026, 17:15:35 IST",
-  "synced_epoch_ms": 1798285535078,
+  "synced_at_ist": "26 Dec 2026, 17:18:45 IST",
+  "synced_epoch_ms": 1798285725291,
   "channel": {
     "id": "UCY5eQAkGQFKhR6SldB_oNng",
     "title": "Steps of Tomorrow",
@@ -1840,9 +1840,9 @@
   "webhook_info": {
     "ok": true,
     "bot_username": "@Stepsoftomorrowbot",
-    "url_tail": "CKvsQHkv7Qjgnc-FGgqee80wVeuwys1/exec",
-    "is_cloudflare": false,
-    "is_exec": false,
+    "url_tail": "pwdmohitvishnoi.workers.dev/telegram",
+    "is_cloudflare": true,
+    "is_exec": true,
     "pending_update_count": 0,
     "last_error_date_ist": "",
     "last_error_message": ""
