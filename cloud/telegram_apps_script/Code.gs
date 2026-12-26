@@ -376,6 +376,42 @@ function recordFailureRateLimit_(bucketKey) {
   cache.put(bucketKey, String(count), 900);
 }
 
+function utf8ByteLen_(s) {
+  try {
+    return Utilities.newBlob(String(s || "")).getBytes().length;
+  } catch (e) {
+    return String(s || "").length * 3;
+  }
+}
+
+function splitUtf8Safe_(raw, maxBytes, maxChunks) {
+  var out = [];
+  var idx = 0;
+  var total = raw.length;
+  var stepGuess = Math.floor(maxBytes * 0.65);
+  while (idx < total && out.length < maxChunks) {
+    var end = Math.min(total, idx + Math.max(500, stepGuess));
+    var chunk = raw.slice(idx, end);
+    while (utf8ByteLen_(chunk) > maxBytes && end > idx + 100) {
+      end = idx + Math.floor((end - idx) * 0.8);
+      chunk = raw.slice(idx, end);
+    }
+    while (end < total) {
+      var nextEnd = Math.min(total, end + 250);
+      var cand = raw.slice(idx, nextEnd);
+      if (utf8ByteLen_(cand) <= maxBytes) {
+        chunk = cand;
+        end = nextEnd;
+      } else {
+        break;
+      }
+    }
+    out.push(chunk);
+    idx = end;
+  }
+  return idx >= total ? out : [];
+}
+
 function appendWebActivityLog_(title, message, eventName) {
   try {
     var props = PropertiesService.getScriptProperties();
@@ -386,11 +422,15 @@ function appendWebActivityLog_(title, message, eventName) {
       id: "web_" + Date.now(),
       timestamp_ist: Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd'T'HH:mm:ss+05:30"),
       event: eventName || "portal_action",
-      title: String(title || "पोर्टल गतिविधि"),
-      message: String(message || ""),
+      title: String(title || "पोर्टल गतिविधि").slice(0, 100),
+      message: String(message || "").slice(0, 220),
       source: "web_portal"
     });
-    props.setProperty("WEB_ACTIVITY_LOG", JSON.stringify(list.slice(0, 25)));
+    list = list.slice(0, 18);
+    while (list.length > 1 && utf8ByteLen_(JSON.stringify(list)) > 6800) {
+      list.pop();
+    }
+    props.setProperty("WEB_ACTIVITY_LOG", JSON.stringify(list));
   } catch (e) {}
 }
 
@@ -458,13 +498,15 @@ function saveSnapshotFallback_(snap) {
     cachePutSafe_("last_good_snap_full_v2", fullSlim, 21600);
 
     var props = PropertiesService.getScriptProperties();
-    var chunkSize = 8000;
+    ["LAST_GOOD_SNAP_N", "LAST_GOOD_MINI_SNAP", "LAST_GOOD_SNAP_P0", "LAST_GOOD_SNAP_P1", "LAST_GOOD_SNAP_P2", "LAST_GOOD_SNAP_P3"].forEach(function (oldK) {
+      try { props.deleteProperty(oldK); } catch (e) {}
+    });
     var fullRaw = JSON.stringify(fullSlim);
-    if (fullRaw && fullRaw.length <= chunkSize * 4) {
-      var nParts = Math.ceil(fullRaw.length / chunkSize);
-      props.setProperty("LAST_GOOD_SNAP_N_V2", String(nParts));
+    var chunks = splitUtf8Safe_(fullRaw, 7000, 4);
+    if (chunks.length >= 1) {
+      props.setProperty("LAST_GOOD_SNAP_N_V2", String(chunks.length));
       for (var pi = 0; pi < 4; pi++) {
-        if (pi < nParts) props.setProperty("LAST_GOOD_SNAP_P_V2_" + pi, fullRaw.slice(pi * chunkSize, (pi + 1) * chunkSize));
+        if (pi < chunks.length) props.setProperty("LAST_GOOD_SNAP_P_V2_" + pi, chunks[pi]);
         else props.deleteProperty("LAST_GOOD_SNAP_P_V2_" + pi);
       }
     }
@@ -506,7 +548,7 @@ function saveSnapshotFallback_(snap) {
       portal_prefs: snap.portal_prefs || {}
     };
     var miniRaw = JSON.stringify(mini);
-    if (miniRaw.length <= 8500) {
+    if (utf8ByteLen_(miniRaw) <= 7200) {
       props.setProperty("LAST_GOOD_MINI_SNAP_V2", miniRaw);
     }
   } catch (e) {}
@@ -535,11 +577,16 @@ function scrubDeletedFromSnapshots_(deletedMap) {
   };
   try {
     var props = PropertiesService.getScriptProperties();
+    ["LAST_GOOD_SNAP_N", "LAST_GOOD_MINI_SNAP", "LAST_GOOD_SNAP_P0", "LAST_GOOD_SNAP_P1", "LAST_GOOD_SNAP_P2", "LAST_GOOD_SNAP_P3"].forEach(function (oldK) {
+      try { props.deleteProperty(oldK); } catch (e) {}
+    });
     var rawLog = props.getProperty("WEB_ACTIVITY_LOG");
     if (rawLog) {
       var arrLog = JSON.parse(rawLog);
       if (Array.isArray(arrLog)) {
-        props.setProperty("WEB_ACTIVITY_LOG", JSON.stringify(arrLog.filter(function (it) { return !isNotificationDeleted_(it, del); }).slice(0, 25)));
+        var cleanLog = arrLog.filter(function (it) { return !isNotificationDeleted_(it, del); }).slice(0, 18);
+        while (cleanLog.length > 1 && utf8ByteLen_(JSON.stringify(cleanLog)) > 6800) cleanLog.pop();
+        props.setProperty("WEB_ACTIVITY_LOG", JSON.stringify(cleanLog));
       }
     }
     var nParts = Number(props.getProperty("LAST_GOOD_SNAP_N_V2") || "0");
@@ -549,12 +596,11 @@ function scrubDeletedFromSnapshots_(deletedMap) {
       if (joined) {
         var parsedFull = filterSnap(JSON.parse(joined));
         var newRaw = JSON.stringify(parsedFull);
-        var chunkSize = 8000;
-        var nextParts = Math.ceil(newRaw.length / chunkSize);
-        if (nextParts <= 4) {
-          props.setProperty("LAST_GOOD_SNAP_N_V2", String(nextParts));
+        var nextChunks = splitUtf8Safe_(newRaw, 7000, 4);
+        if (nextChunks.length >= 1) {
+          props.setProperty("LAST_GOOD_SNAP_N_V2", String(nextChunks.length));
           for (var p2 = 0; p2 < 4; p2++) {
-            if (p2 < nextParts) props.setProperty("LAST_GOOD_SNAP_P_V2_" + p2, newRaw.slice(p2 * chunkSize, (p2 + 1) * chunkSize));
+            if (p2 < nextChunks.length) props.setProperty("LAST_GOOD_SNAP_P_V2_" + p2, nextChunks[p2]);
             else props.deleteProperty("LAST_GOOD_SNAP_P_V2_" + p2);
           }
         }
@@ -564,7 +610,7 @@ function scrubDeletedFromSnapshots_(deletedMap) {
     if (miniRaw) {
       var miniObj = filterSnap(JSON.parse(miniRaw));
       var outMini = JSON.stringify(miniObj);
-      if (outMini.length <= 8500) props.setProperty("LAST_GOOD_MINI_SNAP_V2", outMini);
+      if (utf8ByteLen_(outMini) <= 7200) props.setProperty("LAST_GOOD_MINI_SNAP_V2", outMini);
     }
   } catch (e) {}
 }
