@@ -868,6 +868,94 @@ def _build_compact_thumb_data_url(thumb_path: Path | None) -> str:
     return ""
 
 
+def _upload_preview_assets_to_github(
+    mp4_path: Path,
+    thumb_path: Path | None,
+    slug: str,
+) -> dict[str, Any]:
+    """Upload preview MP4 & JPEG thumbnail to GitHub Release `test-previews` for zero-quota streaming."""
+    gh_tok = os.environ.get("GITHUB_TOKEN", "").strip() or os.environ.get("GH_TOKEN", "").strip()
+    repo = os.environ.get("GITHUB_REPOSITORY", "mohit-vishnoi/steps-of-tomorrow-auto").strip()
+    if not gh_tok or not repo or not mp4_path.exists():
+        return {}
+    headers = {
+        "Authorization": f"Bearer {gh_tok}",
+        "Accept": "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+    }
+    try:
+        rel_id = None
+        r_get = requests.get(
+            f"https://api.github.com/repos/{repo}/releases/tags/test-previews",
+            headers=headers,
+            timeout=20,
+        )
+        if r_get.ok:
+            rel_id = r_get.json().get("id")
+        elif r_get.status_code == 404:
+            r_new = requests.post(
+                f"https://api.github.com/repos/{repo}/releases",
+                headers=headers,
+                json={
+                    "tag_name": "test-previews",
+                    "name": "Studio Test Video Previews",
+                    "body": "Direct streaming MP4 and thumbnail preview assets for Steps of Tomorrow Studio.",
+                    "draft": False,
+                    "prerelease": True,
+                },
+                timeout=20,
+            )
+            if r_new.ok:
+                rel_id = r_new.json().get("id")
+            else:
+                r_retry = requests.get(
+                    f"https://api.github.com/repos/{repo}/releases/tags/test-previews",
+                    headers=headers,
+                    timeout=20,
+                )
+                if r_retry.ok:
+                    rel_id = r_retry.json().get("id")
+        if not rel_id:
+            return {}
+
+        ts = int(datetime.now(IST).timestamp())
+        safe_stem = re.sub(r"[^a-zA-Z0-9._-]+", "-", slug or mp4_path.stem).strip("-")[:48] or "preview"
+        mp4_name = f"{safe_stem}-{ts}.mp4"
+        out: dict[str, Any] = {}
+
+        with mp4_path.open("rb") as fh:
+            up_v = requests.post(
+                f"https://uploads.github.com/repos/{repo}/releases/{rel_id}/assets?name={mp4_name}",
+                headers={**headers, "Content-Type": "video/mp4"},
+                data=fh,
+                timeout=180,
+            )
+        if up_v.ok:
+            vj = up_v.json()
+            out["preview_video_url"] = str(vj.get("browser_download_url") or "")
+            out["gh_video_asset_id"] = str(vj.get("id") or "")
+            print(f"GITHUB_PREVIEW_VIDEO_OK: {out['preview_video_url']}")
+
+        if thumb_path and thumb_path.exists():
+            th_name = f"{safe_stem}-{ts}-thumb.jpg"
+            with thumb_path.open("rb") as th:
+                up_t = requests.post(
+                    f"https://uploads.github.com/repos/{repo}/releases/{rel_id}/assets?name={th_name}",
+                    headers={**headers, "Content-Type": "image/jpeg"},
+                    data=th,
+                    timeout=60,
+                )
+            if up_t.ok:
+                tj = up_t.json()
+                out["preview_thumb_url"] = str(tj.get("browser_download_url") or "")
+                out["gh_thumb_asset_id"] = str(tj.get("id") or "")
+                print(f"GITHUB_PREVIEW_THUMB_OK: {out['preview_thumb_url']}")
+        return out
+    except Exception as exc:
+        print(f"GITHUB_PREVIEW_UPLOAD_WARN: {exc}")
+        return {}
+
+
 def send_telegram_video(
     video_path: Path,
     *,
@@ -876,11 +964,11 @@ def send_telegram_video(
     title: str = "",
     metadata: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Send rendered MP4 directly to Telegram and persist thumbnail & rich metadata for studio playback."""
+    """Send rendered MP4 directly to Telegram, mirror preview assets to GitHub Release, and persist metadata."""
     token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
     raw_chats = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
-    if not token or not raw_chats or not video_path.exists():
-        print("TELEGRAM_VIDEO_SKIPPED: missing token/chat_id or video file.")
+    if not video_path.exists():
+        print("TELEGRAM_VIDEO_SKIPPED: video file missing.")
         return {"sent": False, "skipped": True, "providers": []}
 
     upload_path = video_path
@@ -930,7 +1018,10 @@ def send_telegram_video(
         except Exception as exc:
             print(f"TELEGRAM_VIDEO_COMPRESS_WARN: {exc}")
 
-    chat_ids = [c.strip() for c in raw_chats.split(",") if c.strip()]
+    slug_hint = str((metadata or {}).get("slug") or video_path.stem)
+    gh_preview = _upload_preview_assets_to_github(upload_path, thumb_path, slug_hint)
+
+    chat_ids = [c.strip() for c in raw_chats.split(",") if c.strip()] if (token and raw_chats) else []
     results: list[dict[str, Any]] = []
     cap_parts: list[str] = []
     if caption:
@@ -1036,9 +1127,10 @@ def send_telegram_video(
         if temp_preview and temp_preview.exists():
             temp_preview.unlink(missing_ok=True)
 
-    if captured_file_id and os.environ.get("SKIP_FEED_WRITE") != "1":
+    if (captured_file_id or gh_preview.get("preview_video_url")) and os.environ.get("SKIP_FEED_WRITE") != "1":
         meta: dict[str, Any] = dict(metadata) if isinstance(metadata, dict) else {}
-        meta["tg_file_id"] = captured_file_id
+        if captured_file_id:
+            meta["tg_file_id"] = captured_file_id
         meta["filename"] = video_path.name
         meta["title"] = title or str(meta.get("title") or video_path.name)
         if captured_message_id:
@@ -1047,6 +1139,14 @@ def send_telegram_video(
             meta["tg_thumb_file_id"] = captured_thumb_id
         if compact_thumb_data_url:
             meta["thumb_data_url"] = compact_thumb_data_url
+        if gh_preview.get("preview_video_url"):
+            meta["preview_video_url"] = gh_preview["preview_video_url"]
+        if gh_preview.get("preview_thumb_url"):
+            meta["preview_thumb_url"] = gh_preview["preview_thumb_url"]
+        if gh_preview.get("gh_video_asset_id"):
+            meta["gh_video_asset_id"] = gh_preview["gh_video_asset_id"]
+        if gh_preview.get("gh_thumb_asset_id"):
+            meta["gh_thumb_asset_id"] = gh_preview["gh_thumb_asset_id"]
         _record_notification_feed(
             caption or f"परीक्षण वीडियो तैयार होकर Telegram व वेबसाइट पर उपलब्ध है: {meta['title']}",
             event="test_video_ready",
@@ -1054,10 +1154,12 @@ def send_telegram_video(
         )
 
     return {
-        "sent": any(r.get("ok") for r in results),
+        "sent": any(r.get("ok") for r in results) or bool(gh_preview.get("preview_video_url")),
         "skipped": False,
         "file_id": captured_file_id,
         "thumb_file_id": captured_thumb_id,
+        "preview_video_url": gh_preview.get("preview_video_url", ""),
+        "preview_thumb_url": gh_preview.get("preview_thumb_url", ""),
         "providers": results,
     }
 

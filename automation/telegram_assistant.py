@@ -626,7 +626,11 @@ def _tool_delete_test_video(params: dict[str, Any]) -> dict[str, Any]:
     feed = _read_json_safe(NOTIFY_FEED_FILE, [])
     if not isinstance(feed, list):
         return {"ok": False, "error": "Notification feed is empty."}
-    test_rows = [it for it in feed if isinstance(it, dict) and (it.get("metadata") or {}).get("tg_file_id")]
+    test_rows = [
+        it
+        for it in feed
+        if isinstance(it, dict) and ((it.get("metadata") or {}).get("tg_file_id") or (it.get("metadata") or {}).get("preview_video_url"))
+    ]
     if not test_rows:
         return {"ok": False, "error": "No test preview videos found to delete."}
 
@@ -650,13 +654,30 @@ def _tool_delete_test_video(params: dict[str, Any]) -> dict[str, Any]:
     if not matches:
         return {"ok": False, "error": "No matching test video found."}
 
+    headers = _github_headers(require_auth=True)
+    repo = os.environ.get("GITHUB_REPOSITORY", GITHUB_REPO_DEFAULT).strip() or GITHUB_REPO_DEFAULT
+    if headers:
+        for m in matches:
+            md = m.get("metadata") or {}
+            for ak in ("gh_video_asset_id", "gh_thumb_asset_id"):
+                aid = str(md.get(ak) or "").strip()
+                if aid:
+                    try:
+                        requests.delete(
+                            f"https://api.github.com/repos/{repo}/releases/assets/{aid}",
+                            headers=headers,
+                            timeout=15,
+                        )
+                    except Exception:
+                        pass
+
     drop_ids = {str(m.get("id") or "") for m in matches}
-    drop_fids = {str((m.get("metadata") or {}).get("tg_file_id") or "") for m in matches}
+    drop_fids = {str((m.get("metadata") or {}).get("tg_file_id") or "") for m in matches if (m.get("metadata") or {}).get("tg_file_id")}
     remaining = [
         it
         for it in feed
         if str(it.get("id") or "") not in drop_ids
-        and str((it.get("metadata") or {}).get("tg_file_id") or "") not in drop_fids
+        and (not str((it.get("metadata") or {}).get("tg_file_id") or "") or str((it.get("metadata") or {}).get("tg_file_id") or "") not in drop_fids)
     ]
     NOTIFY_FEED_FILE.write_text(json.dumps(remaining, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 

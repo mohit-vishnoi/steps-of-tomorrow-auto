@@ -9,6 +9,7 @@
   "use strict";
 
   const PORTAL_API_URL = "https://script.google.com/macros/s/AKfycbwzEZjWLDEgq_Yu5knX8-CsQPbpY7PCkaR1fCKvsQHkv7Qjgnc-FGgqee80wVeuwys1/exec";
+  const GITHUB_REPO = "mohit-vishnoi/steps-of-tomorrow-auto";
 
   const KEYS = {
     session: "sot_portal_session",
@@ -18,6 +19,8 @@
     chat: "sot_portal_chat_history",
     videoView: "sot_portal_video_view",
     snapshot: "sot_portal_last_snapshot",
+    snapTs: "sot_portal_last_snap_ts",
+    deletedTestKeys: "sot_deleted_test_keys_v1",
     thumbPrefix: "sot_thumb_v1_",
     backupGeminiKey: "sot_portal_backup_gemini_key"
   };
@@ -123,7 +126,7 @@
     if (!el) return true;
     const opts = options || {};
     const sig = typeof dataForSig === "string" ? dataForSig : JSON.stringify(dataForSig);
-    if (!opts.force && state.domSignatures[key] === sig) {
+    if (!opts.forceDom && state.domSignatures[key] === sig) {
       return true;
     }
     if (opts.background && el.contains(document.activeElement)) {
@@ -306,8 +309,9 @@
     if (typeof opts.onMount === "function") opts.onMount(bodyEl, dialog);
 
     window.requestAnimationFrame(function () {
+      dialog.scrollTop = 0;
       const focusable = getFocusableIn(dialog);
-      const preferred = dialog.querySelector("[data-autofocus]") || focusable[0] || dialog;
+      const preferred = (opts.focusInput ? (dialog.querySelector("[data-autofocus]") || focusable[0]) : null) || titleEl || dialog;
       preferred.focus();
     });
   }
@@ -347,7 +351,31 @@
     return out;
   }
 
-  async function fetchTestVideoBlobChunked(fileId, onProgress) {
+  async function fetchTestVideoStream(item, onProgress) {
+    const directUrl = getItemPreviewUrl(item);
+    if (directUrl) {
+      if (typeof onProgress === "function") onProgress(100, "Direct GitHub CDN Stream");
+      return { url: directUrl, direct: true };
+    }
+    const fId = getItemFileId(item);
+    if (!fId) {
+      throw new Error("This notification entry does not carry a playable preview URL or video file reference.");
+    }
+    const resCheck = await apiPost("get_test_video", {
+      file_id: fId,
+      feed_id: (item && item.id) || "",
+      offset: 0,
+      chunk_size: 2621440
+    });
+    if (resCheck && resCheck.ok && resCheck.direct_url) {
+      if (typeof onProgress === "function") onProgress(100, "Direct Stream Ready");
+      return { url: resCheck.direct_url, direct: true };
+    }
+    const blobUrl = await fetchTestVideoBlobChunked(fId, onProgress, resCheck);
+    return { url: blobUrl, direct: false };
+  }
+
+  async function fetchTestVideoBlobChunked(fileId, onProgress, prefetchedFirstChunk) {
     if (state.videoBlobCache.has(fileId)) {
       const cachedUrl = state.videoBlobCache.get(fileId);
       if (typeof onProgress === "function") onProgress(100, "Loaded from instant cache");
@@ -355,7 +383,7 @@
     }
 
     const CHUNK_SIZE = 2621440; // 2.5 MB
-    const c0 = await apiPost("get_test_video", { file_id: fileId, offset: 0, chunk_size: CHUNK_SIZE });
+    const c0 = prefetchedFirstChunk || await apiPost("get_test_video", { file_id: fileId, offset: 0, chunk_size: CHUNK_SIZE });
     if (!c0 || !c0.ok || !c0.base64) {
       throw new Error((c0 && c0.error) || "Could not load preview stream.");
     }
@@ -420,7 +448,18 @@
     return mbL + " MB / " + mbT + " MB";
   }
 
-  async function resolveTestThumbUrl(thumbFileId) {
+  async function resolveTestThumbUrl(itemOrId) {
+    if (!itemOrId) return "";
+    if (typeof itemOrId === "object") {
+      const directThumb = getItemPreviewThumbUrl(itemOrId);
+      if (directThumb) return directThumb;
+      const inlineThumb = getItemThumbDataUrl(itemOrId);
+      if (inlineThumb) return inlineThumb;
+      const tId = getItemThumbId(itemOrId);
+      if (!tId) return "";
+      return resolveTestThumbUrl(tId);
+    }
+    const thumbFileId = String(itemOrId || "").trim();
     if (!thumbFileId) return "";
     if (state.thumbMemoryCache.has(thumbFileId)) return state.thumbMemoryCache.get(thumbFileId);
     try {
@@ -561,6 +600,14 @@
     return String((it && (it.tg_file_id || (it.metadata && it.metadata.tg_file_id))) || "").trim();
   }
 
+  function getItemPreviewUrl(it) {
+    return String((it && (it.preview_video_url || (it.metadata && it.metadata.preview_video_url))) || "").trim();
+  }
+
+  function getItemPreviewThumbUrl(it) {
+    return String((it && (it.preview_thumb_url || (it.metadata && it.metadata.preview_thumb_url))) || "").trim();
+  }
+
   function getItemThumbId(it) {
     return String((it && (it.tg_thumb_file_id || (it.metadata && it.metadata.tg_thumb_file_id))) || "").trim();
   }
@@ -600,6 +647,7 @@
 
   function applyTestThumbToImg(imgEl, item) {
     if (!imgEl || !item) return;
+    const directThumb = getItemPreviewThumbUrl(item);
     const inlineUrl = getItemThumbDataUrl(item);
     const showLoaded = function (src) {
       if (!src || !imgEl) return;
@@ -610,6 +658,10 @@
     };
     if (inlineUrl) {
       showLoaded(inlineUrl);
+      return;
+    }
+    if (directThumb) {
+      showLoaded(directThumb);
       return;
     }
     const thumbId = getItemThumbId(item);
@@ -631,7 +683,7 @@
   function getTestFeedItems(snap) {
     const list = (snap && snap.notifications) || [];
     return list.filter(function (n) {
-      return Boolean(getItemFileId(n));
+      return Boolean(getItemPreviewUrl(n) || getItemFileId(n));
     });
   }
 
@@ -751,7 +803,7 @@
           (srcHtml ? '<div class="field-group"><span class="sub-heading">Verified Sources</span>' + srcHtml + '</div>' : '') +
           (!meta.description && !tagsHtml && !meta.topicSummary && item.message ? '<div class="field-group"><span class="sub-heading">Telegram Caption / Info</span><pre class="feed-detail-pre">' + escapeHtml(item.message) + '</pre></div>' : '') +
           '<div class="row-wrap" style="justify-content:flex-end">' +
-            '<button type="button" id="td-watch-btn" class="btn btn-primary btn-sm" data-autofocus>' + ICONS.play + '<span>Watch MP4 Preview</span></button>' +
+            '<button type="button" id="td-watch-btn" class="btn btn-primary btn-sm">' + ICONS.play + '<span>Watch MP4 Preview</span></button>' +
             '<button type="button" id="td-delete-btn" class="btn btn-danger btn-sm">' + ICONS.trash + '<span>Delete Preview</span></button>' +
           '</div>' +
         '</div>',
@@ -759,6 +811,7 @@
         const img = $("td-thumb-img");
         const emptyMsg = $("td-thumb-empty");
         const inlineUrl = getItemThumbDataUrl(item);
+        const directThumbUrl = getItemPreviewThumbUrl(item);
         const showThumb = function (src) {
           if (src && img && document.contains(img)) {
             img.src = src;
@@ -768,7 +821,9 @@
             emptyMsg.textContent = "Thumbnail image preview was not attached to this older test entry.";
           }
         };
-        if (inlineUrl) {
+        if (directThumbUrl) {
+          showThumb(directThumbUrl);
+        } else if (inlineUrl) {
           showThumb(inlineUrl);
         } else {
           const tId = getItemThumbId(item);
@@ -845,8 +900,11 @@
         const delBtn = $("modal-player-delete-btn");
         const metaBtn = $("modal-player-meta-btn");
 
+        const directThumb = getItemPreviewThumbUrl(item);
         const inlineThumb = getItemThumbDataUrl(item);
-        if (inlineThumb && videoEl) {
+        if (directThumb && videoEl) {
+          videoEl.poster = directThumb;
+        } else if (inlineThumb && videoEl) {
           videoEl.poster = inlineThumb;
         } else {
           const tId = getItemThumbId(item);
@@ -878,24 +936,27 @@
         }
 
         const fId = getItemFileId(item);
-        if (!fId) {
+        const previewUrl = getItemPreviewUrl(item);
+        if (!fId && !previewUrl) {
           if (progText) progText.textContent = "This notification entry does not carry a playable video file reference.";
           if (pctLabel) pctLabel.textContent = "Unavailable";
           return;
         }
 
-        fetchTestVideoBlobChunked(fId, function (pct, msg) {
+        fetchTestVideoStream(item, function (pct, msg) {
           if (progFill) progFill.style.width = pct + "%";
           if (progBar) progBar.setAttribute("aria-valuenow", String(pct));
           if (pctLabel) pctLabel.textContent = pct + "%";
-          if (progText && msg) progText.textContent = "Downloading stream: " + msg;
-        }).then(function (blobUrl) {
+          if (progText && msg) progText.textContent = "Streaming preview: " + msg;
+        }).then(function (streamRes) {
           if (!document.contains(videoEl)) return;
+          const playUrl = streamRes.url;
           setVisible(statusBox, false);
-          videoEl.src = blobUrl;
+          videoEl.src = playUrl;
           setVisible(videoEl, true);
           if (dlBtn) {
-            dlBtn.href = blobUrl;
+            dlBtn.href = playUrl;
+            if (streamRes.direct) dlBtn.setAttribute("target", "_blank");
             setVisible(dlBtn, true);
           }
           videoEl.play().catch(function () {});
@@ -922,7 +983,7 @@
           '<div id="del-test-alert" class="alert-box hidden" hidden role="alert"></div>' +
           '<div class="row-wrap" style="justify-content:flex-end">' +
             '<button type="button" id="cancel-del-test-btn" class="btn btn-secondary">Cancel</button>' +
-            '<button type="button" id="confirm-del-test-btn" class="btn btn-danger" data-autofocus>' + ICONS.trash + '<span>Delete Permanently</span></button>' +
+            '<button type="button" id="confirm-del-test-btn" class="btn btn-danger">' + ICONS.trash + '<span>Delete Permanently</span></button>' +
           '</div>' +
         '</div>',
       onMount: function () {
@@ -932,16 +993,19 @@
           btn.disabled = true;
           const fId = getItemFileId(item);
           const mId = getItemMsgId(item);
+          const pUrl = getItemPreviewUrl(item);
+          markLocalTestDeleted([item.id, fId, pUrl]);
           const res = await apiPost("delete_test_video", {
             id: item.id || "",
             tg_file_id: fId,
-            tg_message_id: mId
+            tg_message_id: mId,
+            preview_video_url: pUrl
           });
           if (res && res.ok) {
-            state.videoBlobCache.delete(fId);
+            if (fId) state.videoBlobCache.delete(fId);
             closeModal();
             showGlobalAlert("Deleted test video preview cleanly.", "ok");
-            refreshDashboard({ force: true });
+            refreshDashboard({ force: true, bypass_cooldown: true });
           } else {
             btn.disabled = false;
             const errBox = $("del-test-alert");
@@ -983,8 +1047,10 @@
             }).join("")
           : '<p class="muted small">No viewer comments found on this video yet.</p>';
 
+        const thumbSrc = v.thumbnail_url || ("https://i.ytimg.com/vi/" + encodeURIComponent(videoId) + "/hqdefault.jpg");
         body.innerHTML =
           '<div class="stack-form">' +
+            '<div class="card-subtle" style="text-align:center"><img src="' + escapeHtml(thumbSrc) + '" alt="Thumbnail for ' + escapeHtml(v.title) + '" class="test-detail-thumb" /></div>' +
             '<div><h3 class="section-heading">' + escapeHtml(v.title) + '</h3>' +
             '<p class="tiny muted" style="margin:4px 0 0">Status: ' + escapeHtml(v.privacy) + (v.publish_at ? " • Scheduled " + escapeHtml(v.publish_at) : "") + '</p></div>' +
             '<div class="grid-3">' +
@@ -1208,7 +1274,7 @@
                 '</div>' +
                 '<div class="video-actions">' +
                   '<button type="button" class="btn btn-primary btn-sm" data-play-test="' + escapeHtml(it.id) + '" aria-label="Watch test preview: ' + titleSafe + '">' + ICONS.play + '<span>Watch</span></button>' +
-                  '<button type="button" class="btn btn-secondary btn-sm" data-test-details="' + escapeHtml(it.id) + '" aria-label="Thumbnail and metadata for ' + titleSafe + '">' + ICONS.info + '<span>Details</span></button>' +
+                  '<button type="button" class="btn btn-secondary btn-sm" data-test-details="' + escapeHtml(it.id) + '" aria-label="Details, thumbnail and metadata for ' + titleSafe + '">' + ICONS.info + '<span>Details</span></button>' +
                   '<button type="button" class="btn btn-danger btn-sm" data-delete-test="' + escapeHtml(it.id) + '" aria-label="Delete preview: ' + titleSafe + '">' + ICONS.trash + '<span>Delete</span></button>' +
                 '</div>' +
               '</div>' +
@@ -1411,7 +1477,7 @@
     if (!shouldSkipDomRewrite("act_feed", timelineEl, { f: state.feedFilter, items: feed.slice(0, 20) }, opts)) {
       timelineEl.innerHTML = feed.length
         ? feed.slice(0, 20).map(function (n) {
-            const hasVideo = Boolean(getItemFileId(n));
+            const hasVideo = Boolean(getItemPreviewUrl(n) || getItemFileId(n));
             const whenStr = getItemTime(n);
             return (
               '<article class="card-subtle feed-item">' +
@@ -1826,26 +1892,26 @@
     $("view-grid-btn").addEventListener("click", function () {
       state.videoView = "grid";
       try { localStorage.setItem(KEYS.videoView, "grid"); } catch (e) {}
-      if (state.snapshot) renderVideosPage(state.snapshot, { force: true });
+      if (state.snapshot) renderVideosPage(state.snapshot, { forceDom: true });
       announce("Switched to grid layout");
     });
 
     $("view-table-btn").addEventListener("click", function () {
       state.videoView = "table";
       try { localStorage.setItem(KEYS.videoView, "table"); } catch (e) {}
-      if (state.snapshot) renderVideosPage(state.snapshot, { force: true });
+      if (state.snapshot) renderVideosPage(state.snapshot, { forceDom: true });
       announce("Switched to table layout");
     });
 
     $("video-search-input").addEventListener("input", function (e) {
       state.videoSearch = e.target.value || "";
-      if (state.snapshot) renderVideosPage(state.snapshot, { force: true });
+      if (state.snapshot) renderVideosPage(state.snapshot, { forceDom: true });
     });
 
     if ($("video-sort-select")) {
       $("video-sort-select").addEventListener("change", function (e) {
         state.videoSort = e.target.value || "recent";
-        if (state.snapshot) renderVideosPage(state.snapshot, { force: true });
+        if (state.snapshot) renderVideosPage(state.snapshot, { forceDom: true });
         announce("Sorted videos by " + state.videoSort);
       });
     }
@@ -1856,7 +1922,7 @@
         document.querySelectorAll("[data-video-filter]").forEach(function (b) {
           b.setAttribute("aria-pressed", b === btn ? "true" : "false");
         });
-        if (state.snapshot) renderVideosPage(state.snapshot, { force: true });
+        if (state.snapshot) renderVideosPage(state.snapshot, { forceDom: true });
       });
     });
 
@@ -1879,16 +1945,20 @@
             const btn = $("confirm-delall-btn");
             btn.disabled = true;
             for (const it of items) {
+              const fId = getItemFileId(it);
+              const pUrl = getItemPreviewUrl(it);
+              markLocalTestDeleted([it.id, fId, pUrl]);
               await apiPost("delete_test_video", {
                 id: it.id || "",
-                tg_file_id: getItemFileId(it),
-                tg_message_id: getItemMsgId(it)
+                tg_file_id: fId,
+                tg_message_id: getItemMsgId(it),
+                preview_video_url: pUrl
               });
             }
             state.videoBlobCache.clear();
             closeModal();
             showGlobalAlert("Deleted all test previews.", "ok");
-            refreshDashboard({ force: true });
+            refreshDashboard({ force: true, bypass_cooldown: true, manual: true });
           });
         }
       });
@@ -1921,7 +1991,7 @@
         document.querySelectorAll("[data-chart-metric]").forEach(function (b) {
           b.setAttribute("aria-pressed", b === btn ? "true" : "false");
         });
-        if (state.snapshot) renderAnalyticsPage(state.snapshot, { force: true });
+        if (state.snapshot) renderAnalyticsPage(state.snapshot, { forceDom: true });
       });
     });
   }
@@ -1933,7 +2003,7 @@
         document.querySelectorAll("[data-feed-filter]").forEach(function (b) {
           b.setAttribute("aria-pressed", b === btn ? "true" : "false");
         });
-        if (state.snapshot) renderActivityPage(state.snapshot, { force: true });
+        if (state.snapshot) renderActivityPage(state.snapshot, { forceDom: true });
       });
     });
 
@@ -2115,7 +2185,11 @@
         if (state.snapshot) renderSettingsPage(state.snapshot, { force: true });
       });
     }
-    fetchWebhookHealth(false, false);
+    if (!(state.snapshot && state.snapshot.quota_warning)) {
+      fetchWebhookHealth(false, false);
+    } else if ($("webhook-status-box")) {
+      $("webhook-status-box").textContent = "Click Check Status to verify webhook connectivity once Apps Script quota resets.";
+    }
   }
 
   /* ===========================
@@ -2218,7 +2292,7 @@
           localStorage.setItem(KEYS.email, state.email);
         } catch (err) {}
         announce("Signed in successfully. Opening Control Panel.", true);
-        enterPortal();
+        enterPortal(true);
       } else if (res && res.needs_verification) {
         state.pendingEmail = res.email || em;
         $("verify-email-label").textContent = state.pendingEmail;
@@ -2292,7 +2366,7 @@
           localStorage.setItem(KEYS.email, state.email);
         } catch (err) {}
         announce("Account verified and signed in.", true);
-        enterPortal();
+        enterPortal(true);
       } else {
         showAuthAlert((res && res.error) || "Verification failed.", "err");
       }
@@ -2370,31 +2444,159 @@
     window.location.href = "./index.html";
   }
 
+  function getLocalDeletedTestSet() {
+    try {
+      const arr = JSON.parse(localStorage.getItem(KEYS.deletedTestKeys) || "[]") || [];
+      const set = new Set();
+      if (Array.isArray(arr)) arr.forEach(function (k) { if (k) set.add(String(k)); });
+      return set;
+    } catch (e) {
+      return new Set();
+    }
+  }
+
+  function markLocalTestDeleted(keys) {
+    try {
+      const arr = JSON.parse(localStorage.getItem(KEYS.deletedTestKeys) || "[]") || [];
+      const clean = Array.isArray(arr) ? arr : [];
+      keys.forEach(function (k) {
+        if (k && clean.indexOf(String(k)) === -1) clean.unshift(String(k));
+      });
+      localStorage.setItem(KEYS.deletedTestKeys, JSON.stringify(clean.slice(0, 120)));
+    } catch (e) {}
+  }
+
+  async function syncPublicGitHubTelemetry(baseSnap) {
+    const snap = baseSnap ? Object.assign({}, baseSnap) : { ok: true };
+    const bust = Math.floor(Date.now() / 15000);
+    const delSet = getLocalDeletedTestSet();
+    let updatedAny = false;
+
+    try {
+      const rFeed = await fetch("https://raw.githubusercontent.com/" + GITHUB_REPO + "/main/automation/notification_feed.json?t=" + bust);
+      if (rFeed.ok) {
+        const rawList = await rFeed.json();
+        if (Array.isArray(rawList)) {
+          const prevNotifs = Array.isArray(snap.notifications) ? snap.notifications : [];
+          const webLocalOnly = prevNotifs.filter(function (x) { return x && x.source === "web_portal"; });
+          const merged = rawList.concat(webLocalOnly).filter(function (it) {
+            if (!it) return false;
+            if (it.id && delSet.has(String(it.id))) return false;
+            const fid = getItemFileId(it);
+            const purl = getItemPreviewUrl(it);
+            if (fid && delSet.has(fid)) return false;
+            if (purl && delSet.has(purl)) return false;
+            return true;
+          }).map(function (it) {
+            const md = it.metadata || {};
+            const copy = Object.assign({}, it);
+            if (!copy.tg_file_id && md.tg_file_id) copy.tg_file_id = String(md.tg_file_id);
+            if (!copy.preview_video_url && md.preview_video_url) copy.preview_video_url = String(md.preview_video_url);
+            if (!copy.preview_thumb_url && md.preview_thumb_url) copy.preview_thumb_url = String(md.preview_thumb_url);
+            if (!copy.gh_video_asset_id && md.gh_video_asset_id) copy.gh_video_asset_id = String(md.gh_video_asset_id);
+            if (!copy.gh_thumb_asset_id && md.gh_thumb_asset_id) copy.gh_thumb_asset_id = String(md.gh_thumb_asset_id);
+            if (!copy.tg_thumb_file_id && md.tg_thumb_file_id) copy.tg_thumb_file_id = String(md.tg_thumb_file_id);
+            if (!copy.thumb_data_url && md.thumb_data_url) copy.thumb_data_url = String(md.thumb_data_url);
+            if (!copy.tg_message_id && md.tg_message_id) copy.tg_message_id = String(md.tg_message_id);
+            if (!copy.created_at_ist && copy.timestamp_ist) copy.created_at_ist = copy.timestamp_ist;
+            return copy;
+          });
+          merged.sort(function (a, b) {
+            const ta = String((a && (a.timestamp_ist || a.created_at_ist)) || "");
+            const tb = String((b && (b.timestamp_ist || b.created_at_ist)) || "");
+            return ta > tb ? -1 : ta < tb ? 1 : 0;
+          });
+          snap.notifications = merged.slice(0, 40);
+          updatedAny = true;
+        }
+      }
+    } catch (e) {}
+
+    try {
+      const rRuns = await fetch("https://api.github.com/repos/" + GITHUB_REPO + "/actions/runs?per_page=15", {
+        headers: { Accept: "application/vnd.github+json" }
+      });
+      if (rRuns.ok) {
+        const jRuns = await rRuns.json();
+        if (Array.isArray(jRuns.workflow_runs)) {
+          const oldWf = snap.workflow || {};
+          const prevRuns = Array.isArray(oldWf.workflow_runs) ? oldWf.workflow_runs : [];
+          const byId = {};
+          prevRuns.forEach(function (pr) { if (pr && pr.id) byId[String(pr.id)] = pr; });
+          const nextRuns = jRuns.workflow_runs.map(function (r) {
+            const prevR = byId[String(r.id)] || {};
+            return Object.assign({}, prevR, {
+              id: r.id,
+              run_number: r.run_number || "",
+              name: r.name || "Steps of Tomorrow Auto Producer",
+              display_title: r.display_title || r.name || "Steps of Tomorrow Auto Producer",
+              event: r.event || "",
+              actor: (r.triggering_actor && r.triggering_actor.login) || (r.actor && r.actor.login) || "",
+              head_branch: r.head_branch || "main",
+              status: r.status || "",
+              conclusion: r.conclusion || "",
+              created_ist: r.created_at ? new Date(r.created_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }) + " IST" : "",
+              created_at_ist: prevR.created_at_ist || (r.created_at ? new Date(r.created_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }) + " IST" : ""),
+              url: r.html_url,
+              html_url: r.html_url
+            });
+          });
+          snap.workflow = Object.assign({}, oldWf, { ok: true, workflow_runs: nextRuns, recent_runs: nextRuns });
+          updatedAny = true;
+        }
+      }
+    } catch (e) {}
+
+    return updatedAny ? snap : null;
+  }
+
   async function refreshDashboard(options) {
     if (!state.token || state.isRefreshing) return;
     state.isRefreshing = true;
     const opts = options || {};
     const rBtn = $("refresh-btn");
-    if (rBtn && opts.force) rBtn.disabled = true;
+    if (rBtn && opts.manual) rBtn.disabled = true;
 
     try {
-      const snap = await apiPost("dashboard_snapshot", { force: Boolean(opts.force) });
+      const snap = await apiPost("dashboard_snapshot", {
+        force: Boolean(opts.force),
+        bypass_cooldown: Boolean(opts.bypass_cooldown)
+      });
       if (snap && snap.auth_required) {
         handleLogout();
         return;
       }
       if (snap && snap.ok) {
-        state.snapshot = snap;
-        try { localStorage.setItem(KEYS.snapshot, JSON.stringify(snap)); } catch (e) {}
-        renderPageFromSnapshot(snap, { force: Boolean(opts.force), background: Boolean(opts.background) });
-        if (snap.quota_warning && opts.force) {
-          showGlobalAlert("Apps Script UrlFetch quota is temporarily resting — displaying cached studio data cleanly.", "warn");
+        const mergedDirect = await syncPublicGitHubTelemetry(snap);
+        const finalSnap = mergedDirect || snap;
+        state.snapshot = finalSnap;
+        try {
+          localStorage.setItem(KEYS.snapshot, JSON.stringify(finalSnap));
+          localStorage.setItem(KEYS.snapTs, String(Date.now()));
+        } catch (e) {}
+        renderPageFromSnapshot(finalSnap, { background: Boolean(opts.background) });
+        if (finalSnap.quota_warning && opts.manual) {
+          showGlobalAlert("Apps Script UrlFetch quota is resting (~1:30 PM IST reset) — showing live GitHub feed & direct CDN previews cleanly.", "warn");
         }
-      } else if (snap && snap.quota_urlfetch_exceeded && opts.force) {
-        showGlobalAlert(snap.error || "Daily UrlFetch quota exceeded — using cached data.", "warn");
+      } else {
+        const fallbackMerged = await syncPublicGitHubTelemetry(state.snapshot);
+        if (fallbackMerged) {
+          state.snapshot = fallbackMerged;
+          try { localStorage.setItem(KEYS.snapshot, JSON.stringify(fallbackMerged)); } catch (e) {}
+          renderPageFromSnapshot(fallbackMerged, { background: Boolean(opts.background) });
+        }
+        if (snap && snap.quota_urlfetch_exceeded && opts.manual) {
+          showGlobalAlert(snap.error || "Apps Script daily UrlFetch quota resting — GitHub live previews and cached metrics remain active.", "warn");
+        }
       }
     } catch (e) {
-      if (opts.force) showGlobalAlert("Could not reach backend service.", "err");
+      const fallbackMerged = await syncPublicGitHubTelemetry(state.snapshot);
+      if (fallbackMerged) {
+        state.snapshot = fallbackMerged;
+        renderPageFromSnapshot(fallbackMerged, { background: Boolean(opts.background) });
+      } else if (opts.manual) {
+        showGlobalAlert("Could not reach backend service.", "err");
+      }
     } finally {
       state.isRefreshing = false;
       if (rBtn) rBtn.disabled = false;
@@ -2425,7 +2627,7 @@
     }
   });
 
-  function enterPortal() {
+  function enterPortal(fromInteractiveAuth) {
     if ($("auth-view")) {
       setVisible($("auth-view"), false);
       $("auth-view").inert = false;
@@ -2433,24 +2635,33 @@
     setVisible($("portal-view"), true);
     setMobileDrawer(false, false);
 
+    let cacheAgeSec = 9999;
     try {
       const cachedRaw = localStorage.getItem(KEYS.snapshot);
+      const cachedTs = Number(localStorage.getItem(KEYS.snapTs) || "0");
+      if (cachedTs > 0) cacheAgeSec = (Date.now() - cachedTs) / 1000;
       if (cachedRaw) {
         state.snapshot = JSON.parse(cachedRaw);
-        renderPageFromSnapshot(state.snapshot, { force: true });
+        renderPageFromSnapshot(state.snapshot, {});
       }
     } catch (e) {}
+
+    if (fromInteractiveAuth && $("workspace-heading")) {
+      window.requestAnimationFrame(function () {
+        $("workspace-heading").focus();
+      });
+    }
 
     if (state.page === "overview") {
       $("overview-run-check-btn").addEventListener("click", async function () {
         const res = await apiPost("control_trigger", { params: { video_type: "auto", force_run: false } });
         showGlobalAlert(res.ok ? "Auto schedule check triggered." : (res.error || "Trigger failed."), res.ok ? "ok" : "err");
-        refreshDashboard({ force: true });
+        refreshDashboard({ force: true, bypass_cooldown: true, manual: true });
       });
       $("overview-night-summary-btn").addEventListener("click", async function () {
         const res = await apiPost("control_trigger", { params: { video_type: "auto", night_summary: true } });
         showGlobalAlert(res.ok ? "Night daily summary dispatched to Telegram." : (res.error || "Trigger failed."), res.ok ? "ok" : "err");
-        refreshDashboard({ force: true });
+        refreshDashboard({ force: true, bypass_cooldown: true, manual: true });
       });
     } else if (state.page === "assistant") {
       initAssistantPage();
@@ -2467,7 +2678,18 @@
       initSettingsPage();
     }
 
-    refreshDashboard({ force: true });
+    if (cacheAgeSec > 75 || !state.snapshot) {
+      refreshDashboard({ force: false, background: Boolean(state.snapshot) });
+    } else {
+      syncPublicGitHubTelemetry(state.snapshot).then(function (merged) {
+        if (merged) {
+          state.snapshot = merged;
+          try { localStorage.setItem(KEYS.snapshot, JSON.stringify(merged)); } catch (e) {}
+          renderPageFromSnapshot(merged, { background: true });
+        }
+      });
+      scheduleRefresh();
+    }
   }
 
   function initCommonChrome() {
@@ -2480,7 +2702,7 @@
 
     if ($("refresh-btn")) {
       $("refresh-btn").addEventListener("click", function () {
-        refreshDashboard({ force: true });
+        refreshDashboard({ force: true, bypass_cooldown: true, manual: true });
         announce("Refreshing dashboard data");
       });
     }

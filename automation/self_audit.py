@@ -477,14 +477,14 @@ def run_self_audit(check_youtube: bool = False) -> dict[str, Any]:
         _assert("backdrop-filter:" not in styles_css and ".bg-orb" not in styles_css and '[data-theme="light"]' in styles_css, "Check light/dark theme or TalkBack overlay CSS in docs/styles.css")
         _assert("--sidebar-bg:" in styles_css and "--header-bg:" in styles_css, "docs/styles.css missing distinct sidebar/header background tokens")
         code_gs = (ROOT_DIR / "cloud" / "telegram_apps_script" / "Code.gs").read_text(encoding="utf-8")
-        for gs_marker in ("notify_lang", "LANGUAGE MIRRORING", "setup_sync_config", "DEFAULT_WEB_APP_URL", "delete_test_video", "save_portal_prefs", "thumbnail_url", "video_details", "analytics_breakdown", "webhook_health", "LAST_DISPATCH_HISTORY", "recent_runs"):
+        for gs_marker in ("notify_lang", "LANGUAGE MIRRORING", "setup_sync_config", "DEFAULT_WEB_APP_URL", "delete_test_video", "save_portal_prefs", "thumbnail_url", "video_details", "analytics_breakdown", "webhook_health", "LAST_DISPATCH_HISTORY", "recent_runs", "LAST_GOOD_SNAP_N", "preview_video_url"):
             _assert(gs_marker in code_gs, f"Apps Script Code.gs missing {gs_marker}")
         app_js = (ROOT_DIR / "docs" / "app.js").read_text(encoding="utf-8")
-        _assert('https://script.google.com/macros/s/' in app_js and '/exec";' in app_js and 'aria-modal' in app_js and 'fetchTestVideoBlobChunked' in app_js and 'shouldSkipDomRewrite' in app_js and 'CONCURRENCY = 3' in app_js and 'getItemFileId' in app_js and 'res.answer || res.reply' in app_js and 'formatWorkflowInputsChips' in app_js, "docs/app.js missing endpoint / aria-modal / fast parallel chunked video / live banner inputs")
+        _assert('https://script.google.com/macros/s/' in app_js and '/exec";' in app_js and 'aria-modal' in app_js and 'fetchTestVideoBlobChunked' in app_js and 'shouldSkipDomRewrite' in app_js and 'CONCURRENCY = 3' in app_js and 'getItemFileId' in app_js and 'res.answer || res.reply' in app_js and 'formatWorkflowInputsChips' in app_js and 'preview_video_url' in app_js and 'syncPublicGitHubTelemetry' in app_js, "docs/app.js missing endpoint / aria-modal / fast parallel chunked video / live banner inputs / direct preview URL")
         for removed_js in ("backend-url-input", "save-backend-btn", "STORAGE_API_KEY", "updateBackendStatusHint"):
             _assert(removed_js not in app_js, f"Found removed backend config JS marker in docs/app.js: {removed_js}")
         notifier_py = (ROOT_DIR / "automation" / "notifier.py").read_text(encoding="utf-8")
-        _assert('"160k"' in notifier_py and '"48000"' in notifier_py, "notifier.py must preserve HD 160k/48kHz audio on previews")
+        _assert('"160k"' in notifier_py and '"48000"' in notifier_py and '_upload_preview_assets_to_github' in notifier_py, "notifier.py must preserve HD 160k/48kHz audio and direct GitHub release preview upload")
         gp_py = (ROOT_DIR / "automation" / "gemini_pipeline.py").read_text(encoding="utf-8")
         mb_py = (ROOT_DIR / "automation" / "media_builder.py").read_text(encoding="utf-8")
         _assert("start_threshold=-70dB" in gp_py and "afade=t=out" in gp_py and "tail_clone_sec" in mb_py, "Pipeline missing smooth tail fade or dynamic video tail padding")
