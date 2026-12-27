@@ -1,5 +1,22 @@
 [
   {
+    "id": "feed_1798382830546_night_summary",
+    "timestamp_ist": "2026-12-27T20:17:10+05:30",
+    "event": "night_summary",
+    "title": "Steps of Tomorrow — Night Daily Progress Report",
+    "message": "*Steps of Tomorrow — Night Daily Progress Report*\nDate: 27 Dec 2026 (Sunday)\n\n*1. Morning Check Status:*\n- Morning check ran cleanly and found today's schedule already covered (no duplicate created).\n\n*2. Today's Production & Scheduling:*\n- *Long Documentary Video:* वैज्ञानिकों के पैरों तले खिसकी ज़मीन! James Webb के 'Little Red Dots' का खौफनाक सच | Space Hindi (scheduled @ Today at 11:00 AM IST)\n  Link: https://youtu.be/icwGd5yfTHg\n\n*3. Overall Channel & Analytics Summary:*\n- Recent 16 public videos average *353* views each.\n- Scheduled queue covered through *03 Jan 2027*.\n- YouTube Analytics (28d): *4340* views, *4756* watch minutes (79.3h), avg retention *47.6%*, net subscribers *+33*.",
+    "source": "pipeline",
+    "metadata": {
+      "date": "2026-12-27",
+      "gh_run_id": "52124951690",
+      "gh_run_number": "108",
+      "tg_message_ids": [
+        "154"
+      ],
+      "tg_message_id": "154"
+    }
+  },
+  {
     "id": "feed_1798337806918_night_summary",
     "timestamp_ist": "2026-12-27T07:46:46+05:30",
     "event": "night_summary",
