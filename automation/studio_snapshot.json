@@ -1,15 +1,15 @@
 {
   "ok": true,
   "snapshot_source": "github_actions_sync",
-  "synced_at_ist": "27 Dec 2026, 08:19:23 IST",
-  "synced_epoch_ms": 1798339763484,
+  "synced_at_ist": "27 Dec 2026, 11:21:05 IST",
+  "synced_epoch_ms": 1798350665489,
   "channel": {
     "id": "UCY5eQAkGQFKhR6SldB_oNng",
     "title": "Steps of Tomorrow",
     "custom_url": "@stepsoftomorrow",
     "subscribers": 39,
-    "total_views": 4511,
-    "video_count": 14
+    "total_views": 5540,
+    "video_count": 15
   },
   "schedule_decision": {
     "today_ist": "2026-12-27",
@@ -24,7 +24,7 @@
         "url": "https://youtu.be/icwGd5yfTHg",
         "title": "वैज्ञानिकों के पैरों तले खिसकी ज़मीन! James Webb के 'Little Red Dots' का खौफनाक सच | Space Hindi",
         "format": "long",
-        "mode": "scheduled",
+        "mode": "published_today",
         "publish_ist": "2026-12-27 11:00 IST"
       },
       {
@@ -38,14 +38,6 @@
     ],
     "scheduled_until": "2027-01-03",
     "upcoming_scheduled_videos": [
-      {
-        "video_id": "icwGd5yfTHg",
-        "url": "https://youtu.be/icwGd5yfTHg",
-        "title": "वैज्ञानिकों के पैरों तले खिसकी ज़मीन! James Webb के 'Little Red Dots' का खौफनाक सच | Space Hindi",
-        "format": "long",
-        "mode": "scheduled",
-        "publish_ist": "2026-12-27 11:00 IST"
-      },
       {
         "video_id": "X5jVhNmuVa4",
         "url": "https://youtu.be/X5jVhNmuVa4",
@@ -128,7 +120,7 @@
       "views": 4340,
       "estimatedMinutesWatched": 4756,
       "averageViewDuration": 100,
-      "averageViewPercentage": 47.62,
+      "averageViewPercentage": 47.61,
       "subscribersGained": 37,
       "subscribersLost": 4,
       "likes": 126,
@@ -139,7 +131,7 @@
       "views": 4295,
       "estimatedMinutesWatched": 4707,
       "averageViewDuration": 100,
-      "averageViewPercentage": 49.04,
+      "averageViewPercentage": 49.03,
       "subscribersGained": 32,
       "subscribersLost": 4,
       "likes": 119,
@@ -176,7 +168,7 @@
         "views": 585,
         "estimatedMinutesWatched": 566,
         "averageViewDuration": 89,
-        "averageViewPercentage": 41.94,
+        "averageViewPercentage": 41.91,
         "subscribersGained": 5
       },
       {
@@ -232,7 +224,7 @@
         "views": 576,
         "estimatedMinutesWatched": 541,
         "averageViewDuration": 85,
-        "averageViewPercentage": 50.07,
+        "averageViewPercentage": 50.01,
         "subscribersGained": 5,
         "likes": 28,
         "comments": 0
@@ -353,7 +345,7 @@
           "views": 4295,
           "estimatedMinutesWatched": 4707,
           "averageViewDuration": 100,
-          "averageViewPercentage": 49.04,
+          "averageViewPercentage": 49.03,
           "subscribersGained": 32,
           "subscribersLost": 4,
           "likes": 119,
@@ -364,7 +356,7 @@
           "views": 4295,
           "estimatedMinutesWatched": 4707,
           "averageViewDuration": 100,
-          "averageViewPercentage": 49.04,
+          "averageViewPercentage": 49.03,
           "subscribersGained": 32,
           "subscribersLost": 4,
           "likes": 119,
@@ -401,7 +393,7 @@
             "views": 585,
             "estimatedMinutesWatched": 566,
             "averageViewDuration": 89,
-            "averageViewPercentage": 41.94,
+            "averageViewPercentage": 41.91,
             "subscribersGained": 5
           },
           {
@@ -457,7 +449,7 @@
             "views": 576,
             "estimatedMinutesWatched": 541,
             "averageViewDuration": 85,
-            "averageViewPercentage": 50.07,
+            "averageViewPercentage": 50.01,
             "subscribersGained": 5,
             "likes": 28,
             "comments": 0
@@ -632,7 +624,7 @@
           "views": 4340,
           "estimatedMinutesWatched": 4756,
           "averageViewDuration": 100,
-          "averageViewPercentage": 47.62,
+          "averageViewPercentage": 47.61,
           "subscribersGained": 37,
           "subscribersLost": 4,
           "likes": 126,
@@ -643,7 +635,7 @@
           "views": 4295,
           "estimatedMinutesWatched": 4707,
           "averageViewDuration": 100,
-          "averageViewPercentage": 49.04,
+          "averageViewPercentage": 49.03,
           "subscribersGained": 32,
           "subscribersLost": 4,
           "likes": 119,
@@ -680,7 +672,7 @@
             "views": 585,
             "estimatedMinutesWatched": 566,
             "averageViewDuration": 89,
-            "averageViewPercentage": 41.94,
+            "averageViewPercentage": 41.91,
             "subscribersGained": 5
           },
           {
@@ -736,7 +728,7 @@
             "views": 576,
             "estimatedMinutesWatched": 541,
             "averageViewDuration": 85,
-            "averageViewPercentage": 50.07,
+            "averageViewPercentage": 50.01,
             "subscribersGained": 5,
             "likes": 28,
             "comments": 0
@@ -911,7 +903,7 @@
           "views": 4340,
           "estimatedMinutesWatched": 4756,
           "averageViewDuration": 100,
-          "averageViewPercentage": 47.62,
+          "averageViewPercentage": 47.61,
           "subscribersGained": 37,
           "subscribersLost": 4,
           "likes": 126,
@@ -922,7 +914,7 @@
           "views": 4295,
           "estimatedMinutesWatched": 4707,
           "averageViewDuration": 100,
-          "averageViewPercentage": 49.04,
+          "averageViewPercentage": 49.03,
           "subscribersGained": 32,
           "subscribersLost": 4,
           "likes": 119,
@@ -959,7 +951,7 @@
             "views": 585,
             "estimatedMinutesWatched": 566,
             "averageViewDuration": 89,
-            "averageViewPercentage": 41.94,
+            "averageViewPercentage": 41.91,
             "subscribersGained": 5
           },
           {
@@ -1015,7 +1007,7 @@
             "views": 576,
             "estimatedMinutesWatched": 541,
             "averageViewDuration": 85,
-            "averageViewPercentage": 50.07,
+            "averageViewPercentage": 50.01,
             "subscribersGained": 5,
             "likes": 28,
             "comments": 0
@@ -1184,16 +1176,16 @@
     {
       "video_id": "icwGd5yfTHg",
       "url": "https://youtu.be/icwGd5yfTHg",
-      "thumbnail_url": "https://i9.ytimg.com/vi/icwGd5yfTHg/mqdefault.jpg?sqp=CKz3wdkG&rs=AOn4CLDGP422G69OqNA1dgZa3S-_twKcdQ",
+      "thumbnail_url": "https://i.ytimg.com/vi/icwGd5yfTHg/mqdefault.jpg",
       "title": "वैज्ञानिकों के पैरों तले खिसकी ज़मीन! James Webb के 'Little Red Dots' का खौफनाक सच | Space Hindi",
       "format": "long",
       "duration_sec": 317,
-      "privacy": "private",
-      "scheduled_publish_ist": "2026-12-27 11:00 IST",
-      "published_ist": "2026-12-27 01:33 IST",
-      "views": 0,
-      "likes": 0,
-      "comments": 0,
+      "privacy": "public",
+      "scheduled_publish_ist": "",
+      "published_ist": "2026-12-27 11:00 IST",
+      "views": 1,
+      "likes": 1,
+      "comments": 1,
       "description": "ब्रह्मांड की शुरुआत में छिपे उन रहस्यमयी 'लिटल रेड डॉट्स' का सच जानिए जिन्हें देखकर नासा के वैज्ञानिक भी हैरान हैं।\n\nइस वीडियो में जानें:\n• जेम्स वेब टेलीस्कोप द्वारा खोजे गए रहस्यमयी लिटल रेड डॉट्स\n• ब्रह्मांड की शुरुआती आकाशगंगाओं और सुपरमैसिव ब्लैक होल्स का अजीब मेल\n• भौतिकी के नियमों को चुनौती देती नई अंतरिक्ष खोजें\n\n⏱️ Chapters:\n00:00 — खौफनाक लाल बिंदु\n00:27 — जेम्स वेब का कमाल\n00:50 — रहस्यमयी डॉट्स\n01:17 — आंकड़ों का खेल\n01:31 — असंभव तारे या कुछ और?\n01:54 — ब्लैक होल का साया\n02:17 — क्या फिजिक्स गलत है?\n02:36 — समय का विरोधाभास\n02:46 — रहस्यमयी गैस के बादल\n03:06 — वैज्ञानिकों की बहस\n03:21 — ब्रह्मांड की अनकही गाथा\n03:37 — भविष्य की तकनीक\n03:47 — अंधेरे का साम्राज्य\n04:02 — जिज्ञासा की यात्रा\n04:15 — अंतिम सत्य की तलाश\n04:28 — समय का थम जाना\n04:43 — अंत से शुरुआत\n04:59 — स्टेप्स ऑफ़ टुमॉरो\n\n🔬 स्रोत व संदर्भ:\nNASA James Webb Space Telescope Official Data & Science Updates\n\n🎵 Background Music Attribution:\n\"Martian Cowboy\" by Kevin MacLeod (incompetech.com)\nLicensed under Creative",
       "tags": [
         "Black Hole",
@@ -1207,7 +1199,14 @@
         "ब्रह्मांड",
         "विज्ञान"
       ],
-      "top_comments": []
+      "top_comments": [
+        {
+          "author": "@StepsofTomorrow",
+          "text": "आपके अनुसार क्या ये लिटल रेड डॉट्स किसी नए ब्रह्मांड का द्वार हैं? हमें कमेंट में जरूर बताएं!",
+          "likes": 0,
+          "published_ist": "2026-12-27 11:21 IST"
+        }
+      ]
     },
     {
       "video_id": "GQeZ-J7ZFjo",
@@ -1219,8 +1218,8 @@
       "privacy": "public",
       "scheduled_publish_ist": "",
       "published_ist": "2026-12-26 18:00 IST",
-      "views": 1000,
-      "likes": 28,
+      "views": 1020,
+      "likes": 31,
       "comments": 0,
       "description": "ब्लैक होल तो सब कुछ निगल जाता है — लेकिन क्या ब्रह्मांड में इसका बिल्कुल उल्टा जुड़वाँ 'व्हाइट होल' भी मौजूद है, जिसमें कुछ भी अंदर ही नहीं जा सकता?\n\nइस 2.5 मिनट की हिंदी शॉर्ट में जानिए आइंस्टीन के सापेक्षता सिद्धांत का गणित, वॉर्महोल कनेक्शन, ऊष्मागतिकी (Thermodynamics) की पहेली, लूप क्वांटम ग्रैविटी का 'ब्लैक-टू-व्हाइट होल बाउंस', 2006 के रहस्यमयी GRB 060614 विस्फोट और क्या हमारा Big Bang खुद एक महाकाय व्हाइट होल था — इस अद्भुत विज्ञान की पूरी कहानी!\n\n🎵 Music Credits (Creative Commons By Attribution 4.0):\n\"Martian Cowboy\" & \"Lightless Dawn\" by Kevin MacLeod (incompetech.com)\nLicensed under Creative Commons: By Attribution 4.0 License\nhttp://creativecommons.org/licenses/by/4.0/\n\n🖼️ Space Imagery Credits (Public Domain):\n• NASA / GSFC / JPL-Caltech / Hubble / Chandra / Fermi / Swift\n\n✨ अंतरिक्ष और ब्रह्मांड के ऐसे ही रहस्यों के लिए Like, Share और Steps of Tomorrow को Subscribe ज़रूर करें!\n\n#Shorts #WhiteHole #BlackHole #Wormhole #BigBang #QuantumGravity #SpaceHindi #StepsOfTomorrow #A",
       "tags": [
@@ -1330,7 +1329,7 @@
     {
       "video_id": "04LyXTcwN1k",
       "url": "https://youtu.be/04LyXTcwN1k",
-      "thumbnail_url": "https://i9.ytimg.com/vi/04LyXTcwN1k/mqdefault.jpg?sqp=CKz3wdkG&rs=AOn4CLC_YYF_PXRU8MkTfhXQALR8m1IHvw",
+      "thumbnail_url": "https://i9.ytimg.com/vi/04LyXTcwN1k/mqdefault.jpg?sqp=CIjOwtkG&rs=AOn4CLDHGlcvevszPjfAHyQ7wOOKv-U-cA",
       "title": "1 चम्मच = माउंट एवरेस्ट से भारी! | Neutron Star का डरावना सच #Shorts",
       "format": "short",
       "duration_sec": 147,
@@ -1362,7 +1361,7 @@
     {
       "video_id": "8uFX3__D0bA",
       "url": "https://youtu.be/8uFX3__D0bA",
-      "thumbnail_url": "https://i9.ytimg.com/vi/8uFX3__D0bA/mqdefault.jpg?sqp=CKz3wdkG&rs=AOn4CLAfwU6KBRWEaLfLt6eCniIIvtL-zw",
+      "thumbnail_url": "https://i9.ytimg.com/vi/8uFX3__D0bA/mqdefault.jpg?sqp=CIjOwtkG&rs=AOn4CLBlr0ozp0syxe1vQf5_aK2lYaY_fA",
       "title": "काँच की बारिश और हीरे का ग्रह! | अंतरिक्ष के 4 सबसे डरावने ग्रह #Shorts",
       "format": "short",
       "duration_sec": 139,
@@ -1394,7 +1393,7 @@
     {
       "video_id": "9RdyPRlRTkA",
       "url": "https://youtu.be/9RdyPRlRTkA",
-      "thumbnail_url": "https://i9.ytimg.com/vi/9RdyPRlRTkA/mqdefault.jpg?sqp=CKz3wdkG&rs=AOn4CLASZzzUKou5wMggL0KrQRoj08-sCg",
+      "thumbnail_url": "https://i9.ytimg.com/vi/9RdyPRlRTkA/mqdefault.jpg?sqp=CIjOwtkG&rs=AOn4CLBpPyd5z_hoxw2wtNMUZ0vuR6LSSw",
       "title": "मंगल ग्रह के असली वैज्ञानिक रहस्य: क्या यहाँ जीवन था? #Shorts",
       "format": "short",
       "duration_sec": 170,
@@ -1431,7 +1430,7 @@
       "privacy": "public",
       "scheduled_publish_ist": "",
       "published_ist": "2026-12-24 07:00 IST",
-      "views": 264,
+      "views": 266,
       "likes": 2,
       "comments": 0,
       "description": "क्या ब्रह्मांड की कोई आखिरी दीवार है, या यह अनंत है? आखिर हमारा यूनिवर्स कितना लंबा है?\n\nइस संपूर्ण हिंदी अंतरिक्ष डॉक्यूमेंट्री में पृथ्वी (12,742 km) से उड़ान भरकर चाँद, सूरज, सौरमंडल व ऊर्ट क्लाउड (2 प्रकाश-वर्ष), प्रॉक्सिमा सेंटॉरी, हमारी आकाशगंगा Milky Way (1 लाख प्रकाश-वर्ष), एंड्रोमेडा, लोकल ग्रुप, लानियाकिया सुपरक्लस्टर (52 करोड़ प्रकाश-वर्ष), कॉस्मिक वेब, बूट्स वॉइड और हरक्यूलिस-कोरोना बोरियालिस ग्रेट वॉल से होते हुए Observable Universe के असली पैमाने — 93 अरब प्रकाश-वर्ष (93 Billion Light-Years) — और उसके बाहर के अनंत रहस्य को आसान और रोमांचक हिंदी में समझें!\n\n📌 अध्याय (Chapters):\n00:00 अध्याय 1: एक सवाल जो दिमाग़ हिला दे — क्या ब्रह्मांड की कोई दीवार है?\n01:59 अध्याय 2: प्रकाश-वर्ष और सौरमंडल का असली किनारा — ऊर्ट क्लाउड\n04:16 अध्याय 3: पड़ोसी सितारों की ख़ामोशी और हमारी विशाल आकाशगंगा\n06:31 अध्याय 4: आकाशगंगाओं का महासागर — एंड्रोमेडा और लोकल ग्रुप\n08:42 अध्याय 5: लानियाकिया — एक लाख आकाशगंगाओं की महा-नदी\n10:48 अध्याय 6: कॉस्मिक वेब और महा-शून्य — ब्रह्मांड का सबसे डरावना स",
@@ -1451,7 +1450,7 @@
     {
       "video_id": "GhE7ekL01MY",
       "url": "https://youtu.be/GhE7ekL01MY",
-      "thumbnail_url": "https://i9.ytimg.com/vi/GhE7ekL01MY/mqdefault.jpg?sqp=CKz3wdkG&rs=AOn4CLC1LrjEhHbiTXSdrEReSroDbHueIQ",
+      "thumbnail_url": "https://i9.ytimg.com/vi/GhE7ekL01MY/mqdefault.jpg?sqp=CIjOwtkG&rs=AOn4CLB80fbuTQ5Ys0ve-ser_9J5nkP94Q",
       "title": "ब्रह्मांड कैसे बना? | Big Bang Theory संपूर्ण डॉक्यूमेंट्री (23.2 Min) — 0 से अनंत",
       "format": "long",
       "duration_sec": 1390,
@@ -1510,7 +1509,7 @@
     {
       "video_id": "ef_FLe2SkQA",
       "url": "https://youtu.be/ef_FLe2SkQA",
-      "thumbnail_url": "https://i9.ytimg.com/vi/ef_FLe2SkQA/mqdefault.jpg?sqp=CKz3wdkG&rs=AOn4CLAugiPS5ntCPTQDYz2rGE1NNV13Yw",
+      "thumbnail_url": "https://i9.ytimg.com/vi/ef_FLe2SkQA/mqdefault.jpg?sqp=CIjOwtkG&rs=AOn4CLBRlPaHK7NvAIo1XM4xOL3FKMjSjg",
       "title": "ब्रह्मांड कैसे बना? | Big Bang Theory की असली कहानी 13.8 अरब साल पहले #Shorts",
       "format": "short",
       "duration_sec": 123,
@@ -1542,7 +1541,7 @@
     {
       "video_id": "0EP3y-AtmRA",
       "url": "https://youtu.be/0EP3y-AtmRA",
-      "thumbnail_url": "https://i9.ytimg.com/vi/0EP3y-AtmRA/mqdefault.jpg?sqp=CKz3wdkG&rs=AOn4CLBo1t5Y4-xS0XuyaMw89MMfHUkzcw",
+      "thumbnail_url": "https://i9.ytimg.com/vi/0EP3y-AtmRA/mqdefault.jpg?sqp=CIjOwtkG&rs=AOn4CLCqqZwJpxt6h2zy8BcTAZeeZfUWQQ",
       "title": "प्यासे कौवे ने खुद पानी क्यों नहीं पिया? अनसुना सच! #Shorts #HindiStory",
       "format": "short",
       "duration_sec": 83,
@@ -1573,7 +1572,7 @@
     {
       "video_id": "vN6Kb2J6z-Y",
       "url": "https://youtu.be/vN6Kb2J6z-Y",
-      "thumbnail_url": "https://i9.ytimg.com/vi/vN6Kb2J6z-Y/mqdefault.jpg?sqp=CKz3wdkG&rs=AOn4CLBM2c4GI71RgMCS-ej2RepbdpKH7A",
+      "thumbnail_url": "https://i9.ytimg.com/vi/vN6Kb2J6z-Y/mqdefault.jpg?sqp=CIjOwtkG&rs=AOn4CLBcKYXPYJJoPkKxa-wAPNu3NLZgsg",
       "title": "5 मिनट में 10 Septillion साल का हिसाब! Quantum Computer का रहस्य! #Shorts #QuantumComputing",
       "format": "short",
       "duration_sec": 137,
@@ -1603,7 +1602,7 @@
     {
       "video_id": "RPudyOBIvCE",
       "url": "https://youtu.be/RPudyOBIvCE",
-      "thumbnail_url": "https://i9.ytimg.com/vi/RPudyOBIvCE/mqdefault.jpg?sqp=CKz3wdkG&rs=AOn4CLD2_l_a2WIkcwrjSTRFCAz3nNN-tQ",
+      "thumbnail_url": "https://i9.ytimg.com/vi/RPudyOBIvCE/mqdefault.jpg?sqp=CIjOwtkG&rs=AOn4CLD8II8vy8uiS6rHawGK_SLxb_N__g",
       "title": "सूरज को छूकर ज़िंदा लौट आया ये Spacecraft! 6,92,000 km/h की रफ़्तार! #Shorts #ParkerSolarProbe",
       "format": "short",
       "duration_sec": 134,
@@ -1634,7 +1633,7 @@
     {
       "video_id": "X5jVhNmuVa4",
       "url": "https://youtu.be/X5jVhNmuVa4",
-      "thumbnail_url": "https://i9.ytimg.com/vi/X5jVhNmuVa4/mqdefault.jpg?sqp=CKz3wdkG&rs=AOn4CLBtXRtVE77bt7jqbZNVKdbWaI-8dg",
+      "thumbnail_url": "https://i9.ytimg.com/vi/X5jVhNmuVa4/mqdefault.jpg?sqp=CIjOwtkG&rs=AOn4CLAUitrnJGs4G8m_yORIx-MEsJIH2g",
       "title": "क्या Time Travel सच में संभव है? आइंस्टीन का चौंकाने वाला सच! #Shorts #TimeTravel #SpaceHindi",
       "format": "short",
       "duration_sec": 144,
@@ -1722,7 +1721,7 @@
       "privacy": "public",
       "scheduled_publish_ist": "",
       "published_ist": "2026-12-22 07:00 IST",
-      "views": 58,
+      "views": 59,
       "likes": 4,
       "comments": 0,
       "description": "इतिहास की किताबों में आज़ादी सिर्फ़ एक तारीख़ लगती है — 15 अगस्त 1947... लेकिन उस एक सुबह के पीछे करीब 350 साल का अंधेरा, करोड़ों बेनाम हिंदुस्तानियों का सब्र, टूटे करघों का सन्नाटा और बलिदान से लिखी एक अंतहीन कहानी छिपी है।\n\nइस संपूर्ण ऐतिहासिक डॉक्यूमेंट्री कहानी में सुनिए — 1608 में सूरत के तट पर ‘हेक्टर’ जहाज़ से आए मुट्ठी भर व्यापारियों ने कैसे पूरे भारत पर कब्ज़ा किया, उन अकालों और करों के बीच आम भारतीय कैसे ज़िंदा रहे और कैसे 1857 के संग्राम, स्वदेशी क्रांति, काला पानी, जलियाँवाला बाग, असहयोग, भगत सिंह, दांडी मार्च, भारत छोड़ो और आज़ाद हिंद फ़ौज के ज़रिए भारत ने 15 अगस्त 1947 की सुबह आज़ादी हासिल की।\n\n📌 अध्याय (Chapters):\n00:00 अध्याय 1: सोने की चिड़िया और सूरत का पहला सौदा (1600–1707)\n02:24 अध्याय 2: प्लासी का धोखा और गुलामी की पहली ज़ंजीर (1757–1764)\n04:36 अध्याय 3: सूखते करघे, अकाल और ज़िंदा रहने का संघर्ष (1770–1856)\n06:56 अध्याय 4: 1857 की महाक्रांति — रोटी, कमल और तलवार (1857–1858)\n09:11 अध्याय 5: जब कलम और विचारों ने बंदूक से बड़ी क्रांति रची (1858–1905)\n11:26 अध्याय 6: क",
