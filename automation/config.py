@@ -162,8 +162,8 @@ LONG_PROFILE = RenderProfile(
     fps=24,
     plate_width=1920,
     plate_height=1080,
-    target_beats=18,
-    max_words_per_beat=85,
+    target_beats=22,
+    max_words_per_beat=135,
     ass_fontsize=68,
     ass_margin_l=96,
     ass_margin_r=96,
@@ -185,7 +185,7 @@ def parse_target_duration_spec(spec: str, kind: str) -> tuple[float, float] | No
     if is_min_unit:
         nums = [n * 60.0 for n in nums]
 
-    lo_cap, hi_cap = (22.0, 175.0) if kind == "short" else (120.0, 1800.0)
+    lo_cap, hi_cap = (22.0, 179.0) if kind == "short" else (120.0, 1800.0)
     if len(nums) == 1:
         center = max(lo_cap, min(hi_cap, nums[0]))
         lo_s = max(lo_cap, round(center * 0.90, 1))
@@ -212,9 +212,9 @@ def resolve_render_profile(video_type: str, target_duration_spec: str = "") -> R
     if base.kind == "short":
         beats = max(3, min(10, int(round(mid_s / 15.0))))
     else:
-        beats = max(6, min(20, int(round(mid_s / 33.0))))
+        beats = max(6, min(28, int(round(mid_s / 45.0))))
     est_words = mid_s * 2.45
-    max_w = max(28, min(120, int(round((est_words / beats) * 1.35)) + 10))
+    max_w = max(28, min(160, int(round((est_words / beats) * 1.35)) + 10))
     return replace(
         base,
         target_beats=beats,

@@ -20,7 +20,9 @@ Create authentic, realistic, monetization-safe **3D & Cinematic Space & Universe
 4. **ALWAYS HD AI VOICEOVER (`hi-IN`)**:
    - **Never ask the user to upload their own voiceover.** Always generate crisp, natural, broadcast-grade HD AI Hindi voiceover (`hi-IN`) automatically.
 5. **EXACT DURATION FIT & ZERO DIALOGUE CUTOFF**:
-   - Strictly budget script word count to match the target duration (`~135-145 Hindi words/min`).
+   - **Default Shorts (`9:16`):** **2 to 3 minutes** (`~120s-179s`, approx. `280-420` Hindi words at `~135-145 words/min`).
+   - **Default Long-Form (`16:9`):** **15 to 20 minutes** (`~900s-1200s`, approx. `2,100-2,850` Hindi words at `~135-145 words/min`).
+   - **Custom Duration Override:** Whenever the creator specifies a custom duration via the **Android App, Website, or AI prompt** (e.g., `45s`, `60s`, `5 min`, `8-10 min`), strictly follow that custom duration instead of the default range.
    - Always render final video length to **`audio_duration + 1.2s`** safety tail so the final dialogue never cuts off prematurely.
 6. **DHRUV RATHEE NARRATION STYLE**:
    - Calm, confident, analytical, conversational Hindi tone (*"आसान भाषा में समझें तो..."*, *"ज़रा सोचिए..."*, *"क्या आपने कभी सोचा है..."*).
@@ -39,7 +41,7 @@ Create authentic, realistic, monetization-safe **3D & Cinematic Space & Universe
 ---
 
 ## Autonomous 4-Stage Pipeline Execution
-1. **Autonomous Topic & Format Lock**: Pick one fresh, non-duplicate Space & Universe topic aligned with channel performance (no menu prompt). Use target format & duration automatically (`9:16` Short or `16:9` Long-Form).
+1. **Autonomous Topic & Format Lock**: Pick one fresh, non-duplicate Space & Universe topic aligned with channel performance (no menu prompt). Use **2-3 min** for default Shorts, **15-20 min** for default Long-Form, or the exact **custom duration** requested via App, Website, or AI prompt.
 2. **Exact-Duration Dhruv Rathee Style Hindi Script**: Generate clean spoken Devanagari Hindi (`~135-145 words/min`, no emojis, no `[SFX]` tags, no speaker labels) plus matched visual/3D scene prompts, SFX moods, and `martian_cowboy`/`lightless_dawn` BGM selection.
 3. **HD AI Voiceover + Hybrid Visuals + `audio/space/` BGM + SFX + Colorful Captions**: Synthesize HD `hi-IN` AI voiceover, build/fetch matched space visuals & B-roll, mix voiceover + sidechain-ducked `audio/space/` BGM + synced SFX, render vibrant colorful captions, and lock final length to **`audio_duration + 1.2s`**.
 4. **Broadcast QA & Full YouTube SEO Pack**: Verify loudness, clean luma, zero dialogue cutoff, safe-zone captions, and visual contact sheet before generating viral title, timestamped description + hashtags, tags (`<= 500 chars`), and matching space thumbnail.

@@ -517,6 +517,7 @@ def generate_episode_plan(
         "- SPACE FOLDER BGM ONLY: Always choose `bgm_id` strictly from our curated `audio/space/` tracks (`martian_cowboy` or `lightless_dawn`). Do NOT choose `auto_download` and do NOT omit background music.\n"
         "- VISUAL STYLE: Realistic 3D/cinematic space, planets, black holes, nebulae, spacecraft flybys, NASA/ISRO missions only. Zero cartoons, zero horror, zero user photos/talking heads/avatars.\n"
         "- NARRATION TONE: Dhruv Rathee style — calm, confident, analytical, conversational Hindi (e.g., 'आसान भाषा में समझें तो...', 'ज़रा सोचिए...', 'क्या आपने कभी सोचा है...').\n"
+        "- DEFAULT DURATIONS & CUSTOM OVERRIDE: Default Shorts = 2 to 3 minutes; default Long-Form = 15 to 20 minutes. If a custom duration is requested via App, Website, or AI prompt, strictly honor that custom duration.\n"
         "- SFX & TAIL: Pair transitions/reveals with crisp animation-synced SFX moods (`whoosh`, `boom`, `tick`, `rise`) and keep final spoken lines complete for the `audio_duration + 1.2s` safety tail.\n"
         if skill_text
         else ""
@@ -539,7 +540,11 @@ def generate_episode_plan(
         dur_t_max_w = SHORT_TARGET_MAX_WORDS
         per_b_min = 33
         per_b_max = 38
-        format_dur_label = "strictly 2m15s to 2m40s natural speech" if is_short else "~8 to 12 minutes"
+        format_dur_label = (
+            "strictly 2 to 3 minutes natural speech (approx 280 to 420 Hindi words)"
+            if is_short
+            else "15 to 20 minutes natural speech (approx 2,100 to 2,850 Hindi words total)"
+        )
 
     perf_summary = str((performance_brief or {}).get("prompt_summary") or "").strip()
     if custom_topic.strip():
