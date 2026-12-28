@@ -578,50 +578,30 @@ def generate_episode_plan(
 
     extra_prompt_note = f"\n\nADDITIONAL CREATIVE DIRECTIONS:\n{custom_prompt.strip()}" if custom_prompt.strip() else ""
 
-    prompt = f"""You are an award-winning Hindi storyteller & retention writer for YouTube channel "Steps of Tomorrow".
-Create a complete, factually accurate, deeply human Hindi {"YouTube Shorts (9:16 vertical story, " + format_dur_label + ")" if is_short else "Long Documentary Video (16:9 widescreen, " + format_dur_label + ")"} episode plan.
+    prompt = f"""You are the autonomous Hindi Space & Universe video producer for YouTube channel "Steps of Tomorrow".
+Follow ONLY the Space Decoded Skill Guide below as your SINGLE authoritative creative specification — ignore any old generic templates.
+Format: {"YouTube Shorts (9:16 vertical, " + format_dur_label + ")" if is_short else "Long Documentary Video (16:9 widescreen, " + format_dur_label + ")"}
 
-{topic_directive}{skill_block}{extra_prompt_note}
+{skill_block}
 
-ALREADY PUBLISHED / SCHEDULED VIDEOS (DO NOT REPEAT THESE TOPICS):
+{topic_directive}{extra_prompt_note}
+
+ALREADY PUBLISHED / SCHEDULED VIDEOS (STRICT NO-DUPLICATE CHECK — DO NOT REPEAT):
 {recent_block}
 
-AVAILABLE SPACE BACKGROUND MUSIC TRACKS (pick ONLY from `audio/space/` — `martian_cowboy` or `lightless_dawn`):
+CURATED `audio/space/` BGM TRACKS (pick ONLY `martian_cowboy` or `lightless_dawn`):
 {bgm_menu}
 
-STRICT PRODUCTION & RETENTION RULES:
-1. Hyper-Natural Human Hindi & Spoken Pacing (CRITICAL):
-   - Write `hindi_narration` EXACTLY like a charismatic Indian narrator speaking face-to-face to a friend — conversational, vivid, emotional, rhythmic, and effortless to listen to.
-   - NEVER sound like robotic textbook translation or formal newsreading. Use natural spoken bridges ("ज़रा सोचिए...", "सुनकर यकीन नहीं होगा...", "लेकिन असली मोड़ तो यहीं आता है...", "पर रुकिए—"), short punchy sentences mixed with thoughtful pauses (`—`), and direct "आप" curiosity hooks.
-   - BANNED CLICHÉ INTROS: NEVER start `beat_01` with "नमस्कार दोस्तों", "आज के वीडियो में हम जानेंगे", or "स्वागत है".
-   - 0–3s SCROLL-STOPPER HOOK (`beat_01`): Drop the viewer straight into a jaw-dropping paradox, question, or visual scene in the very first sentence.
-   - RETENTION OPEN LOOPS: Place mini-cliffhangers at `beat_03` and `beat_07` ("लेकिन इसके पीछे का असली राज़ जो वैज्ञानिकों को भी डराता है...") so viewers watch to the end!
-   - SEAMLESS LOOP ENDING (`beat_{profile.target_beats:02d}`): Deliver the emotional payoff + connect smoothly back to the opening hook + natural CTA mentioning "स्टेप्स ऑफ़ टुमॉरो" and subscribing.
-   - Spell out numbers, years, and English acronyms phonetically in Devanagari inside `hindi_narration` so TTS pronounces them cleanly (e.g., "दो सौ पचास प्रकाश वर्ष", "एच डी एक आठ नौ सात तीन तीन बी", "सोलह सौ ईस्वी"), while keeping crisp English/Hindi labels on `plate` and `thumbnail`.
-   - Total beats: exactly {profile.target_beats} beats (`beat_01` .. `beat_{profile.target_beats:02d}`).
-   - CRITICAL NATURAL LENGTH RULE: Each beat's `hindi_narration` MUST be {f"{per_b_min} to {per_b_max} Hindi words (so TOTAL narration across all {profile.target_beats} beats equals {dur_t_min_w} to {dur_t_max_w} words — matching {format_dur_label} naturally at 1.0x speed!)" if (is_short or has_custom_dur) else "55 to 85 Hindi words"}.
-2. Title, Slug, Engagement Comment & Metadata:
-   - `slug`: short lowercase ASCII kebab-case (max 36 chars, e.g. `mars-deepest-secrets`).
-   - `title`: punchy Hindi + English curiosity hook under 90 characters{" ending with #Shorts" if is_short else ""}.
-   - `tags`: 10-14 relevant Hindi & English tags, keeping total text concise (<380 chars).
-   - `hashtags`: 4-6 concise hashtags without spaces (e.g., `#SpaceFactsHindi`, `#StepsOfTomorrow`).
-   - `engagement_comment`: 1 short, intriguing Hindi question for the comment section asking viewers their opinion/guess about the video's mystery (to boost comments!).
-   - `bgm_query`: short English mood/genre keywords for BGM fallback or fresh download (e.g. `"dark ambient space"`, `"cinematic mystery"`).
-3. Stock Motion Video B-Roll, Realistic Photos, Cloudflare AI Custom Scenes & Mood SFX:
-   - `visual_style_guide`: one crisp English cinematography style phrase (lens, lighting, color palette) shared across the episode so stock photos, video clips, and AI-generated realistic visuals look visually unified and matching.
-   - Mix `visual_kind`: {"use `'plate'` on ONLY 2 beats (`beat_04` for a concise scientific comparison card, and `beat_10` for the closing endcard) and use `'image'` on ALL other 8 beats for dramatic real-world / NASA / stock video visuals!" if is_short else "use `'plate'` on 3 to 4 key beats (including final endcard) and `'image'` on all other beats."}
-   - `video_query`: 2 to 4 concise English keywords optimized for real stock motion video B-roll (e.g. `"galaxy stars deep space"`, `"scientist telescope night"`, `"ocean waves storm"`, `"planet mars orbit"`).
-   - `image_query`: concise, descriptive English search keywords for a **REAL, photorealistic photograph or genuine NASA/JPL/ESO scientific space visual** matching the first half of that beat (NO cartoon, NO illustration charts, NO poster text). Every beat MUST have a unique `image_query`.
-   - `use_ai_image` & `ai_image_prompt`: Keep real web images and stock video B-roll as the backbone, AND set `"use_ai_image": true` on {"2 to 3" if is_short else "3 to 5"} `'image'` beats where a bespoke, hyper-realistic scene (e.g. an imagined cosmic surface, historical reconstruction, futuristic rover close-up, or rare event not cleanly found on stock sites) makes the video look dramatically more lifelike! Provide a vivid **photorealistic real-camera `ai_image_prompt`** on ALL `'image'` beats (e.g. `"Raw 35mm DSLR documentary photograph of ..., natural atmospheric light, realistic surface texture, consistent color palette, zero cartoon, zero text"`) — even when `use_ai_image` is `false` (used automatically via Cloudflare Workers AI if web image search finds no realistic photo!). Set `use_ai_image: false` and `ai_image_prompt: ""` on `'plate'` beats.
-   - `extra_image_queries`: provide {1 if is_short else 2} MORE distinct real photograph search query({"s" if not is_short else ""}) for EVERY `'image'` beat (set `[]` only for `'plate'` beats).
-   - `sfx_mood`: choose `"boom"` (major reveal/shock/opening hook), `"tick"` (data/plate/fact reveal), `"rise"` (tension build), `"whoosh"` (normal visual transition), or `"none"`.
-   - `sfx_query`: set `""` (empty string).
-   - `plate.stats`: exactly 3 short stat items per plate (`label` <= 18 chars, `value` <= 22 chars).
-   - `plate.accent`: bright hex color like `#38bdf8`, `#fbbf24`, `#fb923c`, `#f43f5e`, `#a78bfa`, or `#34d399`.
-   - `endcard.items`: exactly 4 concise summary items for the closing screen.
-4. Thumbnail:
-   - Short punchy lines that fit cleanly on a poster (`headline_top` <= 18 chars, `headline_bottom` <= 20 chars, `sub_banner` <= 42 chars, `bottom_callout` <= 28 chars).
-   - Provide `image_query_primary` and `image_query_secondary` for realistic high-resolution space/planet photography.
+TECHNICAL JSON OUTPUT REQUIREMENTS (must match schema exactly):
+- Exactly {profile.target_beats} beats (`beat_01` .. `beat_{profile.target_beats:02d}`).
+- Word count per beat `hindi_narration`: {f"{per_b_min} to {per_b_max} spoken Devanagari Hindi words (total {dur_t_min_w} to {dur_t_max_w} words matching {format_dur_label})" if (is_short or has_custom_dur) else "95 to 130 spoken Devanagari Hindi words (total 2,100 to 2,850 words matching 15 to 20 minutes)"}. Spell numbers/acronyms phonetically in Devanagari inside `hindi_narration`; NO emojis, NO `[SFX]` tags, NO speaker labels.
+- Visual mix (real internet videos + HD images + space scenes):
+  - Set `visual_kind: "plate"` on ONLY {2 if is_short else 3} key beats (including final beat `{profile.target_beats:02d}`); set `visual_kind: "image"` on all other beats so real video B-roll + HD space visuals play throughout.
+  - On EVERY non-plate beat, provide: `video_query` (2-4 crisp English keywords for real space/NASA/Pixabay video clips), `image_query` (unique realistic space photo query), `extra_image_queries` ({1 if is_short else 2} additional realistic space queries), and `ai_image_prompt` (photorealistic 3D/cinematic space scene prompt — zero cartoon, zero horror, zero faces/avatars, zero text). Set `use_ai_image: true` on 1-3 key beats.
+  - `sfx_mood`: `"whoosh"`, `"boom"`, `"tick"`, `"rise"`, or `"none"`; `sfx_query`: `""`.
+  - `visual_style_guide`: one crisp unified cinematic space lighting/color/lens phrase.
+  - `plate.stats`: 3 short items (`label` <= 18 chars, `value` <= 22 chars); `plate.accent`: bright hex; `endcard.items`: 4 concise summary items.
+- Metadata & Thumbnail: `slug` (lowercase ASCII kebab-case <= 36 chars), `title` (< 90 chars{" ending with #Shorts" if is_short else ""}), `tags` (10-14 Hindi/English tags < 380 chars total), `hashtags` (4-6), `engagement_comment` (1 short Hindi question), `bgm_query` (space mood keywords), thumbnail lines (`headline_top` <= 18 chars, `headline_bottom` <= 20 chars, `sub_banner` <= 42 chars, `bottom_callout` <= 28 chars, `image_query_primary`, `image_query_secondary`).
 """
 
     rebalance_schema = {

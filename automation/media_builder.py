@@ -1048,73 +1048,93 @@ def _try_pixabay_video_api(query: str, dest_mp4: Path) -> bool:
     pixabay_key = os.environ.get("PIXABAY_API_KEY", "").strip()
     if not pixabay_key:
         return False
-    try:
-        resp = requests.get(
-            "https://pixabay.com/api/videos/",
-            params={"key": pixabay_key, "q": query, "per_page": 6, "min_duration": 3},
-            timeout=20,
-        )
-        if not resp.ok:
-            return False
-        for hit in resp.json().get("hits") or []:
-            vids = hit.get("videos") or {}
-            for size_key in ("medium", "large", "small"):
-                vinfo = vids.get(size_key) or {}
-                u = vinfo.get("url")
-                if u and int(vinfo.get("width") or 0) >= 640 and _validate_and_save_video(str(u), dest_mp4):
-                    return True
-    except Exception as exc:
-        print(f"PIXABAY_VIDEO_WARN ({query}): {exc}")
+    queries = [query.strip()]
+    words = query.strip().split()
+    if len(words) > 2:
+        queries.append(" ".join(words[:2]))
+    queries.append("space galaxy universe")
+    seen: set[str] = set()
+    for q in queries:
+        if not q or q.lower() in seen:
+            continue
+        seen.add(q.lower())
+        try:
+            resp = requests.get(
+                "https://pixabay.com/api/videos/",
+                params={"key": pixabay_key, "q": q, "per_page": 8, "min_duration": 3},
+                timeout=20,
+            )
+            if not resp.ok:
+                continue
+            for hit in resp.json().get("hits") or []:
+                vids = hit.get("videos") or {}
+                for size_key in ("medium", "large", "small"):
+                    vinfo = vids.get(size_key) or {}
+                    u = vinfo.get("url")
+                    if u and int(vinfo.get("width") or 0) >= 640 and _validate_and_save_video(str(u), dest_mp4, min_luma=12.0):
+                        return True
+        except Exception as exc:
+            print(f"PIXABAY_VIDEO_WARN ({q}): {exc}")
     return False
 
 
 def _try_nasa_video_api(query: str, dest_mp4: Path) -> bool:
-    short_q = " ".join(query.split()[:3]).strip() or query
-    try:
-        resp = requests.get(
-            NASA_SEARCH_URL,
-            params={"q": short_q, "media_type": "video"},
-            timeout=15,
-        )
-        if not resp.ok:
-            return False
-        items = resp.json().get("collection", {}).get("items") or []
-        for item in items[:5]:
-            href = item.get("href")
-            if not href:
-                continue
-            coll = requests.get(href, timeout=12)
-            if not coll.ok:
-                continue
-            mp4s = sorted(
-                (
-                    u
-                    for u in coll.json()
-                    if isinstance(u, str)
-                    and u.lower().endswith(".mp4")
-                    and any(t in u.lower() for t in ("~medium", "~small", "~mobile"))
-                ),
-                key=lambda u: (0 if "~medium" in u.lower() else 1, u),
+    words = query.split()
+    candidates = [" ".join(words[:3]).strip() or query, "deep space galaxy", "nebula stars cosmos"]
+    seen: set[str] = set()
+    for short_q in candidates:
+        if not short_q or short_q.lower() in seen:
+            continue
+        seen.add(short_q.lower())
+        try:
+            resp = requests.get(
+                NASA_SEARCH_URL,
+                params={"q": short_q, "media_type": "video"},
+                timeout=15,
             )
-            for u in mp4s[:2]:
-                if _validate_and_save_video(u, dest_mp4):
-                    return True
-    except Exception as exc:
-        print(f"NASA_VIDEO_WARN ({short_q}): {exc}")
+            if not resp.ok:
+                continue
+            items = resp.json().get("collection", {}).get("items") or []
+            for item in items[:6]:
+                href = item.get("href")
+                if not href:
+                    continue
+                coll = requests.get(href, timeout=12)
+                if not coll.ok:
+                    continue
+                mp4s = sorted(
+                    (
+                        u
+                        for u in coll.json()
+                        if isinstance(u, str)
+                        and u.lower().endswith(".mp4")
+                        and not any(bad in u.lower() for bad in ("_thumb", "audio"))
+                    ),
+                    key=lambda u: (
+                        0 if "~medium" in u.lower() else (1 if "~small" in u.lower() else (2 if "~large" in u.lower() else 3)),
+                        u,
+                    ),
+                )
+                for u in mp4s[:3]:
+                    if _validate_and_save_video(u, dest_mp4, min_luma=10.0):
+                        return True
+        except Exception as exc:
+            print(f"NASA_VIDEO_WARN ({short_q}): {exc}")
     return False
 
 
 def _try_download_stock_video(query: str, dest_mp4: Path, is_portrait: bool) -> bool:
-    """Try fetching an HD/4K MP4 stock B-roll clip from Pexels, Pixabay, or NASA Video."""
+    """Fetch an HD MP4 stock B-roll clip from Pexels, Pixabay, or NASA Video (always space-enabled)."""
     if _try_pexels_video_api(query, dest_mp4, is_portrait=is_portrait):
         print(f"VID_BROLL_OK [Pexels]: {query}")
         return True
     if _try_pixabay_video_api(query, dest_mp4):
         print(f"VID_BROLL_OK [Pixabay]: {query}")
         return True
-    if any(kw in query.lower() for kw in SPACE_KEYWORDS) and _try_nasa_video_api(query, dest_mp4):
+    if _try_nasa_video_api(query, dest_mp4):
         print(f"VID_BROLL_OK [NASA]: {query}")
         return True
+    print(f"VID_BROLL_MISS: {query}")
     return False
 
 
@@ -1834,7 +1854,10 @@ def prepare_media_and_audio_assets(
         has_stock_video_keys = bool(
             os.environ.get("PEXELS_API_KEY", "").strip() or os.environ.get("PIXABAY_API_KEY", "").strip()
         )
-        max_video_clips = (5 if has_stock_video_keys else 3) if profile.kind == "short" else (8 if has_stock_video_keys else 4)
+        max_video_clips = sum(
+            1 for idx_b, b_obj in enumerate(plan["beats"])
+            if not ((b_obj.get("visual_kind") == "plate") or idx_b == len(plan["beats"]) - 1)
+        )
         video_clips_fetched = 0
         is_portrait = profile.kind == "short"
         style_guide = str(plan.get("visual_style_guide") or "").strip()
@@ -1880,7 +1903,8 @@ def prepare_media_and_audio_assets(
                     image_tasks.append((idx, sub_idx, q, dest, shot_ai_prompt, prefer_ai_shot, 100 + idx * 10 + sub_idx, is_plate))
                 slot_dests.append(dest)
 
-            if not is_plate and not use_ai and len(planned_video_indices) < max_video_clips and (has_stock_video_keys or idx % 2 == 0):
+            # Always fetch real internet video B-roll for non-plate beats so videos & images mix richly
+            if not is_plate and len(planned_video_indices) < max_video_clips:
                 planned_video_indices.append((idx, q_video, img_dir / f"broll_{idx:02d}.mp4"))
 
             beat_slots.append({
@@ -1952,6 +1976,7 @@ def prepare_media_and_audio_assets(
                 video_clips_fetched += 1
             beat_images[bid] = paths_for_beat[0]
             beat_image_lists[bid] = paths_for_beat
+        print(f"VIDEO_BROLL_SUMMARY: fetched {video_clips_fetched}/{len(planned_video_indices)} real internet video clips")
 
         # 2. Thumbnail images
         th = plan["thumbnail"]
