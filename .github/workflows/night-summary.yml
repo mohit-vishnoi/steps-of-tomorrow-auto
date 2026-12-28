@@ -1,0 +1,65 @@
+name: Night Daily Summary
+
+on:
+  schedule:
+    - cron: '43 15 * * *' # 09:13 PM IST
+    - cron: '07 16 * * *' # 09:37 PM IST
+  workflow_dispatch:
+    inputs:
+      notify_lang:
+        description: 'Summary language (auto, hi, en)'
+        type: choice
+        options: [auto, hi, en]
+        default: auto
+
+permissions:
+  contents: write
+
+concurrency:
+  group: night-daily-summary
+  cancel-in-progress: false
+
+jobs:
+  daily-summary:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Install Python dependencies
+        run: pip install --upgrade pip && pip install -r requirements.txt
+
+      - name: Send AI-friendly Night Summary
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_API_KEY_BACKUP: ${{ secrets.GEMINI_API_KEY_BACKUP }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          GITHUB_TOKEN: ${{ github.token }}
+          NIGHT_SUMMARY: 'true'
+          NOTIFY_LANG: ${{ github.event.inputs.notify_lang || 'auto' }}
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          PYTHONUNBUFFERED: '1'
+        run: python -u -m automation.run_pipeline
+
+      - name: Save notify state
+        if: ${{ !cancelled() }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git pull --rebase --autostash -X theirs origin main || (git rebase --abort || true)
+          git add automation/daily_notify_state.json automation/notification_feed.json
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: save night summary state [skip ci]"
+            git push origin main || true
+          fi

@@ -1030,6 +1030,58 @@ async function fetchNotificationFeed(env, limit = 30) {
       }
     } catch {}
   }
+
+  // Also merge live GitHub Release 'test-previews' MP4 assets so test videos ALWAYS appear
+  // even when not recorded in notification_feed.json.
+  const seenUrls = new Set(ghItems.map((x) => String(x && (x.preview_video_url || (x.metadata && x.metadata.preview_video_url)) || "")).filter(Boolean));
+  try {
+    const ghHdrs = getGithubHeaders(env, false);
+    const relR = await fetch(`https://api.github.com/repos/${repo}/releases/tags/test-previews`, { headers: ghHdrs });
+    if (relR.ok) {
+      const relObj = await relR.json();
+      const assets = Array.isArray(relObj.assets) ? relObj.assets : [];
+      const thumbs = new Map();
+      for (const a of assets) {
+        const nm = String(a.name || "");
+        if (nm.endsWith("-thumb.jpg") || nm.endsWith("-thumb.png")) {
+          thumbs.set(nm.replace(/-thumb\.(jpg|png)$/i, ""), { id: String(a.id || ""), url: String(a.browser_download_url || "") });
+        }
+      }
+      for (const a of assets) {
+        const nm = String(a.name || "");
+        if (!nm.toLowerCase().endsWith(".mp4")) continue;
+        const url = String(a.browser_download_url || "");
+        if (!url || seenUrls.has(url)) continue;
+        const slug = nm.replace(/\.mp4$/i, "");
+        const thumbInfo = thumbs.get(slug) || { id: "", url: "" };
+        const cleanTitle = slug.replace(/-\d{8,}$/, "").replace(/[-_]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+        const item = {
+          id: `rel_${a.id}`,
+          event: "test_video_ready",
+          title: `Test Preview: ${cleanTitle}`,
+          message: `Private test preview ready (${Math.round((Number(a.size || 0) / 1048576) * 10) / 10} MB). Tap Play to preview or Delete to remove permanently.`,
+          timestamp_ist: formatIstDisplay(a.updated_at || a.created_at || new Date()),
+          created_at_ist: formatIstDisplay(a.updated_at || a.created_at || new Date()),
+          preview_video_url: url,
+          preview_thumb_url: thumbInfo.url,
+          gh_video_asset_id: String(a.id || ""),
+          gh_thumb_asset_id: thumbInfo.id,
+          metadata: {
+            slug,
+            title: cleanTitle,
+            dry_run: true,
+            preview_video_url: url,
+            preview_thumb_url: thumbInfo.url,
+            gh_video_asset_id: String(a.id || ""),
+            gh_thumb_asset_id: thumbInfo.id,
+            size_bytes: Number(a.size || 0)
+          }
+        };
+        if (!isNotificationDeleted(item, delMap)) ghItems.push(item);
+      }
+    }
+  } catch {}
+
   const webLogs = await kvGetJson(env, "web_activity_log", []);
   let mergedWeb = Array.isArray(webLogs) ? webLogs : [];
   if (!mergedWeb.length && env.DB) {
@@ -1466,16 +1518,41 @@ async function toolDeleteTestVideo(env, args = {}) {
       const relR = await fetch(`https://api.github.com/repos/${repo}/releases/tags/test-previews`, { headers: ghHdrs });
       if (relR.ok) {
         const relObj = await relR.json();
-        for (const a of relObj.assets || []) {
+        const assets = relObj.assets || [];
+        const explicitVidAsset = String(args.gh_video_asset_id || (matchId.startsWith("rel_") ? matchId.slice(4) : "")).trim();
+        const explicitThumbAsset = String(args.gh_thumb_asset_id || "").trim();
+        if (explicitVidAsset) delAssetIds.add(explicitVidAsset);
+        if (explicitThumbAsset) delAssetIds.add(explicitThumbAsset);
+        if (target === "latest" && !delAssetIds.size && !delSlugs.size && assets.length) {
+          const mp4s = assets.filter((x) => String(x.name || "").toLowerCase().endsWith(".mp4"));
+          mp4s.sort((a, b) => String(b.updated_at || b.created_at || "").localeCompare(String(a.updated_at || a.created_at || "")));
+          if (mp4s[0]) {
+            const topSlug = String(mp4s[0].name || "").replace(/\.mp4$/i, "");
+            if (topSlug) delSlugs.add(topSlug);
+            delAssetIds.add(String(mp4s[0].id || ""));
+          }
+        }
+        for (const a of assets) {
           const aid = String(a.id || "");
           const aname = String(a.name || "");
-          const hitA = isAll || delAssetIds.has(aid) || [...delSlugs].some((s) => s && aname.includes(s));
+          const aurl = String(a.browser_download_url || "");
+          const aslug = aname.replace(/(-thumb)?\.(mp4|jpg|png)$/i, "");
+          const hitA = isAll
+            || delAssetIds.has(aid)
+            || (matchPurl && aurl === matchPurl)
+            || (matchTitle && aname.toLowerCase().includes(matchTitle.replace(/\s+/g, "-")))
+            || [...delSlugs].some((s) => s && (aname.includes(s) || aslug === s));
           if (hitA && aid) {
             const ad = await fetch(`https://api.github.com/repos/${repo}/releases/assets/${encodeURIComponent(aid)}`, {
               method: "DELETE",
               headers: ghHdrs
             });
-            if (ad.ok) ghAssetsDeleted++;
+            if (ad.ok) {
+              ghAssetsDeleted++;
+              delKeys.push(`rel_${aid}`);
+              if (aurl) delKeys.push(aurl);
+              if (aslug) delKeys.push(`slug:${aslug}`);
+            }
           }
         }
       }
@@ -1522,7 +1599,7 @@ async function toolDeleteTestVideo(env, args = {}) {
   await invalidateStudioCaches(env);
   return {
     ok: true,
-    deleted_count: matchedItems.length,
+    deleted_count: Math.max(matchedItems.length, ghAssetsDeleted > 0 ? 1 : 0),
     deleted_test_keys: delKeys,
     deleted_all: isAll,
     telegram_deleted: tgDeleted,
@@ -1547,14 +1624,15 @@ async function getAiTextPool(env) {
   const kMain = String(env.GEMINI_API_KEY || "").trim();
   const kBak = String(env.GEMINI_API_KEY_BACKUP || "").trim();
   const kLlama = String(env.LLAMA_API_KEY || "").trim();
-  if (kMain) pool.push({ slot: "MAIN", provider: "gemini", key: kMain });
-  if (kBak && kBak !== kMain) pool.push({ slot: "BACKUP", provider: "gemini", key: kBak });
-  if (kLlama && !isGroqKey(kLlama)) {
-    pool.push({ slot: "GEMMA4_EXT", provider: "llama", key: kLlama });
-  }
+  // Prioritize Gemma 4 first to preserve Gemini API key quota; Gemini MAIN & BACKUP collaborate on failover.
   if (env.AI && typeof env.AI.run === "function") {
     pool.push({ slot: "GEMMA4", provider: "cloudflare_ai", key: "" });
   }
+  if (kLlama && !isGroqKey(kLlama)) {
+    pool.push({ slot: "GEMMA4_EXT", provider: "llama", key: kLlama });
+  }
+  if (kMain) pool.push({ slot: "MAIN", provider: "gemini", key: kMain });
+  if (kBak && kBak !== kMain) pool.push({ slot: "BACKUP", provider: "gemini", key: kBak });
   if (pool.length <= 1) return pool;
 
   const active = await kvGetJson(env, "ai_active_slot", null);
@@ -2658,12 +2736,24 @@ function buildProgressBarStr(pct) {
   return `[${"#".repeat(filled)}${"-".repeat(10 - filled)}] ${Math.round(Number(pct || 0))}%`;
 }
 
+function isActualVideoProductionRun(r) {
+  if (!r) return false;
+  const wfName = String(r.name || r.display_title || "").toLowerCase();
+  const wfPath = String(r.path || "").toLowerCase();
+  if (wfPath && !wfPath.includes("auto-video.yml")) return false;
+  if (/pages build|sync|snapshot|night|morning|audit|health/.test(wfName)) return false;
+  const inp = r.inputs || {};
+  if (inp.audit_only === true || inp.audit_only === "true") return false;
+  if (inp.night_summary === true || inp.night_summary === "true") return false;
+  return true;
+}
+
 async function runCronProgressAndSync(controller, env) {
   const token = String(env.TELEGRAM_BOT_TOKEN || "").trim();
   const chatIds = String(env.ALLOWED_CHAT_ID || "").split(",").map((s) => s.trim()).filter(Boolean);
-  const wf = await getWorkflowRunsAndState(env, 5, true);
+  const wf = await getWorkflowRunsAndState(env, 8, true);
   const runs = Array.isArray(wf.workflow_runs) ? wf.workflow_runs : [];
-  const activeRun = runs.find((r) => ["queued", "in_progress", "pending", "waiting", "requested"].includes(r.status));
+  const activeRun = runs.find((r) => ["queued", "in_progress", "pending", "waiting", "requested"].includes(r.status) && isActualVideoProductionRun(r));
   const tracker = (await kvGetJson(env, "cron_run_tracker", null)) || {};
   const nowMs = Date.now();
   const ownerEmail = getAllowedOwnerEmails(env)[0] || "";
@@ -2675,15 +2765,14 @@ async function runCronProgressAndSync(controller, env) {
     const inp = activeRun.inputs || {};
     const langPref = String(inp.notify_lang || prefs.default_notify_lang || "hi").toLowerCase();
     const curStage = String(activeRun.active_step || activeRun.status || "working");
-    const isRoutinePages = String(activeRun.name || activeRun.display_title || "").toLowerCase().includes("pages build");
     const stageChanged = !sameRun || String(tracker.last_stage || "") !== curStage;
     const minSinceLastCheck = (nowMs - Number(tracker.last_ai_check_ms || 0)) / 60000;
     const minSinceLastNotify = (nowMs - Number(tracker.last_notified_ms || 0)) / 60000;
     const startedMs = Date.parse(activeRun.run_started_at || activeRun.created_at || "") || nowMs;
     const elapsedMin = Math.max(0, Math.round((nowMs - startedMs) / 60000));
 
-    // Never send on a fixed 5-minute schedule: let Gemma 4 decide whether this moment deserves a message.
-    if (!isRoutinePages && (stageChanged || minSinceLastCheck >= 8 || elapsedMin >= 10)) {
+    // Only check real video production runs; Gemma 4 decides whether to send a friendly note.
+    if (stageChanged || minSinceLastCheck >= 8 || elapsedMin >= 10) {
       const titleTxt = activeRun.pipeline_title || inp.topic || "";
       const aiDecision = await decideAndWriteAiTelegramMessage(env, {
         eventType: "video_in_progress_check",

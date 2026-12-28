@@ -175,7 +175,7 @@ def run_self_audit(check_youtube: bool = False) -> dict[str, Any]:
     )
     _assert("संपूर्ण दैनिक प्रगति रिपोर्ट" in night_msg and "5 जनवरी 2027" in night_msg and "4100" in night_msg, f"Night summary invalid: {night_msg}")
     fail_msg = format_failure_message("Test error detail", run_url="https://example.com")
-    _assert("निर्माण कार्य में व्यवधान" in fail_msg, "Failure message invalid")
+    _assert("ध्यान दें" in fail_msg and "दिक्कत" in fail_msg, "Failure message invalid")
     _assert(_should_run_night_summary(False, "schedule", datetime(2027, 1, 4, 21, 13, tzinfo=IST)), "Night cron >= 20:00 should trigger night summary")
     _assert(not _should_run_night_summary(False, "schedule", datetime(2027, 1, 4, 5, 11, tzinfo=IST)), "Morning cron should NOT trigger night summary")
     _assert(not _should_run_night_summary(False, "workflow_dispatch", datetime(2027, 1, 4, 21, 15, tzinfo=IST)), "Manual evening dispatch without night_summary=true must NOT skip video production")

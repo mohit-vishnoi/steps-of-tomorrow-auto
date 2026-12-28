@@ -550,27 +550,38 @@
     return r && ["in_progress", "queued", "pending", "waiting", "requested"].indexOf(r.status) !== -1;
   }
 
+  function humanizeActivityStep(raw) {
+    const low = String(raw || "").toLowerCase();
+    if (/checkout|setup|install|prepare/.test(low)) return "Getting ready";
+    if (/script|plan|topic/.test(low)) return "Choosing topic & writing script";
+    if (/voice|tts|audio/.test(low)) return "Recording voice & mixing space music";
+    if (/subtitle|caption/.test(low)) return "Creating colorful captions";
+    if (/visual|image|media|b-roll/.test(low)) return "Gathering space visuals";
+    if (/render|mp4|encode/.test(low)) return "Building your final video";
+    if (/upload|publish/.test(low)) return "Uploading to YouTube";
+    if (/notify|telegram/.test(low)) return "Sending update";
+    if (/audit|qa|check/.test(low)) return "Quality check";
+    if (/sync|snapshot|history/.test(low)) return "Updating channel stats";
+    if (/queued|pending/.test(low)) return "Starting shortly";
+    return "Working on your video";
+  }
+
   function formatWorkflowInputsChips(r) {
     const chips = [];
-    chips.push({ lbl: "Run ID", val: "#" + (r.id || "--") });
-    if (r.event) chips.push({ lbl: "Trigger", val: r.event });
-    if (r.actor) chips.push({ lbl: "Actor", val: r.actor });
-    const inp = r.inputs;
+    const inp = r && r.inputs;
     if (inp && typeof inp === "object") {
-      if (inp.video_type) chips.push({ lbl: "Format", val: String(inp.video_type).toUpperCase() });
-      if (inp.target_duration_sec) chips.push({ lbl: "Length", val: String(inp.target_duration_sec) });
-      chips.push({ lbl: "Topic", val: inp.topic ? inp.topic : "AI Auto Discovery" });
-      if (inp.custom_prompt) chips.push({ lbl: "Notes", val: String(inp.custom_prompt).slice(0, 60) });
-      if (inp.audit_only === "true") chips.push({ lbl: "Mode", val: "QA Audit Only" });
-      else if (inp.night_summary === "true") chips.push({ lbl: "Mode", val: "Night Recap" });
-      else if (inp.dry_run === "true") chips.push({ lbl: "Mode", val: "Test Preview Only" });
-      else if (inp.publish_now === "true") chips.push({ lbl: "Mode", val: "Publish Immediately" });
-      else if (inp.publish_at) chips.push({ lbl: "Schedule IST", val: inp.publish_at });
-      else chips.push({ lbl: "Viral Time IST", val: inp.viral_time_ist || "auto" });
-      if (inp.auto_bgm !== undefined) chips.push({ lbl: "Fresh BGM", val: inp.auto_bgm === "true" ? "Yes" : "Studio" });
-      if (inp.force_run !== undefined) chips.push({ lbl: "Override Check", val: inp.force_run === "true" ? "Yes" : "No" });
-      if (inp.send_to_telegram === "true") chips.push({ lbl: "Send MP4", val: "Telegram + Web" });
-      if (inp.notify_lang) chips.push({ lbl: "Alerts", val: String(inp.notify_lang).toUpperCase() });
+      if (inp.video_type) chips.push({ lbl: "Type", val: inp.video_type === "short" ? "Short Video" : (inp.video_type === "long" ? "Full Video" : "Auto") });
+      if (inp.target_duration_sec && inp.target_duration_sec !== "auto") chips.push({ lbl: "Length", val: String(inp.target_duration_sec) });
+      chips.push({ lbl: "Topic", val: inp.topic ? inp.topic : "Auto Space Topic" });
+      if (inp.audit_only === "true") chips.push({ lbl: "Mode", val: "Health Check" });
+      else if (inp.night_summary === "true") chips.push({ lbl: "Mode", val: "Daily Summary" });
+      else if (inp.dry_run === "true") chips.push({ lbl: "Mode", val: "Private Preview" });
+      else if (inp.publish_now === "true") chips.push({ lbl: "Mode", val: "Publish Now" });
+      else if (inp.publish_at) chips.push({ lbl: "Schedule", val: inp.publish_at });
+      else chips.push({ lbl: "Schedule", val: inp.viral_time_ist || "Best Time" });
+      if (inp.notify_lang) chips.push({ lbl: "Language", val: String(inp.notify_lang).toUpperCase() === "EN" ? "English" : "Hindi" });
+    } else {
+      chips.push({ lbl: "Mode", val: "Space Decoded Auto" });
     }
     return chips;
   }
@@ -585,11 +596,18 @@
       return;
     }
     setVisible(banner, true);
+    const inp = active.inputs || {};
+    const isAudit = inp.audit_only === "true";
+    const isNight = inp.night_summary === "true";
+    const isTest = inp.dry_run === "true";
+    const friendlyTitle = isAudit
+      ? "Checking Channel Health"
+      : (isNight ? "Preparing Daily Summary" : (active.pipeline_title || inp.topic || (isTest ? "Creating Private Test Video" : "Creating New Space Video")));
     const stLabel = active.status === "pending" || active.status === "queued"
-      ? "Queued / Waiting for Runner"
-      : (active.active_step ? "Running: " + active.active_step : "Executing Pipeline Stage");
+      ? "Starting shortly"
+      : humanizeActivityStep(active.active_step);
     if ($("live-job-title-text")) {
-      $("live-job-title-text").textContent = (active.display_title || active.name || "Automation Workflow Active") + (active.total_steps ? " (Step " + (active.active_step_number || active.completed_steps || 1) + "/" + active.total_steps + ")" : "");
+      $("live-job-title-text").textContent = friendlyTitle;
     }
     if ($("live-job-detail")) {
       $("live-job-detail").textContent = stLabel + ((active.created_at_ist || active.created_ist) ? " • Started " + (active.created_at_ist || active.created_ist) : "");
@@ -623,7 +641,7 @@
         $("live-job-cancel-btn").disabled = true;
         const r = await apiPost("control_cancel_run", { params: { run_id: active.id } });
         $("live-job-cancel-btn").disabled = false;
-        showGlobalAlert(r.ok ? "Cancellation requested for workflow run #" + active.id : (r.error || "Cancel failed."), r.ok ? "ok" : "err");
+        showGlobalAlert(r.ok ? "Stopping the current video task..." : (r.error || "Could not stop task."), r.ok ? "ok" : "err");
         refreshDashboard({ force: true });
       };
     }
