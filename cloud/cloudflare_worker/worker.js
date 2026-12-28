@@ -189,7 +189,7 @@ function getConfigStatusMap(env) {
     LLAMA_API_KEY: Boolean(String(env.LLAMA_API_KEY || "").trim()),
     GROQ_DISABLED: true,
     GEMMA4_WORKERS_AI: Boolean(env.AI),
-    TELEGRAM_UPDATE_MODE: "ai_decided",
+    TELEGRAM_AI_DECIDED_UPDATES: true,
     YT_CLIENT_ID: Boolean(String(env.YT_CLIENT_ID || "").trim()),
     YT_CLIENT_SECRET: Boolean(String(env.YT_CLIENT_SECRET || "").trim()),
     YT_REFRESH_TOKEN: Boolean(String(env.YT_REFRESH_TOKEN || "").trim()),
