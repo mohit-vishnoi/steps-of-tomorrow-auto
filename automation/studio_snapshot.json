@@ -1,14 +1,14 @@
 {
   "ok": true,
   "snapshot_source": "github_actions_sync",
-  "synced_at_ist": "28 Dec 2026, 08:44:16 IST",
-  "synced_epoch_ms": 1798427656948,
+  "synced_at_ist": "28 Dec 2026, 12:14:11 IST",
+  "synced_epoch_ms": 1798440251435,
   "channel": {
     "id": "UCY5eQAkGQFKhR6SldB_oNng",
     "title": "Steps of Tomorrow",
     "custom_url": "@stepsoftomorrow",
     "subscribers": 46,
-    "total_views": 5673,
+    "total_views": 6332,
     "video_count": 17
   },
   "schedule_decision": {
@@ -112,7 +112,7 @@
       "views": 4510,
       "estimatedMinutesWatched": 4931,
       "averageViewDuration": 101,
-      "averageViewPercentage": 46.92,
+      "averageViewPercentage": 46.95,
       "subscribersGained": 38,
       "subscribersLost": 4,
       "likes": 135,
@@ -123,7 +123,7 @@
       "views": 4393,
       "estimatedMinutesWatched": 4816,
       "averageViewDuration": 102,
-      "averageViewPercentage": 48.82,
+      "averageViewPercentage": 48.86,
       "subscribersGained": 33,
       "subscribersLost": 4,
       "likes": 126,
@@ -167,8 +167,8 @@
         "day": "2026-12-23",
         "views": 1211,
         "estimatedMinutesWatched": 1553,
-        "averageViewDuration": 113,
-        "averageViewPercentage": 59.85,
+        "averageViewDuration": 114,
+        "averageViewPercentage": 60.089999999999996,
         "subscribersGained": 6
       },
       {
@@ -194,7 +194,7 @@
         "views": 1235,
         "estimatedMinutesWatched": 1563,
         "averageViewDuration": 113,
-        "averageViewPercentage": 66.87,
+        "averageViewPercentage": 66.91,
         "subscribersGained": 6,
         "likes": 24,
         "comments": 0
@@ -303,7 +303,7 @@
       },
       {
         "insightTrafficSourceType": "YT_SEARCH",
-        "views": 117,
+        "views": 118,
         "estimatedMinutesWatched": 61
       },
       {
@@ -345,7 +345,7 @@
           "views": 4393,
           "estimatedMinutesWatched": 4816,
           "averageViewDuration": 102,
-          "averageViewPercentage": 48.82,
+          "averageViewPercentage": 48.86,
           "subscribersGained": 33,
           "subscribersLost": 4,
           "likes": 126,
@@ -356,7 +356,7 @@
           "views": 4393,
           "estimatedMinutesWatched": 4816,
           "averageViewDuration": 102,
-          "averageViewPercentage": 48.82,
+          "averageViewPercentage": 48.86,
           "subscribersGained": 33,
           "subscribersLost": 4,
           "likes": 126,
@@ -400,8 +400,8 @@
             "day": "2026-12-23",
             "views": 1211,
             "estimatedMinutesWatched": 1553,
-            "averageViewDuration": 113,
-            "averageViewPercentage": 59.85,
+            "averageViewDuration": 114,
+            "averageViewPercentage": 60.089999999999996,
             "subscribersGained": 6
           },
           {
@@ -427,7 +427,7 @@
             "views": 1235,
             "estimatedMinutesWatched": 1563,
             "averageViewDuration": 113,
-            "averageViewPercentage": 66.87,
+            "averageViewPercentage": 66.91,
             "subscribersGained": 6,
             "likes": 24,
             "comments": 0
@@ -536,7 +536,7 @@
           },
           {
             "insightTrafficSourceType": "YT_SEARCH",
-            "views": 117,
+            "views": 118,
             "estimatedMinutesWatched": 61
           },
           {
@@ -579,7 +579,7 @@
         },
         {
           "insightTrafficSourceType": "YT_SEARCH",
-          "views": 117,
+          "views": 118,
           "estimatedMinutesWatched": 61
         },
         {
@@ -611,7 +611,7 @@
       "audience_split": [
         {
           "subscribedStatus": "UNSUBSCRIBED",
-          "views": 4306,
+          "views": 4307,
           "estimatedMinutesWatched": 4725
         },
         {
@@ -632,7 +632,7 @@
           "views": 4510,
           "estimatedMinutesWatched": 4931,
           "averageViewDuration": 101,
-          "averageViewPercentage": 46.92,
+          "averageViewPercentage": 46.95,
           "subscribersGained": 38,
           "subscribersLost": 4,
           "likes": 135,
@@ -643,7 +643,7 @@
           "views": 4393,
           "estimatedMinutesWatched": 4816,
           "averageViewDuration": 102,
-          "averageViewPercentage": 48.82,
+          "averageViewPercentage": 48.86,
           "subscribersGained": 33,
           "subscribersLost": 4,
           "likes": 126,
@@ -687,8 +687,8 @@
             "day": "2026-12-23",
             "views": 1211,
             "estimatedMinutesWatched": 1553,
-            "averageViewDuration": 113,
-            "averageViewPercentage": 59.85,
+            "averageViewDuration": 114,
+            "averageViewPercentage": 60.089999999999996,
             "subscribersGained": 6
           },
           {
@@ -714,7 +714,7 @@
             "views": 1235,
             "estimatedMinutesWatched": 1563,
             "averageViewDuration": 113,
-            "averageViewPercentage": 66.87,
+            "averageViewPercentage": 66.91,
             "subscribersGained": 6,
             "likes": 24,
             "comments": 0
@@ -823,7 +823,7 @@
           },
           {
             "insightTrafficSourceType": "YT_SEARCH",
-            "views": 117,
+            "views": 118,
             "estimatedMinutesWatched": 61
           },
           {
@@ -866,7 +866,7 @@
         },
         {
           "insightTrafficSourceType": "YT_SEARCH",
-          "views": 117,
+          "views": 118,
           "estimatedMinutesWatched": 61
         },
         {
@@ -898,7 +898,7 @@
       "audience_split": [
         {
           "subscribedStatus": "UNSUBSCRIBED",
-          "views": 4396,
+          "views": 4397,
           "estimatedMinutesWatched": 4822
         },
         {
@@ -919,7 +919,7 @@
           "views": 4510,
           "estimatedMinutesWatched": 4931,
           "averageViewDuration": 101,
-          "averageViewPercentage": 46.92,
+          "averageViewPercentage": 46.95,
           "subscribersGained": 38,
           "subscribersLost": 4,
           "likes": 135,
@@ -930,7 +930,7 @@
           "views": 4393,
           "estimatedMinutesWatched": 4816,
           "averageViewDuration": 102,
-          "averageViewPercentage": 48.82,
+          "averageViewPercentage": 48.86,
           "subscribersGained": 33,
           "subscribersLost": 4,
           "likes": 126,
@@ -974,8 +974,8 @@
             "day": "2026-12-23",
             "views": 1211,
             "estimatedMinutesWatched": 1553,
-            "averageViewDuration": 113,
-            "averageViewPercentage": 59.85,
+            "averageViewDuration": 114,
+            "averageViewPercentage": 60.089999999999996,
             "subscribersGained": 6
           },
           {
@@ -1001,7 +1001,7 @@
             "views": 1235,
             "estimatedMinutesWatched": 1563,
             "averageViewDuration": 113,
-            "averageViewPercentage": 66.87,
+            "averageViewPercentage": 66.91,
             "subscribersGained": 6,
             "likes": 24,
             "comments": 0
@@ -1110,7 +1110,7 @@
           },
           {
             "insightTrafficSourceType": "YT_SEARCH",
-            "views": 117,
+            "views": 118,
             "estimatedMinutesWatched": 61
           },
           {
@@ -1153,7 +1153,7 @@
         },
         {
           "insightTrafficSourceType": "YT_SEARCH",
-          "views": 117,
+          "views": 118,
           "estimatedMinutesWatched": 61
         },
         {
@@ -1185,7 +1185,7 @@
       "audience_split": [
         {
           "subscribedStatus": "UNSUBSCRIBED",
-          "views": 4396,
+          "views": 4397,
           "estimatedMinutesWatched": 4822
         },
         {
@@ -1207,7 +1207,7 @@
       "privacy": "public",
       "scheduled_publish_ist": "",
       "published_ist": "2026-12-28 05:00 IST",
-      "views": 23,
+      "views": 30,
       "likes": 3,
       "comments": 0,
       "description": "",
@@ -1224,7 +1224,7 @@
       "privacy": "public",
       "scheduled_publish_ist": "",
       "published_ist": "2026-12-27 19:00 IST",
-      "views": 652,
+      "views": 664,
       "likes": 20,
       "comments": 0,
       "description": "क्या टाइम ट्रैवल सिर्फ़ साइंस-फ़िक्शन फ़िल्मों तक सीमित है — या विज्ञान सच में भविष्य की यात्रा की इजाज़त देता है?\n\nइस रोमांचक हिंदी शॉर्ट में जानिए GPS सैटेलाइट्स में रोज़ हो रहा Time Dilation का लाइव सबूत, रूसी अंतरिक्ष यात्री Sergei Krikalev का असली टाइम-जंप रिकॉर्ड, 99.9% Light Speed और ब्लैक होल ग्रैविटी (Interstellar विज्ञान) से भविष्य की यात्रा, और Wormhole व स्टीफ़न हॉकिंग के Grandfather Paradox की पूरी कहानी!\n\n🎵 Music Credits (Creative Commons By Attribution 4.0):\n\"Martian Cowboy\" & \"Lightless Dawn\" by Kevin MacLeod (incompetech.com)\nLicensed under Creative Commons: By Attribution 4.0 License\nhttp://creativecommons.org/licenses/by/4.0/\n\n🖼️ Space Imagery Credits (Public Domain):\n• NASA / GSFC / JPL-Caltech / ESA / Hubble / Chandra\n\n✨ अंतरिक्ष और विज्ञान के ऐसे ही रहस्यों के लिए Like, Share और Steps of Tomorrow को Subscribe ज़रूर करें!\n\n#Shorts #TimeTravel #TimeDilation #Wormhole #Einstein #SpaceHindi #StepsOfTomorrow #InterstellarScience #AstronomyHindi",
@@ -1286,7 +1286,7 @@
       "privacy": "public",
       "scheduled_publish_ist": "",
       "published_ist": "2026-12-26 18:00 IST",
-      "views": 1085,
+      "views": 1087,
       "likes": 33,
       "comments": 1,
       "description": "ब्लैक होल तो सब कुछ निगल जाता है — लेकिन क्या ब्रह्मांड में इसका बिल्कुल उल्टा जुड़वाँ 'व्हाइट होल' भी मौजूद है, जिसमें कुछ भी अंदर ही नहीं जा सकता?\n\nइस 2.5 मिनट की हिंदी शॉर्ट में जानिए आइंस्टीन के सापेक्षता सिद्धांत का गणित, वॉर्महोल कनेक्शन, ऊष्मागतिकी (Thermodynamics) की पहेली, लूप क्वांटम ग्रैविटी का 'ब्लैक-टू-व्हाइट होल बाउंस', 2006 के रहस्यमयी GRB 060614 विस्फोट और क्या हमारा Big Bang खुद एक महाकाय व्हाइट होल था — इस अद्भुत विज्ञान की पूरी कहानी!\n\n🎵 Music Credits (Creative Commons By Attribution 4.0):\n\"Martian Cowboy\" & \"Lightless Dawn\" by Kevin MacLeod (incompetech.com)\nLicensed under Creative Commons: By Attribution 4.0 License\nhttp://creativecommons.org/licenses/by/4.0/\n\n🖼️ Space Imagery Credits (Public Domain):\n• NASA / GSFC / JPL-Caltech / Hubble / Chandra / Fermi / Swift\n\n✨ अंतरिक्ष और ब्रह्मांड के ऐसे ही रहस्यों के लिए Like, Share और Steps of Tomorrow को Subscribe ज़रूर करें!\n\n#Shorts #WhiteHole #BlackHole #Wormhole #BigBang #QuantumGravity #SpaceHindi #StepsOfTomorrow #A",
@@ -1404,7 +1404,7 @@
     {
       "video_id": "04LyXTcwN1k",
       "url": "https://youtu.be/04LyXTcwN1k",
-      "thumbnail_url": "https://i9.ytimg.com/vi/04LyXTcwN1k/mqdefault.jpg?sqp=CIimx9kG&rs=AOn4CLDq_0sJPTZTAaow9U7ht3E4TUQn6Q",
+      "thumbnail_url": "https://i9.ytimg.com/vi/04LyXTcwN1k/mqdefault.jpg?sqp=CMCIyNkG&rs=AOn4CLAOFzG5NiWeX6CpqwKRlB4D9NLHYQ",
       "title": "1 चम्मच = माउंट एवरेस्ट से भारी! | Neutron Star का डरावना सच #Shorts",
       "format": "short",
       "duration_sec": 147,
@@ -1436,7 +1436,7 @@
     {
       "video_id": "8uFX3__D0bA",
       "url": "https://youtu.be/8uFX3__D0bA",
-      "thumbnail_url": "https://i9.ytimg.com/vi/8uFX3__D0bA/mqdefault.jpg?sqp=CIimx9kG&rs=AOn4CLBhgj7DbAuxdlAyPzRqhKxRlbBAGQ",
+      "thumbnail_url": "https://i9.ytimg.com/vi/8uFX3__D0bA/mqdefault.jpg?sqp=CMCIyNkG&rs=AOn4CLC-9dr8AwKyKVM8USVeotkRq1PKQg",
       "title": "काँच की बारिश और हीरे का ग्रह! | अंतरिक्ष के 4 सबसे डरावने ग्रह #Shorts",
       "format": "short",
       "duration_sec": 139,
@@ -1468,7 +1468,7 @@
     {
       "video_id": "9RdyPRlRTkA",
       "url": "https://youtu.be/9RdyPRlRTkA",
-      "thumbnail_url": "https://i9.ytimg.com/vi/9RdyPRlRTkA/mqdefault.jpg?sqp=CIimx9kG&rs=AOn4CLDjg62l0Lm0t4si20_iiWSNjXyr7g",
+      "thumbnail_url": "https://i9.ytimg.com/vi/9RdyPRlRTkA/mqdefault.jpg?sqp=CMCIyNkG&rs=AOn4CLCjHygZ8HLjowVrd6NwntETB5KV0g",
       "title": "मंगल ग्रह के असली वैज्ञानिक रहस्य: क्या यहाँ जीवन था? #Shorts",
       "format": "short",
       "duration_sec": 170,
@@ -1525,7 +1525,7 @@
     {
       "video_id": "GhE7ekL01MY",
       "url": "https://youtu.be/GhE7ekL01MY",
-      "thumbnail_url": "https://i9.ytimg.com/vi/GhE7ekL01MY/mqdefault.jpg?sqp=CIimx9kG&rs=AOn4CLBzA4aGiReJxMeKMa6Fe6BexsNQsA",
+      "thumbnail_url": "https://i9.ytimg.com/vi/GhE7ekL01MY/mqdefault.jpg?sqp=CMCIyNkG&rs=AOn4CLB2s9uoWYP2XdLk5NHzkHMCL0Nthw",
       "title": "ब्रह्मांड कैसे बना? | Big Bang Theory संपूर्ण डॉक्यूमेंट्री (23.2 Min) — 0 से अनंत",
       "format": "long",
       "duration_sec": 1390,
@@ -1584,7 +1584,7 @@
     {
       "video_id": "ef_FLe2SkQA",
       "url": "https://youtu.be/ef_FLe2SkQA",
-      "thumbnail_url": "https://i9.ytimg.com/vi/ef_FLe2SkQA/mqdefault.jpg?sqp=CIimx9kG&rs=AOn4CLBDTxszXjUe9QtcqhLny2qzQXDRZw",
+      "thumbnail_url": "https://i9.ytimg.com/vi/ef_FLe2SkQA/mqdefault.jpg?sqp=CMCIyNkG&rs=AOn4CLD2TLz6UN_iYuHx_SwTAjPpHVZHAQ",
       "title": "ब्रह्मांड कैसे बना? | Big Bang Theory की असली कहानी 13.8 अरब साल पहले #Shorts",
       "format": "short",
       "duration_sec": 123,
@@ -1616,7 +1616,7 @@
     {
       "video_id": "0EP3y-AtmRA",
       "url": "https://youtu.be/0EP3y-AtmRA",
-      "thumbnail_url": "https://i9.ytimg.com/vi/0EP3y-AtmRA/mqdefault.jpg?sqp=CIimx9kG&rs=AOn4CLDJ9oxKycNTxbO3faRxpO6wo5wR7g",
+      "thumbnail_url": "https://i9.ytimg.com/vi/0EP3y-AtmRA/mqdefault.jpg?sqp=CMCIyNkG&rs=AOn4CLC06O5ZhO9jef3F_BqjSb5mNCDXpw",
       "title": "प्यासे कौवे ने खुद पानी क्यों नहीं पिया? अनसुना सच! #Shorts #HindiStory",
       "format": "short",
       "duration_sec": 83,
@@ -1647,7 +1647,7 @@
     {
       "video_id": "vN6Kb2J6z-Y",
       "url": "https://youtu.be/vN6Kb2J6z-Y",
-      "thumbnail_url": "https://i9.ytimg.com/vi/vN6Kb2J6z-Y/mqdefault.jpg?sqp=CIimx9kG&rs=AOn4CLB78QZ9FwmIdpnCzXoK57xiDUf1_w",
+      "thumbnail_url": "https://i9.ytimg.com/vi/vN6Kb2J6z-Y/mqdefault.jpg?sqp=CMCIyNkG&rs=AOn4CLBa88amHGq76o8dTmJVH0gvBBb8oA",
       "title": "5 मिनट में 10 Septillion साल का हिसाब! Quantum Computer का रहस्य! #Shorts #QuantumComputing",
       "format": "short",
       "duration_sec": 137,
@@ -1677,7 +1677,7 @@
     {
       "video_id": "RPudyOBIvCE",
       "url": "https://youtu.be/RPudyOBIvCE",
-      "thumbnail_url": "https://i9.ytimg.com/vi/RPudyOBIvCE/mqdefault.jpg?sqp=CIimx9kG&rs=AOn4CLBjN-bGSf2nl71WM4fDMvdmWLYDWg",
+      "thumbnail_url": "https://i9.ytimg.com/vi/RPudyOBIvCE/mqdefault.jpg?sqp=CMCIyNkG&rs=AOn4CLA-jqR8BpJEv3zlkGIx81BgEdlInQ",
       "title": "सूरज को छूकर ज़िंदा लौट आया ये Spacecraft! 6,92,000 km/h की रफ़्तार! #Shorts #ParkerSolarProbe",
       "format": "short",
       "duration_sec": 134,
@@ -1826,7 +1826,7 @@
       "privacy": "public",
       "scheduled_publish_ist": "",
       "published_ist": "2026-12-21 10:00 IST",
-      "views": 16,
+      "views": 17,
       "likes": 2,
       "comments": 0,
       "description": "दुनिया हर किसी से एक दिन में चमक मांगती है... लोग तैयार पौधा देखना चाहते हैं, लेकिन ज़मीन के नीचे दबे बीज का अंधेरा कोई नहीं देखता।\n\nयह कहानी है पहाड़ों के एक छोटे कस्बे से बड़े शहर आए 24 साल के युवा चित्रकार ईशान की — जो 6 महीने में मशहूर होने का सपना लेकर आता है, पर बड़े क्यूरेटर विशाल राठौड़ के दरवाज़े से बार-बार ठुकराया जाता है। बारिश की एक काली रात, जब आठवीं बार रिजेक्ट होकर वह अपने रंगों का बक्सा कूड़ेदान के पास छोड़कर हार मानने ही वाला था... तब उसकी मुलाक़ात होती है शांत और अनुभवी बुज़ुर्ग कला गुरु आचार्य रघुनाथ से।\n\nगुरुजी ने उसे तुरंत किसी बड़ी गैलरी की सिफ़ारिश नहीं दी — बल्कि 3 महीने तक रंग छूने से मना करके रोज़ तीन पहर सिर्फ़ एक मिट्टी के कुल्हड़ और उसकी परछाई बनाने को कहा! जब ईशान का धैर्य टूटा, तब उसे बांस के पेड़ का वह जीवन-सबक मिला जिसने उसकी पूरी ज़िंदगी बदल दी:\n\n\"बांस का पेड़ ज़मीन के अंदर पाँच साल तक सिर्फ़ जड़ें फैलाता है, बाहर एक इंच भी नहीं बढ़ता... और फिर छह हफ़्तों में नब्बे फ़ीट ऊँचा हो जाता है।\"\n\nअगर आपकी कोशिशें भी बार-बार नाकाम हो रही हैं, लोग आपके सपनों पर ",
