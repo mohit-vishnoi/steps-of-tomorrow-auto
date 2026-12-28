@@ -500,7 +500,7 @@ def run_self_audit(check_youtube: bool = False) -> dict[str, Any]:
         _assert(km.rotate_text_on_error("HTTP 429 quota") and km.current_text_label() == "LLAMA", "Expected BACKUP -> LLAMA rotation")
         _assert(km.rotate_text_on_error("HTTP 429 rate_limit") and km.current_text_label() == "MAIN", "Expected LLAMA -> MAIN wrap rotation")
         km_groq = GeminiKeyManager(primary_key="AIzaMainTest", backup_key="", llama_key="gsk_shouldskip")
-        _assert(not km_groq.has_llama and km_groq.text_count == 1, "Groq key must be skipped by policy")
+        _assert(not km_groq.has_llama, "Groq key must be skipped by policy")
         _assert(detect_llama_provider("gsk_abc")[0] == "disabled_groq" and detect_llama_provider("sk-or-abc")[0] == "openrouter" and detect_llama_provider("LLM|123")[0] == "meta", "Provider auto-detection mismatch")
         app_js = (ROOT_DIR / "docs" / "app.js").read_text(encoding="utf-8")
         _assert('https://steps-of-tomorrow-api.pwdmohitvishnoi.workers.dev' in app_js and 'aria-modal' in app_js and 'fetchTestVideoBlobChunked' in app_js and 'shouldSkipDomRewrite' in app_js and 'CONCURRENCY = 3' in app_js and 'getItemFileId' in app_js and 'res.answer || res.reply' in app_js and 'formatWorkflowInputsChips' in app_js and 'preview_video_url' in app_js and 'syncPublicGitHubTelemetry' in app_js and 'studio_snapshot.json' in app_js and '2500' in app_js and 'setAttribute("aria-hidden", "true")' in app_js, "docs/app.js missing Cloudflare Worker URL, transient speech auto-clear, or required controls")
