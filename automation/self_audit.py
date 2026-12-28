@@ -203,7 +203,7 @@ def run_self_audit(check_youtube: bool = False) -> dict[str, Any]:
     analytics_ctx = format_analytics_prompt_context(sample_analytics, {"abc123": "Sample Top Video"})
     _assert("Sample Top Video" in analytics_ctx and "61.5%" in analytics_ctx, f"Analytics context invalid: {analytics_ctx}")
     _assert(callable(query_analytics_report) and callable(_compute_today_decision_fields), "Analytics/assistant callables missing")
-    wf_doc = execute_assistant_tool("inspect_workflow_file", {"path": "automation/config.py", "start_line": 1, "end_line": 30})
+    wf_doc = execute_assistant_tool("inspect_workflow_file", {"path": "automation/config.py", "start_line": 1, "end_line": 45})
     _assert(wf_doc.get("ok") and "TEXT_MODELS" in str(wf_doc.get("content")), f"Workflow inspector failed: {wf_doc}")
     pub_now_preview = format_production_message(
         {
