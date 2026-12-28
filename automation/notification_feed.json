@@ -1,5 +1,95 @@
 [
   {
+    "id": "feed_1798473466598_episode_dry_run",
+    "timestamp_ist": "2026-12-28T21:27:46+05:30",
+    "event": "episode_dry_run",
+    "title": "चाँद वाले नए वीडियो का टेस्ट पूरा हो गया है। यह देखने के लिए तैयार है। आप एक बार इसे देख लीजिए।",
+    "message": "चाँद वाले नए वीडियो का टेस्ट पूरा हो गया है। यह देखने के लिए तैयार है। आप एक बार इसे देख लीजिए।",
+    "source": "pipeline",
+    "metadata": {
+      "slug": "moon-corona-halo-arcs",
+      "title": "चाँद के चारों तरफ ये जादुई घेरा क्या है? रहस्यमयी खगोलीय घटना! #Shorts",
+      "dry_run": true,
+      "gh_run_id": "52329538344",
+      "gh_run_number": "121",
+      "tg_message_ids": [
+        "175"
+      ],
+      "tg_message_id": "175"
+    }
+  },
+  {
+    "id": "feed_1798473443949_test_video_ready",
+    "timestamp_ist": "2026-12-28T21:27:23+05:30",
+    "event": "test_video_ready",
+    "title": "चाँद के चारों तरफ ये जादुई घेरा क्या है? रहस्यमयी खगोलीय घटना! #Shorts",
+    "message": "*चाँद के चारों तरफ ये जादुई घेरा क्या है? रहस्यमयी खगोलीय घटना! #Shorts*\nFormat: SHORT | Duration: 146.62s | Size: 80.8 MB",
+    "source": "pipeline",
+    "metadata": {
+      "slug": "moon-corona-halo-arcs",
+      "video_type": "short",
+      "topic_summary": "चाँद का रहस्यमयी कोरोना और हेलो रिंग",
+      "description": "जानें चाँद के चारों तरफ दिखने वाले उस रहस्यमयी कोरोना और हेलो रिंग का सच जो वैज्ञानिकों को भी हैरान कर देता है।\n\nइस वीडियो में जानें:\n• चाँद के चारों ओर दिखने वाला हेलो और कोरोना\n• वायुमंडल में बर्फ के क्रिस्टलों का खेल\n• खगोलीय घटनाओं का अद्भुत वैज्ञानिक सच\n\n⏱️ Chapters:\n00:00 — जादुई घेरा\n00:19 — हवा में बर्फ\n00:36 — रोशनी का खेल\n00:51 — आंकड़े\n01:06 — कोरोना का रहस्य\n01:21 — प्राचीन मान्यताएं\n01:35 — आर्क और रेनबो\n01:51 — वैज्ञानिक महत्व\n02:03 — नजरिया बदलो\n02:16 — स्टेप्स ऑफ़ टुमॉरो\n\n🔬 स्रोत व संदर्भ:\nNASA Astronomy Picture of the Day & Atmospheric Optics\n\n🎵 Background Music Attribution:\n\"Lightless Dawn\" by Kevin MacLeod (incompetech.com)\nLicensed under Creative Commons: By Attribution 4.0 License\nhttp://creativecommons.org/licenses/by/4.0/\n\n#MoonHalo #SpaceFactsHindi #StepsOfTomorrow #Astronomy #CosmicMystery",
+      "tags": [
+        "Moon Halo",
+        "Moon Corona",
+        "Space Facts Hindi",
+        "Astronomy Hindi",
+        "Steps of Tomorrow",
+        "Moon Arcs",
+        "Night Sky",
+        "Cosmic Mystery",
+        "Science Hindi",
+        "Space Exploration"
+      ],
+      "hashtags": [
+        "#MoonHalo",
+        "#SpaceFactsHindi",
+        "#StepsOfTomorrow",
+        "#Astronomy",
+        "#CosmicMystery"
+      ],
+      "key_points": [
+        "चाँद के चारों ओर दिखने वाला हेलो और कोरोना",
+        "वायुमंडल में बर्फ के क्रिस्टलों का खेल",
+        "खगोलीय घटनाओं का अद्भुत वैज्ञानिक सच"
+      ],
+      "sources": [
+        "N",
+        "A",
+        "S",
+        "A",
+        " ",
+        "A"
+      ],
+      "engagement_comment": "क्या आपने कभी आसमान में ऐसा जादुई घेरा देखा है? हमें कमेंट में बताएं!",
+      "bgm_id": "lightless_dawn",
+      "trend_source": "APOD: 2026 December 28 – Moon Corona, Halo, and Arcs over Manitoba",
+      "thumbnail_title": "चाँद के चारों तरफ | ये जादुई घेरा क्या है? | रहस्यमयी खगोलीय घटना का पर्दाफाश",
+      "duration_sec": 146.62,
+      "size_mb": 80.8,
+      "shot_count": 18,
+      "video_clip_shots": 4,
+      "cues": 61,
+      "lufs": -14.5,
+      "true_peak_db": -0.5,
+      "avg_luma": 59.8,
+      "dry_run": true,
+      "target_duration_sec": "",
+      "tg_file_id": "BAACAgUAAxkDAAOuazKG47n5BCdNhD2nCM7A1p4qE7QAAukqAALJqpBVJu6SNIIW5bU9BA",
+      "filename": "moon-corona-halo-arcs.mp4",
+      "title": "चाँद के चारों तरफ ये जादुई घेरा क्या है? रहस्यमयी खगोलीय घटना! #Shorts",
+      "tg_message_id": "174",
+      "tg_thumb_file_id": "AAMCBQADGQMAA65rMobjufkEJ02EPacIzsDWnioTtAAC6SoAAsmqkFUm7pI0ghbltQEAB20AAz0E",
+      "gh_run_id": "52329538344",
+      "gh_run_number": "121",
+      "preview_video_url": "https://github.com/mohit-vishnoi/steps-of-tomorrow-auto/releases/download/test-previews/moon-corona-halo-arcs-1798473435.mp4",
+      "preview_thumb_url": "https://github.com/mohit-vishnoi/steps-of-tomorrow-auto/releases/download/test-previews/moon-corona-halo-arcs-1798473435-thumb.jpg",
+      "gh_video_asset_id": "959410603",
+      "gh_thumb_asset_id": "959410860"
+    }
+  },
+  {
     "id": "feed_1798469657565_failure",
     "timestamp_ist": "2026-12-28T20:24:17+05:30",
     "event": "failure",
