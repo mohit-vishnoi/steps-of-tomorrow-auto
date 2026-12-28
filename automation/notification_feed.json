@@ -1,5 +1,21 @@
 [
   {
+    "id": "feed_1798469657565_failure",
+    "timestamp_ist": "2026-12-28T20:24:17+05:30",
+    "event": "failure",
+    "title": "Steps of Tomorrow — ध्यान दें",
+    "message": "Steps of Tomorrow — ध्यान दें\n\nआज की वीडियो तैयार करते समय एक छोटी सी दिक्कत आ गई थी। दोबारा कोशिश की गई, लेकिन वीडियो पूरी नहीं हो पाई।\n\nवजह: स्वचालित वीडियो निर्माण प्रक्रिया में एक अप्रत्याशित तकनीकी व्यवधान आ गया है। पूरा विवरण देखने के लिए नीचे दिए गए लॉग लिंक की जांच करें।\n\nपूरी जानकारी: https://github.com/mohit-vishnoi/steps-of-tomorrow-auto/actions/runs/52319631960",
+    "source": "pipeline",
+    "metadata": {
+      "gh_run_id": "52319631960",
+      "gh_run_number": "120",
+      "tg_message_ids": [
+        "171"
+      ],
+      "tg_message_id": "171"
+    }
+  },
+  {
     "id": "feed_1798468700105_night_summary",
     "timestamp_ist": "2026-12-28T20:08:20+05:30",
     "event": "night_summary",
