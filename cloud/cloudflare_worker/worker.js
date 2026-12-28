@@ -1936,7 +1936,7 @@ async function decideAndWriteAiTelegramMessage(env, { eventType = "update", fact
           { role: "system", content: sysPrompt },
           { role: "user", content: userPrompt }
         ],
-        max_tokens: 900,
+        max_tokens: 1800,
         temperature: 0.35
       });
       const content = (resp && resp.choices && resp.choices[0] && resp.choices[0].message && resp.choices[0].message.content) || (resp && resp.response) || "";
