@@ -699,30 +699,28 @@ def format_production_message(info: dict[str, Any], lang: str = "hi") -> str:
 
 
 def format_failure_message(diagnosis: str, run_url: str = "", lang: str = "hi") -> str:
-    """Format an emoji-free failure alert when retry could not recover in Hindi or English."""
+    """Format an emoji-free, jargon-free failure alert when retry could not recover in Hindi or English."""
     if _resolve_lang(lang) == "en":
         lines = [
-            "*Steps of Tomorrow — Automation Attention Needed*",
+            "Steps of Tomorrow — Needs Attention",
             "",
-            "Automated video production encountered an issue and could not recover after retry.",
+            "We hit a small snag while making today's video and paused after retrying.",
             "",
-            "*Details:*",
-            diagnosis[:350],
+            f"What happened: {diagnosis[:350]}",
         ]
         if run_url:
-            lines.extend(["", f"*Workflow Run Link:* {run_url}"])
+            lines.extend(["", f"Details: {run_url}"])
         return "\n".join(lines)
 
     lines = [
-        "*Steps of Tomorrow — महत्वपूर्ण सूचना (निर्माण कार्य में व्यवधान)*",
+        "Steps of Tomorrow — ध्यान दें",
         "",
-        "आज के स्वचालित वीडियो निर्माण कार्य के दौरान एक तकनीकी समस्या उत्पन्न हो गई है। प्रणाली ने स्वतः सुधार करके पुनः प्रयास किया, किंतु समस्या बनी रहने के कारण इस कार्य को रोकना पड़ा।",
+        "आज की वीडियो तैयार करते समय एक छोटी सी दिक्कत आ गई थी। दोबारा कोशिश की गई, लेकिन वीडियो पूरी नहीं हो पाई।",
         "",
-        "*समस्या का विवरण:*",
-        diagnosis[:350],
+        f"वजह: {diagnosis[:350]}",
     ]
     if run_url:
-        lines.extend(["", f"*संपूर्ण विवरण देखने का लिंक:* {run_url}"])
+        lines.extend(["", f"पूरी जानकारी: {run_url}"])
     return "\n".join(lines)
 
 
@@ -1193,6 +1191,61 @@ def send_telegram_video(
     }
 
 
+def _compose_ai_telegram_message(
+    fallback_message: str,
+    *,
+    event: str = "pipeline",
+    metadata: dict[str, Any] | None = None,
+) -> tuple[bool, str]:
+    """Ask Cloudflare Gemma 4 to turn raw update facts into a friendly, jargon-free Telegram message.
+
+    Returns (should_send, final_message). Never blocks delivery if the AI endpoint is unreachable.
+    """
+    if os.environ.get("SKIP_AI_REWRITE") == "1":
+        return True, fallback_message
+    tg_tok = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+    gh_pat = os.environ.get("GH_PAT", "").strip()
+    secret = tg_tok or gh_pat
+    if not secret:
+        return True, fallback_message
+    try:
+        import hashlib
+        from .config import CLOUDFLARE_WORKER_URL
+
+        pipe_auth = hashlib.sha256(f"sot-ai-img:{secret}".encode("utf-8")).hexdigest()
+        meta = dict(metadata) if isinstance(metadata, dict) else {}
+        lang = str(meta.get("notify_lang") or os.environ.get("NOTIFY_LANG") or "hi").strip().lower()
+        should_decide = event == "episode_started"
+        resp = requests.post(
+            f"{CLOUDFLARE_WORKER_URL}/ai_telegram_compose",
+            headers={"Content-Type": "application/json", "X-Pipeline-Auth": pipe_auth},
+            json={
+                "action": "ai_telegram_compose",
+                "event_type": event,
+                "lang": lang,
+                "should_decide": should_decide,
+                "facts": {
+                    "summary_text": fallback_message[:1800],
+                    "metadata": {k: v for k, v in meta.items() if k in ("title", "video_type", "dry_run", "status", "slug")},
+                },
+                "fallback_message": fallback_message,
+            },
+            timeout=25,
+        )
+        if resp.ok:
+            data = resp.json()
+            if data.get("ok"):
+                if not data.get("send", True):
+                    print(f"TELEGRAM_AI_SKIP [{event}]: {data.get('reason', 'ai_decided_skip')}")
+                    return False, ""
+                ai_msg = str(data.get("message") or "").strip()
+                if ai_msg:
+                    return True, ai_msg
+    except Exception as exc:
+        print(f"TELEGRAM_AI_COMPOSE_WARN [{event}]: {exc}")
+    return True, fallback_message
+
+
 def send_notifications(
     message: str,
     *,
@@ -1200,9 +1253,12 @@ def send_notifications(
     event: str = "pipeline",
     metadata: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Dispatch notifications via Telegram Bot and sync to the web notification feed."""
+    """Dispatch AI-composed friendly notifications via Telegram Bot and sync to the web feed."""
     del subject  # Email & WhatsApp intentionally unused; Telegram is the sole channel
-    tg_res = send_telegram_notification(message, event=event, metadata=metadata)
+    should_send, final_message = _compose_ai_telegram_message(message, event=event, metadata=metadata)
+    if not should_send or not final_message.strip():
+        return {"sent": False, "skipped_by_ai": True, "telegram": {"sent": False, "skipped": True, "providers": []}}
+    tg_res = send_telegram_notification(final_message, event=event, metadata=metadata)
     if os.environ.get("SKIP_FEED_WRITE") != "1":
         enriched_meta: dict[str, Any] = dict(metadata) if isinstance(metadata, dict) else {}
         gh_rid = os.environ.get("GITHUB_RUN_ID", "").strip()
@@ -1214,7 +1270,7 @@ def send_notifications(
         if tg_res.get("message_ids"):
             enriched_meta["tg_message_ids"] = list(tg_res["message_ids"])
             enriched_meta.setdefault("tg_message_id", str(tg_res["message_ids"][0]))
-        _record_notification_feed(message, event=event, metadata=enriched_meta)
+        _record_notification_feed(final_message, event=event, metadata=enriched_meta)
     return {
         "sent": bool(tg_res.get("sent")),
         "telegram": tg_res,

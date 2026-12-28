@@ -63,48 +63,34 @@ LLAMA_PROVIDER_PRESETS: dict[str, dict[str, Any]] = {
             "Llama-4-Scout-17B-16E-Instruct-FP8",
         ],
     },
-    "groq": {
-        "name": "Groq Open Models / Llama 4",
-        "base_url": "https://api.groq.com/openai/v1",
-        "models": [
-            "openai/gpt-oss-120b",
-            "qwen/qwen3.8-27b",
-            "openai/gpt-oss-20b",
-            "meta-llama/llama-4-maverick-17b-128e-instruct",
-        ],
-    },
     "openrouter": {
-        "name": "OpenRouter Llama 4",
+        "name": "OpenRouter Gemma 4",
         "base_url": "https://openrouter.ai/api/v1",
         "models": [
-            "meta-llama/llama-4-maverick:free",
-            "meta-llama/llama-4-scout:free",
-            "meta-llama/llama-4-maverick",
-            "meta-llama/llama-4-scout",
+            "google/gemma-4-26b-a4b-it:free",
+            "google/gemma-4-31b-it:free",
         ],
     },
     "cerebras": {
-        "name": "Cerebras Llama 4",
+        "name": "Cerebras Gemma 4",
         "base_url": "https://api.cerebras.ai/v1",
         "models": [
-            "llama-4-scout-17b-16e-instruct",
-            "llama-4-maverick-17b-128e-instruct",
+            "gemma-4-26b-a4b-it",
         ],
     },
     "github": {
-        "name": "GitHub Models Llama 4",
+        "name": "GitHub Models Gemma 4",
         "base_url": "https://models.github.ai/inference",
         "models": [
-            "meta/Llama-4-Maverick-17B-128E-Instruct-FP8",
-            "meta/Llama-4-Scout-17B-16E-Instruct-FP8",
+            "google/gemma-4-26b-a4b-it",
         ],
     },
     "huggingface": {
-        "name": "HuggingFace Router Llama 4",
+        "name": "HuggingFace Router Gemma 4",
         "base_url": "https://router.huggingface.co/v1",
         "models": [
-            "meta-llama/Llama-4-Maverick-17B-128E-Instruct",
-            "meta-llama/Llama-4-Scout-17B-16E-Instruct",
+            "google/gemma-4-26b-a4b-it",
+            "google/gemma-4-31b-it",
         ],
     },
 }
@@ -154,15 +140,15 @@ def detect_llama_provider(api_key: str, base_url_override: str = "") -> tuple[st
         return out
 
     low_url = override.lower()
+    if key.startswith("gsk_") or "api.groq.com" in low_url:
+        # Groq API is intentionally disabled across the workflow; use Gemma 4 instead.
+        return "disabled_groq", "", []
     if override:
         for pid, cfg in LLAMA_PROVIDER_PRESETS.items():
             if pid in low_url or (pid == "github" and "github.ai" in low_url):
                 return pid, override, _with_env_model(cfg["models"])
-        return "custom", override, _with_env_model(LLAMA_PROVIDER_PRESETS["meta"]["models"])
+        return "custom", override, _with_env_model(["gemma-4-26b-a4b-it", "gemma-4-31b-it"])
 
-    if key.startswith("gsk_"):
-        cfg = LLAMA_PROVIDER_PRESETS["groq"]
-        return "groq", str(cfg["base_url"]), _with_env_model(cfg["models"])
     if key.startswith("sk-or-"):
         cfg = LLAMA_PROVIDER_PRESETS["openrouter"]
         return "openrouter", str(cfg["base_url"]), _with_env_model(cfg["models"])
@@ -237,6 +223,8 @@ def call_llama_chat_completion(
 ) -> dict[str, Any]:
     """Execute an OpenAI-compatible Meta Llama 4 / aggregator chat completion call."""
     backend_id, resolved_base, _ = detect_llama_provider(api_key, base_url_override=base_url)
+    if backend_id == "disabled_groq" or not resolved_base:
+        raise LlamaApiError(410, "Groq API is disabled; use Gemma 4 instead.")
     endpoint = f"{resolved_base.rstrip('/')}/chat/completions"
 
     headers: dict[str, str] = {
@@ -355,8 +343,11 @@ class GeminiKeyManager:
                     continue
                 seen_llama.add(val)
                 backend_id, base_url, models = detect_llama_provider(val)
+                if backend_id == "disabled_groq":
+                    print("LLM_PROVIDER_SKIP: Groq key disabled by policy; using Gemma 4 instead.")
+                    continue
                 label = prefix if idx == 0 else f"{prefix}_{idx + 1}"
-                bname = str(LLAMA_PROVIDER_PRESETS.get(backend_id, {}).get("name") or f"Llama 4 ({backend_id})")
+                bname = str(LLAMA_PROVIDER_PRESETS.get(backend_id, {}).get("name") or f"Gemma 4 ({backend_id})")
                 self._text_slots.append((label, "llama", val, base_url, models, bname))
 
         prim_vals = _split_key_values(primary_key or os.environ.get("GEMINI_API_KEY", ""))

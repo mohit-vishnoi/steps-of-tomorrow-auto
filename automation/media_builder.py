@@ -29,7 +29,10 @@ from .config import (
     DEFAULT_TRANSITION_SFX_PATH,
     LOGO_PATH,
     LONG_IMAGES_PER_PHOTO_BEAT,
+    SAFETY_TAIL_SEC,
     SHORT_IMAGES_PER_PHOTO_BEAT,
+    SPACE_BGM_KEYS,
+    SPACE_BGM_ONLY,
     RenderProfile,
 )
 from .gemini_pipeline import probe_duration, run_ffmpeg
@@ -1437,7 +1440,20 @@ def _download_dynamic_bgm(
     work_dir: Path,
     page: Page,
 ) -> tuple[Path, str]:
-    """Use curated local BGM when chosen, or download fresh royalty-free BGM online."""
+    """Use curated `audio/space/` BGM tracks (per channel rule) before any online fallback."""
+    if SPACE_BGM_ONLY:
+        chosen_key = bgm_id if bgm_id in SPACE_BGM_KEYS else ""
+        if not chosen_key:
+            q_low = str(bgm_query or "").lower()
+            chosen_key = "martian_cowboy" if any(w in q_low for w in ("mystery", "thriller", "suspense", "black hole", "danger", "mars", "sci-fi")) else "lightless_dawn"
+        for cand in (chosen_key, *SPACE_BGM_KEYS):
+            info = BGM_TRACKS.get(cand)
+            if info:
+                p = Path(str(info["path"]))
+                if p.exists():
+                    print(f"BGM_SPACE_LOCK_OK: {cand} ({p.name})")
+                    return p, str(info["credit"])
+
     if not force_download and bgm_id in BGM_TRACKS:
         local_info = BGM_TRACKS[bgm_id]
         local_path = Path(str(local_info["path"]))
@@ -2386,9 +2402,9 @@ def render_final_video(
         seg_list.write_text("\n".join(f"file '{p.as_posix()}'" for p in seg_paths), encoding="utf-8")
         run_ffmpeg(["-f", "concat", "-safe", "0", "-i", str(seg_list), "-c", "copy", str(silent_mp4)])
 
-    # Dynamically clone-pad tail video duration so -shortest NEVER clips dialogue/BGM ending
+    # Dynamically clone-pad tail video duration to audio_duration + 1.2s safety tail (Space Decoded Skill Rule)
     silent_dur = probe_duration(silent_mp4)
-    tail_clone_sec = max(0.30, round((audio_dur - silent_dur) + 0.35, 3))
+    tail_clone_sec = max(SAFETY_TAIL_SEC, round((audio_dur - silent_dur) + SAFETY_TAIL_SEC, 3))
     ass_escaped = ass_path.resolve().as_posix().replace(":", "\\:")
     run_ffmpeg(
         [

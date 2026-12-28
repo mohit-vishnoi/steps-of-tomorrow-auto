@@ -1287,7 +1287,7 @@
       const checks = [
         { name: "YouTube Data API v3", ok: Boolean(snap.channel && snap.channel.title), tag: snap.channel && snap.channel.title ? "Connected" : "Waiting" },
         { name: "YouTube Analytics v2", ok: avail, tag: avail ? "Healthy" : "Unavailable" },
-        { name: "Gemini + Groq 3-Way AI", ok: Boolean(cfg.GEMINI_API_KEY || cfg.GEMINI_API_KEY_BACKUP || cfg.LLAMA_API_KEY), tag: (cfg.GEMINI_API_KEY && cfg.LLAMA_API_KEY) ? "3-Way Ready" : (cfg.GEMINI_API_KEY ? "Gemini Ready" : "Missing") },
+        { name: "Gemini + Gemma 4 AI", ok: Boolean(cfg.GEMINI_API_KEY || cfg.GEMINI_API_KEY_BACKUP || cfg.GEMMA4_WORKERS_AI || cfg.CLOUDFLARE_AI_TEXT), tag: (cfg.GEMMA4_WORKERS_AI || cfg.CLOUDFLARE_AI_TEXT) ? "Gemma 4 Ready" : (cfg.GEMINI_API_KEY ? "Gemini Ready" : "Missing") },
         { name: "GitHub Actions Dispatch", ok: Boolean(cfg.GH_PAT), tag: cfg.GH_PAT ? "Ready" : "Needs PAT" },
         { name: "Telegram Bot API", ok: Boolean(cfg.TELEGRAM_BOT_TOKEN && cfg.ALLOWED_CHAT_ID), tag: (cfg.TELEGRAM_BOT_TOKEN && cfg.ALLOWED_CHAT_ID) ? "Active" : "Incomplete" }
       ];

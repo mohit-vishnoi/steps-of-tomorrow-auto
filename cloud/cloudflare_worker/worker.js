@@ -1,7 +1,7 @@
 /**
  * Steps of Tomorrow — Complete Cloudflare Workers Studio & Bot Backend
  * Replaces Google Apps Script with 100k req/day capacity, KV state/caching,
- * 3-way cyclic AI auto-switching (GEMINI MAIN <-> GEMINI BACKUP <-> GROQ/LLAMA 4),
+ * 3-way cyclic AI auto-switching (GEMINI MAIN <-> GEMINI BACKUP <-> GEMMA 4 Workers AI),
  * YouTube Data v3 / Analytics v2, GitHub Actions dispatch/cancel/purge, and Telegram Bot webhook.
  *
  * All credentials live exclusively in Cloudflare Worker Secrets (never hardcoded).
@@ -11,10 +11,13 @@ import { createHash } from "node:crypto";
 
 const DEFAULT_GITHUB_REPO = "mohit-vishnoi/steps-of-tomorrow-auto";
 const DEFAULT_WORKFLOW = "auto-video.yml";
+const GEMMA4_CF_MODEL = "@cf/google/gemma-4-26b-a4b-it";
 const GEMINI_TEXT_MODELS = [
   "gemini-3.5-flash-lite",
   "gemini-helium",
-  "gemini-3.1-flash-lite"
+  "gemini-3.1-flash-lite",
+  "gemma-4-26b-a4b-it",
+  "gemma-4-31b-it"
 ];
 const ALLOWED_WORKFLOW_FILES = [
   ".github/workflows/auto-video.yml",
@@ -184,6 +187,9 @@ function getConfigStatusMap(env) {
     GEMINI_API_KEY: Boolean(String(env.GEMINI_API_KEY || "").trim()),
     GEMINI_API_KEY_BACKUP: Boolean(String(env.GEMINI_API_KEY_BACKUP || "").trim()),
     LLAMA_API_KEY: Boolean(String(env.LLAMA_API_KEY || "").trim()),
+    GROQ_DISABLED: true,
+    GEMMA4_WORKERS_AI: Boolean(env.AI),
+    TELEGRAM_UPDATE_MODE: "ai_decided",
     YT_CLIENT_ID: Boolean(String(env.YT_CLIENT_ID || "").trim()),
     YT_CLIENT_SECRET: Boolean(String(env.YT_CLIENT_SECRET || "").trim()),
     YT_REFRESH_TOKEN: Boolean(String(env.YT_REFRESH_TOKEN || "").trim()),
@@ -336,17 +342,75 @@ function getGithubHeaders(env, requirePat = true) {
   return hdrs;
 }
 
+const MEM_KV_CACHE = new Map();
+
 async function kvGetJson(env, key, fallback = null) {
-  if (!env.STUDIO_KV) return fallback;
-  try {
-    const val = await env.STUDIO_KV.get(key, "json");
-    return val === null || val === undefined ? fallback : val;
-  } catch {
-    return fallback;
+  const nowMs = Date.now();
+  const mem = MEM_KV_CACHE.get(key);
+  if (mem && (!mem.exp || mem.exp > nowMs)) {
+    return mem.val === undefined ? fallback : mem.val;
   }
+  if (mem && mem.exp && mem.exp <= nowMs) {
+    MEM_KV_CACHE.delete(key);
+  }
+
+  // Primary store: D1 kv_meta (5M reads/day & 100k writes/day free vs KV's 1k writes/day)
+  if (env.DB) {
+    try {
+      const row = await env.DB.prepare("SELECT v FROM kv_meta WHERE k = ?").bind(key).first();
+      if (row && typeof row.v === "string") {
+        const parsed = JSON.parse(row.v);
+        if (parsed && typeof parsed === "object" && Object.prototype.hasOwnProperty.call(parsed, "__kv_v")) {
+          if (parsed.__kv_exp && parsed.__kv_exp <= nowMs) {
+            return fallback;
+          }
+          MEM_KV_CACHE.set(key, { val: parsed.__kv_v, exp: parsed.__kv_exp || 0 });
+          return parsed.__kv_v === undefined ? fallback : parsed.__kv_v;
+        }
+        MEM_KV_CACHE.set(key, { val: parsed, exp: 0 });
+        return parsed;
+      }
+    } catch {}
+  }
+
+  // Legacy read-only fallback so existing KV sessions/prefs migrate lazily with ZERO KV writes
+  if (env.STUDIO_KV && !String(key).startsWith("cache:")) {
+    try {
+      const val = await env.STUDIO_KV.get(key, "json");
+      if (val !== null && val !== undefined) {
+        MEM_KV_CACHE.set(key, { val, exp: nowMs + 120000 });
+        if (env.DB) {
+          const wrapped = JSON.stringify({ __kv_v: val, __kv_exp: 0 });
+          await env.DB.prepare("INSERT OR REPLACE INTO kv_meta (k, v, updated_at) VALUES (?, ?, ?)").bind(key, wrapped, new Date().toISOString()).run().catch(() => {});
+        }
+        return val;
+      }
+    } catch {}
+  }
+  return fallback;
 }
 
 async function kvPutJson(env, key, obj, ttlSec = 0) {
+  const exp = ttlSec > 0 ? Date.now() + Math.max(60, ttlSec) * 1000 : 0;
+  MEM_KV_CACHE.set(key, { val: obj, exp });
+  if (MEM_KV_CACHE.size > 250) {
+    const oldest = MEM_KV_CACHE.keys().next().value;
+    if (oldest) MEM_KV_CACHE.delete(oldest);
+  }
+
+  // Write to D1 instead of KV to preserve Workers KV daily write quota (1,000/day free limit)
+  if (env.DB) {
+    try {
+      const wrapped = JSON.stringify({ __kv_v: obj, __kv_exp: exp });
+      await env.DB.prepare("INSERT OR REPLACE INTO kv_meta (k, v, updated_at) VALUES (?, ?, ?)")
+        .bind(key, wrapped, new Date().toISOString())
+        .run();
+      return;
+    } catch (err) {
+      logEvent("warn", "d1_kv_put_warn", { key, error: String(err && err.message ? err.message : err).slice(0, 120) });
+    }
+  }
+
   if (!env.STUDIO_KV) return;
   try {
     const opts = ttlSec > 0 ? { expirationTtl: Math.max(60, ttlSec) } : undefined;
@@ -354,6 +418,15 @@ async function kvPutJson(env, key, obj, ttlSec = 0) {
   } catch (err) {
     logEvent("error", "kv_put_failed", { key, error: String(err) });
   }
+}
+
+async function kvDelete(env, key) {
+  MEM_KV_CACHE.delete(key);
+  if (env.DB) {
+    await env.DB.prepare("DELETE FROM kv_meta WHERE k = ?").bind(key).run().catch(() => {});
+    return;
+  }
+  if (env.STUDIO_KV) await env.STUDIO_KV.delete(key).catch(() => {});
 }
 
 async function d1Run(env, sql, params = []) {
@@ -534,7 +607,7 @@ async function verifyOtpCode(env, email, purpose, otpInput) {
   const data = await kvGetJson(env, key, null);
   if (!data) return { ok: false, error: "Verification code expired. Request a new OTP." };
   if (Number(data.attempts || 0) >= 5) {
-    if (env.STUDIO_KV) await env.STUDIO_KV.delete(key);
+    await kvDelete(env, key);
     return { ok: false, error: "Too many wrong attempts. Request a new OTP." };
   }
   const ok = await timingSafeEqualStr(String(otpInput || "").trim(), String(data.code || ""));
@@ -542,7 +615,7 @@ async function verifyOtpCode(env, email, purpose, otpInput) {
     await kvPutJson(env, key, { code: data.code, attempts: Number(data.attempts || 0) + 1 }, 900);
     return { ok: false, error: "Incorrect OTP code." };
   }
-  if (env.STUDIO_KV) await env.STUDIO_KV.delete(key);
+  await kvDelete(env, key);
   return { ok: true };
 }
 
@@ -647,13 +720,16 @@ function isNotificationDeleted(it, delMap) {
 }
 
 async function invalidateStudioCaches(env) {
+  const keys = ["cache:dash_snap_v3", "cache:core_videos_45", "cache:wf_state_15", "cache:gh_feed"];
+  for (const k of keys) MEM_KV_CACHE.delete(k);
+  if (env.DB) {
+    await env.DB.prepare(
+      "DELETE FROM kv_meta WHERE k IN ('cache:dash_snap_v3','cache:core_videos_45','cache:wf_state_15','cache:gh_feed')"
+    ).run().catch(() => {});
+    return;
+  }
   if (!env.STUDIO_KV) return;
-  await Promise.all([
-    env.STUDIO_KV.delete("cache:dash_snap_v3").catch(() => {}),
-    env.STUDIO_KV.delete("cache:core_videos_45").catch(() => {}),
-    env.STUDIO_KV.delete("cache:wf_state_15").catch(() => {}),
-    env.STUDIO_KV.delete("cache:gh_feed").catch(() => {})
-  ]);
+  await Promise.all(keys.map((k) => env.STUDIO_KV.delete(k).catch(() => {})));
 }
 
 /* ===========================
@@ -1458,8 +1534,13 @@ async function toolDeleteTestVideo(env, args = {}) {
 }
 
 /* ===========================
-   3-Way Cyclic AI Engine (MAIN Gemini <-> BACKUP Gemini <-> LLAMA Groq)
+   Cyclic AI Engine (MAIN Gemini <-> BACKUP Gemini <-> GEMMA 4 Workers AI)
+   Groq API is intentionally disabled; Gemma 4 is used across the workflow.
    =========================== */
+
+function isGroqKey(apiKey) {
+  return String(apiKey || "").trim().startsWith("gsk_");
+}
 
 async function getAiTextPool(env) {
   const pool = [];
@@ -1468,7 +1549,12 @@ async function getAiTextPool(env) {
   const kLlama = String(env.LLAMA_API_KEY || "").trim();
   if (kMain) pool.push({ slot: "MAIN", provider: "gemini", key: kMain });
   if (kBak && kBak !== kMain) pool.push({ slot: "BACKUP", provider: "gemini", key: kBak });
-  if (kLlama) pool.push({ slot: "LLAMA", provider: "llama", key: kLlama });
+  if (kLlama && !isGroqKey(kLlama)) {
+    pool.push({ slot: "GEMMA4_EXT", provider: "llama", key: kLlama });
+  }
+  if (env.AI && typeof env.AI.run === "function") {
+    pool.push({ slot: "GEMMA4", provider: "cloudflare_ai", key: "" });
+  }
   if (pool.length <= 1) return pool;
 
   const active = await kvGetJson(env, "ai_active_slot", null);
@@ -1481,30 +1567,30 @@ function detectLlamaBackend(env, apiKey) {
   const override = String(env.LLAMA_BASE_URL || "").trim().replace(/\/chat\/completions\/?$/i, "").replace(/\/+$/, "");
   const envModel = String(env.LLAMA_MODEL || "").trim();
   const k = String(apiKey || "").trim();
+  if (isGroqKey(k) || override.toLowerCase().includes("api.groq.com")) {
+    return { disabled: true, baseUrl: "", models: [] };
+  }
   let baseUrl = override;
   let models = [];
   if (!baseUrl) {
-    if (k.startsWith("gsk_")) {
-      baseUrl = "https://api.groq.com/openai/v1";
-      models = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b", "meta-llama/llama-4-maverick-17b-128e-instruct"];
-    } else if (k.startsWith("sk-or-")) {
+    if (k.startsWith("sk-or-")) {
       baseUrl = "https://openrouter.ai/api/v1";
-      models = ["meta-llama/llama-4-maverick:free", "meta-llama/llama-4-scout:free"];
+      models = ["google/gemma-4-26b-a4b-it:free", "google/gemma-4-31b-it:free"];
     } else if (k.startsWith("csk-")) {
       baseUrl = "https://api.cerebras.ai/v1";
-      models = ["llama-4-scout-17b-16e-instruct", "llama-4-maverick-17b-128e-instruct"];
+      models = ["gemma-4-26b-a4b-it"];
     } else if (k.startsWith("ghp_") || k.startsWith("github_pat_")) {
       baseUrl = "https://models.github.ai/inference";
-      models = ["meta/Llama-4-Maverick-17B-128E-Instruct-FP8", "meta/Llama-4-Scout-17B-16E-Instruct-FP8"];
+      models = ["google/gemma-4-26b-a4b-it"];
     } else {
       baseUrl = "https://api.llama.com/compat/v1";
       models = ["Llama-4-Maverick-17B-128E-Instruct-FP8", "Llama-4-Scout-17B-16E-Instruct-FP8"];
     }
   } else {
-    models = ["Llama-4-Maverick-17B-128E-Instruct-FP8", "Llama-4-Scout-17B-16E-Instruct-FP8"];
+    models = ["gemma-4-26b-a4b-it", "gemma-4-31b-it"];
   }
   if (envModel && !models.includes(envModel)) models.unshift(envModel);
-  return { baseUrl, models };
+  return { disabled: false, baseUrl, models };
 }
 
 function getAssistantTools(env) {
@@ -1679,10 +1765,7 @@ async function callCloudflareWorkersAiChat(env, sysInst, question, openAiTools) 
   if (!env.AI || typeof env.AI.run !== "function") {
     throw new Error("Cloudflare Workers AI binding missing.");
   }
-  const cfModels = [
-    "@cf/meta/llama-4-scout-17b-16e-instruct",
-    "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
-  ];
+  const cfModels = [GEMMA4_CF_MODEL];
   let lastCfErr = "";
   for (const model of cfModels) {
     try {
@@ -1693,9 +1776,9 @@ async function callCloudflareWorkersAiChat(env, sysInst, question, openAiTools) 
       ];
       let ansTxt = "";
       for (let round = 0; round < 5; round++) {
-        const payload = round === 0
-          ? { messages, tools: openAiTools, temperature: 0.35 }
-          : { messages, temperature: 0.35 };
+        const payload = (round === 0 && Array.isArray(openAiTools) && openAiTools.length)
+          ? { messages, tools: openAiTools, temperature: 0.35, max_tokens: 1800 }
+          : { messages, temperature: 0.35, max_tokens: 1800 };
         const resp = await runAiBinding(env, model, payload);
         const msg = resp && Array.isArray(resp.choices) && resp.choices[0] ? (resp.choices[0].message || {}) : null;
         const tcs = (msg && Array.isArray(msg.tool_calls) && msg.tool_calls.length)
@@ -1718,13 +1801,84 @@ async function callCloudflareWorkersAiChat(env, sysInst, question, openAiTools) 
           continue;
         }
         ansTxt = stripEmojis((msg && msg.content) || (resp && resp.response) || "").trim();
-        if (ansTxt) return { answer: ansTxt, model, keySlot: "CLOUDFLARE_AI", toolsUsed };
+        if (ansTxt) return { answer: ansTxt, model, keySlot: "GEMMA4", toolsUsed };
       }
     } catch (e) {
       lastCfErr = String(e && e.message ? e.message : e);
     }
   }
-  throw new Error(`Cloudflare AI fallback failed: ${lastCfErr}`);
+  throw new Error(`Gemma 4 Workers AI failed: ${lastCfErr}`);
+}
+
+function parseJsonObjectLoose(raw) {
+  const txt = String(raw || "").trim();
+  if (!txt) return null;
+  const cleaned = txt.replace(/^```(?:json)?\s*|\s*```$/gi, "").trim();
+  try { return JSON.parse(cleaned); } catch {}
+  const s = cleaned.indexOf("{");
+  const e = cleaned.lastIndexOf("}");
+  if (s >= 0 && e > s) {
+    try { return JSON.parse(cleaned.slice(s, e + 1)); } catch {}
+  }
+  return null;
+}
+
+const JARGON_STRIP_RE = /\b(workflow|github actions|runner|run id|pipeline|cron|checkout|commit|artifact|yaml|dispatch)\b/gi;
+
+function sanitizeFriendlyTelegramText(rawText) {
+  let t = stripEmojis(String(rawText || "")).trim();
+  t = t.replace(/\[[#-]{5,}\]\s*\d+%/g, "").replace(/वर्कफ़्लो/g, "वीडियो सिस्टम").replace(/रन\s*ID\s*[:#]?\s*\d*/gi, "").replace(JARGON_STRIP_RE, "").replace(/[ \t]{2,}/g, " ").replace(/\n{3,}/g, "\n\n").trim();
+  return t;
+}
+
+async function decideAndWriteAiTelegramMessage(env, { eventType = "update", facts = {}, lang = "hi", shouldDecide = true, fallbackMessage = "" } = {}) {
+  const useHi = String(lang || "hi").toLowerCase() !== "en";
+  const langRule = useHi
+    ? "Write message in natural, warm, everyday Hindi (Devanagari script). Keep channel/video titles accurate."
+    : "Write message in warm, natural, everyday English.";
+  const decideRule = shouldDecide
+    ? "Set send=true ONLY when there is a genuinely useful update worth messaging the creator (for example: a video is finally ready/uploaded/scheduled, a real error or stall needs attention, or an important milestone changed since the last message). For routine background checks, tiny percentage bumps, maintenance syncs, or repetitive 'still running' states, set send=false and leave message empty."
+    : "Set send=true and write the best concise, friendly message for this event.";
+  const sysPrompt =
+    "You are the personal AI assistant for the YouTube channel 'Steps of Tomorrow', messaging the creator on Telegram.\n" +
+    `Current IST: ${formatIst(new Date())}.\n` +
+    "RULES:\n" +
+    `1. ${langRule}\n` +
+    `2. ${decideRule}\n` +
+    "3. STRICT NO-JARGON RULE: Never use words like workflow, runner, run ID, pipeline, cron, checkout, commit, artifact, YAML, GitHub Actions, dispatch, or ASCII progress bars. Speak naturally about the video or channel (like a helpful teammate).\n" +
+    "4. NO EMOJIS anywhere (screen-reader accessibility for TalkBack & NVDA).\n" +
+    "5. Do NOT use preset robotic templates. Keep it short, clear, warm, and human (2 to 5 short lines).\n" +
+    '6. Respond with ONLY valid JSON: {"send": true/false, "reason": "short reason", "message": "text or empty string"}';
+
+  const userPrompt = `EVENT_TYPE: ${eventType}\nFACTS_JSON:\n${JSON.stringify(facts, null, 2)}`;
+  if (env.AI && typeof env.AI.run === "function") {
+    try {
+      const resp = await runAiBinding(env, GEMMA4_CF_MODEL, {
+        messages: [
+          { role: "system", content: sysPrompt },
+          { role: "user", content: userPrompt }
+        ],
+        max_tokens: 900,
+        temperature: 0.35
+      });
+      const content = (resp && resp.choices && resp.choices[0] && resp.choices[0].message && resp.choices[0].message.content) || (resp && resp.response) || "";
+      const parsed = parseJsonObjectLoose(content);
+      if (parsed && typeof parsed.send === "boolean") {
+        const cleanMsg = sanitizeFriendlyTelegramText(parsed.message || "");
+        if (!parsed.send || !cleanMsg) {
+          return { send: false, reason: String(parsed.reason || "ai_skipped"), message: "", model: GEMMA4_CF_MODEL };
+        }
+        return { send: true, reason: String(parsed.reason || "ai_decided"), message: cleanMsg, model: GEMMA4_CF_MODEL };
+      }
+    } catch (e) {
+      logEvent("warn", "ai_tg_compose_err", { err: String(e && e.message ? e.message : e).slice(0, 140) });
+    }
+  }
+  const fb = sanitizeFriendlyTelegramText(fallbackMessage);
+  if (shouldDecide) {
+    return { send: false, reason: "ai_unavailable_skip_spam", message: "", model: "none" };
+  }
+  return { send: Boolean(fb), reason: "fallback", message: fb, model: "fallback" };
 }
 
 async function askAiResearchAgent(env, question, threadKey = "default") {
@@ -1793,9 +1947,15 @@ async function askAiResearchAgent(env, question, threadKey = "default") {
           await kvPutJson(env, "ai_active_slot", { slot: slotObj.slot, model }, 21600);
           await logAiUsageToD1(env, { channel: threadKey, provider: "gemini", model, slot: slotObj.slot, toolsUsed, latencyMs: Date.now() - startedMs, ok: true });
           return { answer: ansTxt, model, keySlot: slotObj.slot, toolsUsed };
+        } else if (slotObj.provider === "cloudflare_ai") {
+          if (tier > 0) continue;
+          const cfRes = await callCloudflareWorkersAiChat(env, sysInst, question, openAiTools);
+          await kvPutJson(env, "ai_active_slot", { slot: "GEMMA4", model: cfRes.model }, 21600);
+          await logAiUsageToD1(env, { channel: threadKey, provider: "cloudflare_workers_ai", model: cfRes.model, slot: "GEMMA4", toolsUsed: cfRes.toolsUsed, latencyMs: Date.now() - startedMs, ok: true });
+          return cfRes;
         } else {
           const lCfg = detectLlamaBackend(env, slotObj.key);
-          if (tier >= lCfg.models.length) continue;
+          if (lCfg.disabled || tier >= lCfg.models.length) continue;
           const model = lCfg.models[tier];
           const messages = [{ role: "system", content: sysInst }, { role: "user", content: question }];
           let ansTxt = "";
@@ -1808,7 +1968,7 @@ async function askAiResearchAgent(env, question, threadKey = "default") {
               body: JSON.stringify({ model, messages, tools: openAiTools, tool_choice: "auto", temperature: 0.35 })
             });
             const raw = await resp.text();
-            if (!resp.ok) throw new Error(`Llama HTTP ${resp.status}: ${raw.slice(0, 260)}`);
+            if (!resp.ok) throw new Error(`OpenModel HTTP ${resp.status}: ${raw.slice(0, 260)}`);
             const msg = ((JSON.parse(raw).choices || [])[0] || {}).message || {};
             const tcs = msg.tool_calls || [];
             if (!tcs.length) {
@@ -1827,7 +1987,7 @@ async function askAiResearchAgent(env, question, threadKey = "default") {
           }
           if (!ansTxt) throw new Error(`Empty response from ${model}`);
           await kvPutJson(env, "ai_active_slot", { slot: slotObj.slot, model }, 21600);
-          await logAiUsageToD1(env, { channel: threadKey, provider: "llama", model, slot: slotObj.slot, toolsUsed, latencyMs: Date.now() - startedMs, ok: true });
+          await logAiUsageToD1(env, { channel: threadKey, provider: "gemma4_ext", model, slot: slotObj.slot, toolsUsed, latencyMs: Date.now() - startedMs, ok: true });
           return { answer: ansTxt, model, keySlot: slotObj.slot, toolsUsed };
         }
       } catch (err) {
@@ -1995,16 +2155,37 @@ async function processTelegramUpdate(env, update) {
     text = await transcribeTelegramAudio(env, token, m.file_id, m.mime_type || "audio/ogg");
   }
   if (!text) {
-    await sendTelegramMessage(token, chatId, "कृपया अपना सवाल टेक्स्ट या वॉइस मैसेज में भेजें।");
+    const rep = await decideAndWriteAiTelegramMessage(env, {
+      eventType: "empty_user_message",
+      facts: { note: "User sent an empty or unreadable message." },
+      lang: "hi",
+      shouldDecide: false,
+      fallbackMessage: "आप अपना सवाल लिखकर या वॉइस मैसेज में भेज सकते हैं।"
+    });
+    if (rep.message) await sendTelegramMessage(token, chatId, rep.message);
     return;
   }
   if (text.toLowerCase() === "/reset" || text.toLowerCase() === "/new") {
-    if (env.STUDIO_KV) await env.STUDIO_KV.delete(`prev_int:tg_${chatId}`);
-    await sendTelegramMessage(token, chatId, "पिछली बातचीत रीसेट हो गई है। अब नया सवाल पूछें।");
+    await kvDelete(env, `prev_int:tg_${chatId}`);
+    const rep = await decideAndWriteAiTelegramMessage(env, {
+      eventType: "conversation_reset",
+      facts: { note: "Previous conversation memory cleared. Ready for a fresh chat." },
+      lang: "hi",
+      shouldDecide: false,
+      fallbackMessage: "पिछली बातचीत साफ कर दी है। अब नया सवाल पूछ सकते हैं।"
+    });
+    if (rep.message) await sendTelegramMessage(token, chatId, rep.message);
     return;
   }
   if (text.toLowerCase() === "/start") {
-    await sendTelegramMessage(token, chatId, "नमस्ते! मैं Steps of Tomorrow का AI सहायक हूँ। आप व्यूज़, एनालिटिक्स, शेड्यूल और वीडियो क्रिएशन कंट्रोल कर सकते हैं।");
+    const rep = await decideAndWriteAiTelegramMessage(env, {
+      eventType: "bot_welcome",
+      facts: { channel: "Steps of Tomorrow", capabilities: ["channel views and analytics", "schedule checks", "creating and deleting videos"] },
+      lang: "hi",
+      shouldDecide: false,
+      fallbackMessage: "नमस्ते, मैं आपके Steps of Tomorrow चैनल का सहायक हूँ। आप व्यूज़, शेड्यूल या नई वीडियो के बारे में पूछ सकते हैं।"
+    });
+    if (rep.message) await sendTelegramMessage(token, chatId, rep.message);
     return;
   }
 
@@ -2021,7 +2202,14 @@ async function processTelegramUpdate(env, update) {
     }
     await sendTelegramMessage(token, chatId, res.answer);
   } catch (err) {
-    await sendTelegramMessage(token, chatId, `क्षमा करें, अस्थायी समस्या आई: ${String(err).slice(0, 180)}`);
+    const rep = await decideAndWriteAiTelegramMessage(env, {
+      eventType: "temporary_error",
+      facts: { error_summary: String(err).slice(0, 120) },
+      lang: "hi",
+      shouldDecide: false,
+      fallbackMessage: "अभी थोड़ी सी दिक्कत आ गई है। कृपया कुछ देर बाद दोबारा पूछें।"
+    });
+    await sendTelegramMessage(token, chatId, rep.message || "अभी थोड़ी सी दिक्कत आ गई है। कृपया कुछ देर बाद दोबारा पूछें।");
   }
 }
 
@@ -2132,7 +2320,7 @@ async function handlePortalApi(request, env, payload) {
       const deliv = await sendOtpNotification(env, email, "verify");
       return { ok: true, needs_verification: true, email, message: `Account unverified. Fresh OTP sent via ${deliv.channel}.` };
     }
-    if (env.STUDIO_KV) await env.STUDIO_KV.delete(rlKey);
+    await kvDelete(env, rlKey);
     const sess = await issueSessionToken(env, email);
     return { ok: true, email, token: sess.token, expires_at: sess.expires_at };
   }
@@ -2165,7 +2353,7 @@ async function handlePortalApi(request, env, payload) {
 
   if (action === "auth_logout") {
     const tok = String(payload.token || "").trim();
-    if (tok && env.STUDIO_KV) await env.STUDIO_KV.delete(`sess:${tok}`);
+    if (tok) await kvDelete(env, `sess:${tok}`);
     return { ok: true };
   }
 
@@ -2189,6 +2377,19 @@ async function handlePortalApi(request, env, payload) {
       ok: Boolean(imgRes.ok)
     });
     return imgRes;
+  }
+
+  if (action === "ai_telegram_compose" || new URL(request.url).pathname === "/ai_telegram_compose") {
+    const isPipe = await isAuthorizedPipelineCall(request, env, payload);
+    if (!isPipe) return { ok: false, auth_required: true, error: "Unauthorized compose request." };
+    const aiRes = await decideAndWriteAiTelegramMessage(env, {
+      eventType: String(payload.event_type || "update"),
+      facts: (payload.facts && typeof payload.facts === "object") ? payload.facts : {},
+      lang: String(payload.lang || "hi"),
+      shouldDecide: Boolean(payload.should_decide),
+      fallbackMessage: String(payload.fallback_message || "")
+    });
+    return { ok: true, ...aiRes };
   }
 
   if (action === "pipeline_progress" || new URL(request.url).pathname === "/pipeline_progress") {
@@ -2330,7 +2531,7 @@ async function handlePortalApi(request, env, payload) {
         })
       });
       const setJ = await setR.json();
-      if (env.STUDIO_KV) await env.STUDIO_KV.delete("cache:tg_webhook_v1");
+      await kvDelete(env, "cache:tg_webhook_v1");
       await appendWebActivityLog(env, "Telegram Webhook Connected to Cloudflare", `Webhook synced to ${hookUrl}`, "webhook_repair");
       return { ok: Boolean(setJ.ok), repair_result: setJ, info: await getTelegramWebhookInfo(env) };
     }
@@ -2362,7 +2563,7 @@ async function handlePortalApi(request, env, payload) {
   }
 
   if (action === "chat_reset") {
-    if (env.STUDIO_KV) await env.STUDIO_KV.delete(`prev_int:web_${sess.email}`);
+    await kvDelete(env, `prev_int:web_${sess.email}`);
     return { ok: true };
   }
 
@@ -2471,38 +2672,77 @@ async function runCronProgressAndSync(controller, env) {
   if (activeRun && token && chatIds.length) {
     const rid = String(activeRun.id);
     const sameRun = String(tracker.run_id || "") === rid;
-    const elapsedSinceNotify = nowMs - Number(tracker.last_notified_ms || 0);
-    if (!sameRun || elapsedSinceNotify >= 255000) {
-      const inp = activeRun.inputs || {};
-      const langPref = String(inp.notify_lang || prefs.default_notify_lang || "hi").toLowerCase();
-      const useHi = langPref !== "en";
-      const pct = Number(activeRun.progress_pct || (activeRun.status === "queued" ? 5 : 40));
-      const titleTxt = activeRun.pipeline_title || inp.topic || activeRun.display_title || "Auto Video";
-      const doneArr = (activeRun.completed_stages && activeRun.completed_stages.length)
-        ? activeRun.completed_stages
-        : (activeRun.completed_gh_steps || []).slice(-4);
-      const remArr = (activeRun.remaining_stages && activeRun.remaining_stages.length)
-        ? activeRun.remaining_stages
-        : [];
-      const curStep = activeRun.active_step || activeRun.status || "in_progress";
-      const bar = buildProgressBarStr(pct);
-      const text = useHi
-        ? `लाइव वीडियो प्रोग्रेस अपडेट (${bar})\n• शीर्षक: ${titleTxt}\n• रन ID: #${rid}\n• अभी चल रहा है: ${curStep}\n• हो चुका काम: ${doneArr.length ? doneArr.join(", ") : "शुरुआत हो रही है"}\n• बाकी काम: ${remArr.length ? remArr.join(", ") : "रेंडर व अंतिम जांच"}`
-        : `Live Video Progress Update (${bar})\n- Title: ${titleTxt}\n- Run ID: #${rid}\n- In Progress: ${curStep}\n- Completed: ${doneArr.length ? doneArr.join(", ") : "Initializing runner"}\n- Remaining: ${remArr.length ? remArr.join(", ") : "Rendering and final QA"}`;
-      await sendTelegramMessage(token, chatIds[0], text);
-      await appendWebActivityLog(env, `Live 5m Progress: ${bar}`, `${titleTxt} — ${curStep}`, "cron_progress");
-      await kvPutJson(env, "cron_run_tracker", { run_id: rid, in_flight: true, last_notified_ms: nowMs }, 7200);
-      await d1Run(env, "INSERT OR REPLACE INTO kv_meta (k, v, updated_at) VALUES (?, ?, ?)", ["cron_run_tracker", JSON.stringify({ run_id: rid, in_flight: true, last_notified_ms: nowMs }), new Date().toISOString()]);
+    const inp = activeRun.inputs || {};
+    const langPref = String(inp.notify_lang || prefs.default_notify_lang || "hi").toLowerCase();
+    const curStage = String(activeRun.active_step || activeRun.status || "working");
+    const isRoutinePages = String(activeRun.name || activeRun.display_title || "").toLowerCase().includes("pages build");
+    const stageChanged = !sameRun || String(tracker.last_stage || "") !== curStage;
+    const minSinceLastCheck = (nowMs - Number(tracker.last_ai_check_ms || 0)) / 60000;
+    const minSinceLastNotify = (nowMs - Number(tracker.last_notified_ms || 0)) / 60000;
+    const startedMs = Date.parse(activeRun.run_started_at || activeRun.created_at || "") || nowMs;
+    const elapsedMin = Math.max(0, Math.round((nowMs - startedMs) / 60000));
+
+    // Never send on a fixed 5-minute schedule: let Gemma 4 decide whether this moment deserves a message.
+    if (!isRoutinePages && (stageChanged || minSinceLastCheck >= 8 || elapsedMin >= 10)) {
+      const titleTxt = activeRun.pipeline_title || inp.topic || "";
+      const aiDecision = await decideAndWriteAiTelegramMessage(env, {
+        eventType: "video_in_progress_check",
+        lang: langPref,
+        shouldDecide: true,
+        facts: {
+          video_title: titleTxt || "New video",
+          video_type: inp.video_type || "video",
+          is_private_test: Boolean(inp.dry_run === true || inp.dry_run === "true"),
+          current_activity: curStage,
+          completed_parts: (activeRun.completed_stages || []).slice(-4),
+          remaining_parts: (activeRun.remaining_stages || []).slice(0, 4),
+          minutes_running: elapsedMin,
+          minutes_since_last_telegram_message: tracker.last_notified_ms ? Math.round(minSinceLastNotify) : null,
+          is_first_check_for_this_video: !sameRun,
+          is_possible_stall: elapsedMin >= 12
+        }
+      });
+
+      const nextState = {
+        run_id: rid,
+        in_flight: true,
+        last_stage: curStage,
+        last_ai_check_ms: nowMs,
+        last_notified_ms: aiDecision.send ? nowMs : Number(tracker.last_notified_ms || 0)
+      };
+
+      if (aiDecision.send && aiDecision.message) {
+        await sendTelegramMessage(token, chatIds[0], aiDecision.message);
+        await appendWebActivityLog(env, "AI Update Sent", aiDecision.message.slice(0, 220), "ai_update");
+      }
+      await kvPutJson(env, "cron_run_tracker", nextState, 7200);
+      await d1Run(env, "INSERT OR REPLACE INTO kv_meta (k, v, updated_at) VALUES (?, ?, ?)", ["cron_run_tracker", JSON.stringify(nextState), new Date().toISOString()]);
     }
   } else if (!activeRun && tracker && tracker.in_flight && tracker.run_id && token && chatIds.length) {
     const fin = runs.find((r) => String(r.id) === String(tracker.run_id));
     if (fin && fin.status === "completed") {
+      const inp = fin.inputs || {};
+      const langPref = String(inp.notify_lang || prefs.default_notify_lang || "hi").toLowerCase();
       const ok = fin.conclusion === "success";
-      const finMsg = `वीडियो वर्कफ़्लो #${fin.id} समाप्त: ${ok ? "सफल (Success)" : `स्थिति: ${fin.conclusion || fin.status}`}\nलॉग्स: ${fin.html_url || ""}`;
-      await sendTelegramMessage(token, chatIds[0], finMsg);
-      await appendWebActivityLog(env, `Workflow #${fin.id} ${fin.conclusion || "completed"}`, fin.html_url || "", "cron_run_finished");
+      const aiFin = await decideAndWriteAiTelegramMessage(env, {
+        eventType: ok ? "video_finished_check" : "video_issue_check",
+        lang: langPref,
+        shouldDecide: true,
+        facts: {
+          video_title: fin.pipeline_title || inp.topic || "New video",
+          video_type: inp.video_type || "video",
+          succeeded: ok,
+          outcome: ok ? "finished successfully" : (fin.conclusion || "did not finish"),
+          is_private_test: Boolean(inp.dry_run === true || inp.dry_run === "true"),
+          note: ok ? "If the video production script already sent the final video link/summary, avoid sending a duplicate message unless there is a problem." : "Inform the creator warmly that an issue stopped the video from completing."
+        }
+      });
+      if (aiFin.send && aiFin.message) {
+        await sendTelegramMessage(token, chatIds[0], aiFin.message);
+        await appendWebActivityLog(env, ok ? "Video Ready Update Sent" : "Issue Alert Sent", aiFin.message.slice(0, 220), "ai_update_finished");
+      }
     }
-    await kvPutJson(env, "cron_run_tracker", { run_id: String(tracker.run_id), in_flight: false, last_notified_ms: nowMs }, 7200);
+    await kvPutJson(env, "cron_run_tracker", { run_id: String(tracker.run_id), in_flight: false, last_stage: "", last_ai_check_ms: nowMs, last_notified_ms: Number(tracker.last_notified_ms || 0) }, 7200);
   }
 
   const utcMin = new Date(controller && controller.scheduledTime ? controller.scheduledTime : nowMs).getUTCMinutes();
@@ -2546,7 +2786,15 @@ export default {
           ok: true,
           service: "Steps of Tomorrow Cloudflare Studio & Bot API",
           time_ist: formatIst(new Date(), true),
-          features: { d1: Boolean(env.DB), ai: Boolean(env.AI), r2: Boolean(env.MEDIA_BUCKET), cron: "*/5 * * * *" }
+          features: {
+            d1: Boolean(env.DB),
+            ai: Boolean(env.AI),
+            r2: Boolean(env.MEDIA_BUCKET),
+            open_llm: GEMMA4_CF_MODEL,
+            groq_enabled: false,
+            telegram_updates: "ai_decided",
+            kv_mode: env.DB ? "d1_primary_memory_cached" : "kv_fallback"
+          }
         });
       }
       if (request.method !== "POST") {

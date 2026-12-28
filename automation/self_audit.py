@@ -483,7 +483,7 @@ def run_self_audit(check_youtube: bool = False) -> dict[str, Any]:
         cf_worker_js = (ROOT_DIR / "cloud" / "cloudflare_worker" / "worker.js").read_text(encoding="utf-8")
         cf_wrangler = (ROOT_DIR / "cloud" / "cloudflare_worker" / "wrangler.jsonc").read_text(encoding="utf-8")
         _assert('"binding": "AI"' in cf_wrangler and '"binding": "STUDIO_KV"' in cf_wrangler and '"binding": "DB"' in cf_wrangler and '"crons"' in cf_wrangler and '"traces"' in cf_wrangler, "wrangler.jsonc missing AI, STUDIO_KV, D1 DB, crons, or traces")
-        for cf_marker in ("notify_lang", "LANGUAGE MIRRORING", "delete_test_video", "save_portal_prefs", "thumbnail_url", "video_details", "analytics_breakdown", "webhook_health", "preview_video_url", "GEMINI_API_KEY_BACKUP", "LLAMA_API_KEY", "getAiTextPool", "detectLlamaBackend", "askAiResearchAgent", "callCloudflareWorkersAiChat", "runCronProgressAndSync", "/pipeline_progress", "D1_DATABASE", "AI_GATEWAY", "CLOUDFLARE_AI_TEXT", "github_artifacts_deleted", "getConfigStatusMap", "generateWorkersAiImage", "/ai_image", "/telegram"):
+        for cf_marker in ("notify_lang", "LANGUAGE MIRRORING", "delete_test_video", "save_portal_prefs", "thumbnail_url", "video_details", "analytics_breakdown", "webhook_health", "preview_video_url", "GEMINI_API_KEY_BACKUP", "GEMMA4_CF_MODEL", "@cf/google/gemma-4-26b-a4b-it", "GROQ_DISABLED", "decideAndWriteAiTelegramMessage", "ai_telegram_compose", "getAiTextPool", "detectLlamaBackend", "askAiResearchAgent", "callCloudflareWorkersAiChat", "runCronProgressAndSync", "/pipeline_progress", "D1_DATABASE", "AI_GATEWAY", "CLOUDFLARE_AI_TEXT", "github_artifacts_deleted", "getConfigStatusMap", "generateWorkersAiImage", "/ai_image", "/telegram"):
             _assert(cf_marker in cf_worker_js, f"Cloudflare worker.js missing {cf_marker}")
         _assert((ROOT_DIR / "automation" / "export_snapshot.py").exists(), "Missing automation/export_snapshot.py")
         sync_wf = ROOT_DIR / ".github" / "workflows" / "sync-snapshot.yml"
@@ -493,13 +493,15 @@ def run_self_audit(check_youtube: bool = False) -> dict[str, Any]:
         kr_py = (ROOT_DIR / "automation" / "gemini_keyring.py").read_text(encoding="utf-8")
         _assert("GeminiKeyManager" in kr_py and "GEMINI_API_KEY_BACKUP" in kr_py and "GEMINI_KEY_SWITCH" in kr_py and "LLAMA_API_KEY" in kr_py and "AI_KEY_SWITCH" in kr_py and "call_llama_chat_completion" in kr_py, "gemini_keyring.py missing 3-way cyclic failover")
         from .gemini_keyring import GeminiKeyManager, detect_llama_provider
-        km = GeminiKeyManager(primary_key="AIzaMainTest", backup_key="AIzaBakTest", llama_key="gsk_testllama")
+        km = GeminiKeyManager(primary_key="AIzaMainTest", backup_key="AIzaBakTest", llama_key="sk-or-testgemma")
         _assert(km.has_any and km.has_llama and km.has_any_text and km.text_count == 3, f"3-way keyring count wrong: {km.text_summary()}")
         _assert(km.current_text_label() == "MAIN", "Expected MAIN initial text slot")
         _assert(km.rotate_text_on_error("HTTP 429 resource_exhausted") and km.current_text_label() == "BACKUP", "Expected MAIN -> BACKUP rotation")
         _assert(km.rotate_text_on_error("HTTP 429 quota") and km.current_text_label() == "LLAMA", "Expected BACKUP -> LLAMA rotation")
         _assert(km.rotate_text_on_error("HTTP 429 rate_limit") and km.current_text_label() == "MAIN", "Expected LLAMA -> MAIN wrap rotation")
-        _assert(detect_llama_provider("gsk_abc")[0] == "groq" and detect_llama_provider("sk-or-abc")[0] == "openrouter" and detect_llama_provider("LLM|123")[0] == "meta", "Llama provider auto-detection mismatch")
+        km_groq = GeminiKeyManager(primary_key="AIzaMainTest", backup_key="", llama_key="gsk_shouldskip")
+        _assert(not km_groq.has_llama and km_groq.text_count == 1, "Groq key must be skipped by policy")
+        _assert(detect_llama_provider("gsk_abc")[0] == "disabled_groq" and detect_llama_provider("sk-or-abc")[0] == "openrouter" and detect_llama_provider("LLM|123")[0] == "meta", "Provider auto-detection mismatch")
         app_js = (ROOT_DIR / "docs" / "app.js").read_text(encoding="utf-8")
         _assert('https://steps-of-tomorrow-api.pwdmohitvishnoi.workers.dev' in app_js and 'aria-modal' in app_js and 'fetchTestVideoBlobChunked' in app_js and 'shouldSkipDomRewrite' in app_js and 'CONCURRENCY = 3' in app_js and 'getItemFileId' in app_js and 'res.answer || res.reply' in app_js and 'formatWorkflowInputsChips' in app_js and 'preview_video_url' in app_js and 'syncPublicGitHubTelemetry' in app_js and 'studio_snapshot.json' in app_js and '2500' in app_js and 'setAttribute("aria-hidden", "true")' in app_js, "docs/app.js missing Cloudflare Worker URL, transient speech auto-clear, or required controls")
         settings_html = (ROOT_DIR / "docs" / "settings.html").read_text(encoding="utf-8")
@@ -511,6 +513,8 @@ def run_self_audit(check_youtube: bool = False) -> dict[str, Any]:
         gp_py = (ROOT_DIR / "automation" / "gemini_pipeline.py").read_text(encoding="utf-8")
         mb_py = (ROOT_DIR / "automation" / "media_builder.py").read_text(encoding="utf-8")
         rp_py = (ROOT_DIR / "automation" / "run_pipeline.py").read_text(encoding="utf-8")
+        _assert((ROOT_DIR / "automation" / "skills" / "space_decoded_skill.md").exists(), "Missing automation/skills/space_decoded_skill.md")
+        _assert("SKILL_FILE" in gp_py and "SPACE_BGM_KEYS" in gp_py and "SPACE_BGM_ONLY" in mb_py and "SAFETY_TAIL_SEC" in mb_py, "Pipeline missing Space Decoded Skill, space BGM lock, or 1.2s safety tail")
         _assert("start_threshold=-70dB" in gp_py and "afade=t=out" in gp_py and "_generate_json_with_failover" in gp_py and "use_ai_image" in gp_py and "ai_image_prompt" in gp_py and "visual_style_guide" in gp_py and "_try_cloudflare_ai_image" in mb_py and "ThreadPoolExecutor" in mb_py and "tail_clone_sec" in mb_py and "_report_cf_progress" in rp_py, "Pipeline missing tail fade, 3-way failover, Cloudflare AI image generation, parallel prefetch, or progress reporting")
         en_morning = format_morning_schedule_message(monday, [{"format": "short", "time_ist": "2027-01-04 17:00 IST", "title": "S"}], [], lang="en")
         en_prod = format_production_message({"status": "public", "video_type": "short", "title": "Space Fact", "duration_sec": 135}, lang="en")

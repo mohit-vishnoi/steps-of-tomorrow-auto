@@ -14,6 +14,10 @@ AUDIO_MOTIVATIONAL_DIR = AUDIO_DIR / "motivational"
 AUDIO_SFX_DIR = AUDIO_DIR / "sfx"
 DEFAULT_TRANSITION_SFX_PATH = AUDIO_SFX_DIR / "transition_whoosh.mp3"
 LOGO_PATH = ROOT_DIR / "steps-of-tomorrow-logo.png"
+SKILL_FILE = ROOT_DIR / "automation" / "skills" / "space_decoded_skill.md"
+SPACE_BGM_KEYS = ("martian_cowboy", "lightless_dawn")
+SPACE_BGM_ONLY = True
+SAFETY_TAIL_SEC = 1.2
 STATE_FILE = ROOT_DIR / "automation" / "topic_history.json"
 NOTIFY_STATE_FILE = ROOT_DIR / "automation" / "daily_notify_state.json"
 NOTIFY_FEED_FILE = ROOT_DIR / "automation" / "notification_feed.json"
@@ -27,11 +31,19 @@ DEFAULT_CATEGORY_ID = "28"  # Science & Technology (or general edu/story)
 DEFAULT_FALLBACK_VIRAL_HOUR_IST = 17  # 5:00 PM IST fallback based on top channel views
 DEFAULT_FALLBACK_VIRAL_MINUTE_IST = 0
 
-TEXT_MODELS = ["gemini-3.5-flash-lite", "gemini-helium", "gemini-3.1-flash-lite", "gemini-4-hydrogen"]
-LLAMA_TEXT_MODELS = [
-    "Llama-4-Maverick-17B-128E-Instruct-FP8",
-    "Llama-4-Scout-17B-16E-Instruct-FP8",
+TEXT_MODELS = [
+    "gemini-3.5-flash-lite",
+    "gemini-helium",
+    "gemini-3.1-flash-lite",
+    "gemini-4-hydrogen",
+    "gemma-4-26b-a4b-it",
+    "gemma-4-31b-it",
 ]
+GEMMA4_TEXT_MODELS = [
+    "gemma-4-26b-a4b-it",
+    "gemma-4-31b-it",
+]
+LLAMA_TEXT_MODELS = GEMMA4_TEXT_MODELS
 TTS_UNARY_MODELS = ["gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts"]
 TTS_LIVE_MODELS = ["gemini-live-1", "gemini-4-live"]
 TRANSCRIBE_MODELS = ["gemini-transcribe-1", "gemini-3.5-transcribe"]

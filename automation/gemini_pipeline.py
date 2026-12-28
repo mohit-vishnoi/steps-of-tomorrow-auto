@@ -32,6 +32,8 @@ from .config import (
     SHORT_PROFILE,
     SHORT_TARGET_MAX_WORDS,
     SHORT_TARGET_MIN_WORDS,
+    SKILL_FILE,
+    SPACE_BGM_KEYS,
     TEXT_MODELS,
     TRANSCRIBE_MODELS,
     TTS_LIVE_MODELS,
@@ -498,8 +500,27 @@ def generate_episode_plan(
 ) -> dict[str, Any]:
     """Generate a complete Hindi viral/trending script, visual cues, and YouTube metadata JSON."""
     kr = get_keyring(primary_key=api_key)
-    recent_block = "\n".join(f"- {t}" for t in existing_titles[:35]) or "- (none)"
-    bgm_menu = "\n".join(f"- {k}: {v['mood']}" for k, v in BGM_TRACKS.items())
+    recent_block = "\n".join(f"- {t}" for t in existing_titles[:50]) or "- (none)"
+    bgm_menu = "\n".join(f"- {k}: {v['mood']}" for k, v in BGM_TRACKS.items() if k in SPACE_BGM_KEYS)
+    skill_text = ""
+    try:
+        if SKILL_FILE.exists():
+            skill_text = SKILL_FILE.read_text(encoding="utf-8").strip()
+    except Exception:
+        skill_text = ""
+    skill_block = (
+        f"\n\nMANDATORY CHANNEL SKILL GUIDE (Space Decoded V2.0 Pro - 3D Space Edition):\n{skill_text}\n\n"
+        "NON-NEGOTIABLE AUTONOMOUS CHANNEL OVERRIDES (ALWAYS APPLY):\n"
+        "- AUTO-TOPIC SELECTION: NEVER ask the user to choose from a 1-10 menu. Automatically select the SINGLE strongest fresh Space/Universe/Astronomy/Astrophysics/NASA/ISRO topic.\n"
+        "- STRICT NO-DUPLICATE RULE: NEVER pick any topic, planet mystery, mission, or title that matches or closely overlaps ANY video already uploaded/scheduled in ALREADY PUBLISHED / SCHEDULED VIDEOS below.\n"
+        "- ALWAYS AI VOICEOVER: Assume HD AI Hindi voiceover (`hi-IN`) automatically; NEVER ask the user to upload their own voiceover.\n"
+        "- SPACE FOLDER BGM ONLY: Always choose `bgm_id` strictly from our curated `audio/space/` tracks (`martian_cowboy` or `lightless_dawn`). Do NOT choose `auto_download` and do NOT omit background music.\n"
+        "- VISUAL STYLE: Realistic 3D/cinematic space, planets, black holes, nebulae, spacecraft flybys, NASA/ISRO missions only. Zero cartoons, zero horror, zero user photos/talking heads/avatars.\n"
+        "- NARRATION TONE: Dhruv Rathee style — calm, confident, analytical, conversational Hindi (e.g., 'आसान भाषा में समझें तो...', 'ज़रा सोचिए...', 'क्या आपने कभी सोचा है...').\n"
+        "- SFX & TAIL: Pair transitions/reveals with crisp animation-synced SFX moods (`whoosh`, `boom`, `tick`, `rise`) and keep final spoken lines complete for the `audio_duration + 1.2s` safety tail.\n"
+        if skill_text
+        else ""
+    )
     is_short = profile.kind == "short"
     has_custom_dur = profile.target_max_sec > 0.0 and profile.target_min_sec > 0.0
     if has_custom_dur:
@@ -555,14 +576,13 @@ def generate_episode_plan(
     prompt = f"""You are an award-winning Hindi storyteller & retention writer for YouTube channel "Steps of Tomorrow".
 Create a complete, factually accurate, deeply human Hindi {"YouTube Shorts (9:16 vertical story, " + format_dur_label + ")" if is_short else "Long Documentary Video (16:9 widescreen, " + format_dur_label + ")"} episode plan.
 
-{topic_directive}{extra_prompt_note}
+{topic_directive}{skill_block}{extra_prompt_note}
 
 ALREADY PUBLISHED / SCHEDULED VIDEOS (DO NOT REPEAT THESE TOPICS):
 {recent_block}
 
-AVAILABLE BACKGROUND MUSIC TRACKS (pick the best matching `bgm_id`, or choose `"auto_download"` when a fresh genre track is better):
+AVAILABLE SPACE BACKGROUND MUSIC TRACKS (pick ONLY from `audio/space/` — `martian_cowboy` or `lightless_dawn`):
 {bgm_menu}
-- auto_download: Search & download a fresh royalty-free BGM track online matching `bgm_query`
 
 STRICT PRODUCTION & RETENTION RULES:
 1. Hyper-Natural Human Hindi & Spoken Pacing (CRITICAL):
@@ -1211,31 +1231,31 @@ def _split_cue_two_lines(tokens: list[str]) -> str:
 _ASS_CAPTION_PALETTES = [
     {
         "style": "CapGold",
-        "primary": "&H002EE6FF",    # Vivid Solar Gold (#FFE62E)
-        "secondary": "&H00FFFFFF",  # Crisp Pure White upcoming text
-        "outline": "&H002A0F08",    # Deep Cosmos Navy stroke
-        "emphasis": "&H00FFE626",   # Neon Electric Cyan accent
+        "primary": "&H0000D6FF",    # Electric Yellow (#FFD600 - Space Decoded Skill hooks)
+        "secondary": "&H00FFFFFF",  # Crisp Pure White (#FFFFFF) upcoming text
+        "outline": "&H00120B08",    # Deep Cosmos Navy stroke
+        "emphasis": "&H00006DFF",   # Bright Orange (#FF6D00) shock accent
     },
     {
         "style": "CapCyan",
-        "primary": "&H00FFE626",    # Electric Cosmos Cyan (#26E6FF)
-        "secondary": "&H00F8FAFF",
-        "outline": "&H002C1009",
-        "emphasis": "&H0038EEFF",   # Bright Solar Amber accent
+        "primary": "&H00FFE500",    # Electric Cyan (#00E5FF - cosmic scale)
+        "secondary": "&H00FFFFFF",
+        "outline": "&H00140B08",
+        "emphasis": "&H004D4DFF",   # Plasma Red (#FF4D4D) danger accent
     },
     {
         "style": "CapMint",
-        "primary": "&H009AFF5C",    # Aurora Mint-Green (#5CFF9A)
+        "primary": "&H0076E600",    # Neon Mint (#00E676 - numbers & reveals)
         "secondary": "&H00FFFFFF",
-        "outline": "&H001B1C06",
-        "emphasis": "&H0064A6FF",   # Supernova Coral-Orange accent
+        "outline": "&H00121808",
+        "emphasis": "&H0007C1FF",   # Gold (#FFC107) key reveal accent
     },
     {
         "style": "CapRose",
-        "primary": "&H0064AEFF",    # Sunset Apricot-Gold (#FFAE64)
+        "primary": "&H0007C1FF",    # Solar Gold (#FFC107)
         "secondary": "&H00FFFFFF",
-        "outline": "&H00260A1D",
-        "emphasis": "&H00FF96E8",   # Nebula Orchid-Pink accent
+        "outline": "&H001D0A1A",
+        "emphasis": "&H00FFE500",   # Cyan (#00E5FF) contrast accent
     },
 ]
 
