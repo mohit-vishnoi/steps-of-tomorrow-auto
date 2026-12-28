@@ -1060,7 +1060,7 @@ async function fetchNotificationFeed(env, limit = 30) {
           event: "test_video_ready",
           title: `Test Preview: ${cleanTitle}`,
           message: `Private test preview ready (${Math.round((Number(a.size || 0) / 1048576) * 10) / 10} MB). Tap Play to preview or Delete to remove permanently.`,
-          timestamp_ist: formatIstDisplay(a.updated_at || a.created_at || new Date()),
+          timestamp_ist: String(a.updated_at || a.created_at || new Date().toISOString()),
           created_at_ist: formatIstDisplay(a.updated_at || a.created_at || new Date()),
           preview_video_url: url,
           preview_thumb_url: thumbInfo.url,
@@ -1088,10 +1088,13 @@ async function fetchNotificationFeed(env, limit = 30) {
     const d1Rows = await d1All(env, "SELECT id, event, title, message, source, created_at AS timestamp_ist FROM activity_events ORDER BY created_at DESC LIMIT ?", [limit]);
     if (d1Rows.length) mergedWeb = d1Rows;
   }
-  const combined = [...ghItems, ...mergedWeb]
-    .filter((it) => !isNotificationDeleted(it, delMap))
-    .sort((a, b) => String(b.timestamp_ist || b.created_at_ist || "").localeCompare(String(a.timestamp_ist || a.created_at_ist || "")));
-  return combined.slice(0, limit);
+  const filteredAll = [...ghItems, ...mergedWeb].filter((it) => !isNotificationDeleted(it, delMap));
+  const pinnedTests = filteredAll.filter((it) => Boolean(it.preview_video_url || (it.metadata && it.metadata.preview_video_url) || it.tg_file_id || (it.metadata && it.metadata.tg_file_id)));
+  const others = filteredAll.filter((it) => !pinnedTests.includes(it));
+  const byTimeDesc = (a, b) => (Date.parse(b.timestamp_ist || b.created_at_ist || "") || 0) - (Date.parse(a.timestamp_ist || a.created_at_ist || "") || 0);
+  pinnedTests.sort(byTimeDesc);
+  others.sort(byTimeDesc);
+  return [...pinnedTests, ...others].slice(0, Math.max(limit, pinnedTests.length));
 }
 
 async function getWorkflowRunsAndState(env, limit = 15, bypassCache = false) {
@@ -1855,8 +1858,8 @@ async function callCloudflareWorkersAiChat(env, sysInst, question, openAiTools) 
       let ansTxt = "";
       for (let round = 0; round < 5; round++) {
         const payload = (round === 0 && Array.isArray(openAiTools) && openAiTools.length)
-          ? { messages, tools: openAiTools, temperature: 0.35, max_tokens: 1800 }
-          : { messages, temperature: 0.35, max_tokens: 1800 };
+          ? { messages, tools: openAiTools, temperature: 0.25, max_tokens: 900, chat_template_kwargs: { enable_thinking: false } }
+          : { messages, temperature: 0.25, max_tokens: 900, chat_template_kwargs: { enable_thinking: false } };
         const resp = await runAiBinding(env, model, payload);
         const msg = resp && Array.isArray(resp.choices) && resp.choices[0] ? (resp.choices[0].message || {}) : null;
         const tcs = (msg && Array.isArray(msg.tool_calls) && msg.tool_calls.length)
@@ -1936,8 +1939,9 @@ async function decideAndWriteAiTelegramMessage(env, { eventType = "update", fact
           { role: "system", content: sysPrompt },
           { role: "user", content: userPrompt }
         ],
-        max_tokens: 1800,
-        temperature: 0.35
+        max_tokens: 550,
+        chat_template_kwargs: { enable_thinking: false },
+        temperature: 0.3
       });
       const content = (resp && resp.choices && resp.choices[0] && resp.choices[0].message && resp.choices[0].message.content) || (resp && resp.response) || "";
       const parsed = parseJsonObjectLoose(content);
