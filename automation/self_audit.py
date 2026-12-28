@@ -71,7 +71,7 @@ def run_self_audit(check_youtube: bool = False) -> dict[str, Any]:
     _assert(SHORT_PROFILE.ass_margin_v >= 500, f"Short marginV too low: {SHORT_PROFILE.ass_margin_v}")
     _assert(SHORT_PROFILE.ass_fontsize >= 70, f"Short caption fontsize too small: {SHORT_PROFILE.ass_fontsize}")
     _assert(LONG_PROFILE.ass_fontsize >= 64, f"Long caption fontsize too small: {LONG_PROFILE.ass_fontsize}")
-    _assert(50.0 < SHORT_MIN_SECONDS < SHORT_MAX_SECONDS < 65.0, "Short bounds not strictly 50-65s")
+    _assert(120.0 <= SHORT_MIN_SECONDS < SHORT_MAX_SECONDS < 180.0, "Short bounds not strictly 2-3m")
     _assert(SHORT_IMAGES_PER_PHOTO_BEAT >= 2, "Shorts multi-image density < 2")
     _assert(LONG_IMAGES_PER_PHOTO_BEAT >= 3, "Long multi-image density < 3")
     _assert(DEFAULT_TRANSITION_SFX_PATH.exists(), f"Missing bundled SFX: {DEFAULT_TRANSITION_SFX_PATH}")

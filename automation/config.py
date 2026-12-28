@@ -36,8 +36,6 @@ TEXT_MODELS = [
     "gemini-helium",
     "gemini-3.1-flash-lite",
     "gemini-4-hydrogen",
-    "gemma-4-26b-a4b-it",
-    "gemma-4-31b-it",
 ]
 GEMMA4_TEXT_MODELS = [
     "gemma-4-26b-a4b-it",

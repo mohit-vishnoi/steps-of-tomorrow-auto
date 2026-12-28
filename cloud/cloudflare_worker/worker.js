@@ -15,9 +15,7 @@ const GEMMA4_CF_MODEL = "@cf/google/gemma-4-26b-a4b-it";
 const GEMINI_TEXT_MODELS = [
   "gemini-3.5-flash-lite",
   "gemini-helium",
-  "gemini-3.1-flash-lite",
-  "gemma-4-26b-a4b-it",
-  "gemma-4-31b-it"
+  "gemini-3.1-flash-lite"
 ];
 const ALLOWED_WORKFLOW_FILES = [
   ".github/workflows/auto-video.yml",
@@ -1985,7 +1983,7 @@ async function askAiResearchAgent(env, question, threadKey = "default") {
   }));
 
   let prevId = String((await kvGetJson(env, `prev_int:${threadKey}`, null))?.id || "");
-  const maxTiers = Math.max(GEMINI_TEXT_MODELS.length, 4);
+  const maxTiers = 2;
   let lastErr = "";
 
   for (let tier = 0; tier < maxTiers; tier++) {
@@ -2075,7 +2073,7 @@ async function askAiResearchAgent(env, question, threadKey = "default") {
       } catch (err) {
         lastErr = String(err && err.message ? err.message : err);
         logEvent("warn", "ai_slot_failover", { slot: slotObj.slot, err: lastErr.slice(0, 140) });
-        if (prevId && lastErr.toLowerCase().includes("interaction")) prevId = "";
+        if (prevId && (lastErr.toLowerCase().includes("interaction") || lastErr.includes("400"))) prevId = "";
         if (pool.length > 1 && isSwitchableAiErr(lastErr)) {
           const next = pool[(sIdx + 1) % pool.length];
           await kvPutJson(env, "ai_active_slot", { slot: next.slot }, 21600);
