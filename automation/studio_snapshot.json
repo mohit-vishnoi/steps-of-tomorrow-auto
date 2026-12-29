@@ -1,31 +1,31 @@
 {
   "ok": true,
   "snapshot_source": "github_actions_sync",
-  "synced_at_ist": "29 Dec 2026, 21:27:27 IST",
-  "synced_epoch_ms": 1798559847313,
+  "synced_at_ist": "30 Dec 2026, 02:46:36 IST",
+  "synced_epoch_ms": 1798578996423,
   "channel": {
     "id": "UCY5eQAkGQFKhR6SldB_oNng",
     "title": "Steps of Tomorrow",
     "custom_url": "@stepsoftomorrow",
-    "subscribers": 52,
-    "total_views": 6507,
+    "subscribers": 55,
+    "total_views": 6522,
     "video_count": 19
   },
   "schedule_decision": {
-    "today_ist": "2026-12-29",
-    "weekday": "Tuesday",
+    "today_ist": "2026-12-30",
+    "weekday": "Wednesday",
     "is_sunday": false,
     "today_covered_completely": true,
     "will_produce_today": false,
     "formats_needed_today": [],
     "today_videos": [
       {
-        "video_id": "vN6Kb2J6z-Y",
-        "url": "https://youtu.be/vN6Kb2J6z-Y",
-        "title": "5 मिनट में 10 Septillion साल का हिसाब! Quantum Computer का रहस्य! #Shorts #QuantumComputing",
+        "video_id": "0EP3y-AtmRA",
+        "url": "https://youtu.be/0EP3y-AtmRA",
+        "title": "प्यासे कौवे ने खुद पानी क्यों नहीं पिया? अनसुना सच! #Shorts #HindiStory",
         "format": "short",
-        "mode": "published_today",
-        "publish_ist": "2026-12-29 18:00 IST"
+        "mode": "scheduled",
+        "publish_ist": "2026-12-30 18:30 IST"
       }
     ],
     "scheduled_until": "2027-01-03",
@@ -83,27 +83,27 @@
   "analytics": {
     "available": true,
     "period_days": 28,
-    "end_date": "2026-12-29",
+    "end_date": "2026-12-30",
     "summary_28d": {
-      "views": 5605,
-      "estimatedMinutesWatched": 6246,
-      "averageViewDuration": 103,
-      "averageViewPercentage": 49.28,
-      "subscribersGained": 43,
+      "views": 6391,
+      "estimatedMinutesWatched": 7126,
+      "averageViewDuration": 104,
+      "averageViewPercentage": 50.71,
+      "subscribersGained": 50,
       "subscribersLost": 4,
-      "likes": 168,
-      "comments": 3,
-      "shares": 13
+      "likes": 196,
+      "comments": 5,
+      "shares": 15
     },
     "summary_7d": {
-      "views": 4400,
-      "estimatedMinutesWatched": 4890,
-      "averageViewDuration": 105,
-      "averageViewPercentage": 50.94,
-      "subscribersGained": 31,
-      "subscribersLost": 4,
-      "likes": 129,
-      "comments": 2,
+      "views": 4601,
+      "estimatedMinutesWatched": 5203,
+      "averageViewDuration": 108,
+      "averageViewPercentage": 54.059999999999995,
+      "subscribersGained": 33,
+      "subscribersLost": 2,
+      "likes": 131,
+      "comments": 4,
       "shares": 10
     },
     "daily_trend": [
@@ -157,7 +157,7 @@
       },
       {
         "day": "2026-12-25",
-        "views": 183,
+        "views": 182,
         "estimatedMinutesWatched": 182,
         "averageViewDuration": 128,
         "averageViewPercentage": 33.96,
@@ -170,144 +170,152 @@
         "averageViewDuration": 111,
         "averageViewPercentage": 60.58,
         "subscribersGained": 5
+      },
+      {
+        "day": "2026-12-27",
+        "views": 787,
+        "estimatedMinutesWatched": 880,
+        "averageViewDuration": 109,
+        "averageViewPercentage": 63.88,
+        "subscribersGained": 7
       }
     ],
     "top_videos": [
       {
         "video": "rJoC3AeOJ6w",
-        "views": 1241,
-        "estimatedMinutesWatched": 1576,
+        "views": 1245,
+        "estimatedMinutesWatched": 1579,
         "averageViewDuration": 113,
-        "averageViewPercentage": 67.13,
+        "averageViewPercentage": 67.12,
         "subscribersGained": 6,
         "likes": 24,
         "comments": 0
       },
       {
+        "video": "GQeZ-J7ZFjo",
+        "views": 1090,
+        "estimatedMinutesWatched": 1289,
+        "averageViewDuration": 108,
+        "averageViewPercentage": 62.8,
+        "subscribersGained": 6,
+        "likes": 33,
+        "comments": 1
+      },
+      {
         "video": "g9sX0E1_otM",
-        "views": 1081,
-        "estimatedMinutesWatched": 1243,
+        "views": 1083,
+        "estimatedMinutesWatched": 1244,
         "averageViewDuration": 100,
-        "averageViewPercentage": 58.3,
+        "averageViewPercentage": 58.269999999999996,
         "subscribersGained": 5,
         "likes": 24,
         "comments": 1
       },
       {
-        "video": "GQeZ-J7ZFjo",
-        "views": 1039,
-        "estimatedMinutesWatched": 1233,
-        "averageViewDuration": 108,
-        "averageViewPercentage": 62.970000000000006,
-        "subscribersGained": 5,
-        "likes": 31,
-        "comments": 0
-      },
-      {
         "video": "q2zmKQu9OXg",
-        "views": 1022,
-        "estimatedMinutesWatched": 869,
+        "views": 1023,
+        "estimatedMinutesWatched": 871,
         "averageViewDuration": 79,
-        "averageViewPercentage": 55.78999999999999,
+        "averageViewPercentage": 55.85,
         "subscribersGained": 12,
         "likes": 32,
         "comments": 0
       },
       {
+        "video": "X5jVhNmuVa4",
+        "views": 666,
+        "estimatedMinutesWatched": 705,
+        "averageViewDuration": 105,
+        "averageViewPercentage": 73.17,
+        "subscribersGained": 4,
+        "likes": 20,
+        "comments": 1
+      },
+      {
         "video": "cujsOO4vdLA",
-        "views": 577,
-        "estimatedMinutesWatched": 541,
-        "averageViewDuration": 84,
-        "averageViewPercentage": 49.89,
+        "views": 580,
+        "estimatedMinutesWatched": 544,
+        "averageViewDuration": 85,
+        "averageViewPercentage": 50.019999999999996,
         "subscribersGained": 5,
         "likes": 29,
         "comments": 0
       },
       {
         "video": "nMsfI07UuY0",
-        "views": 270,
-        "estimatedMinutesWatched": 385,
-        "averageViewDuration": 315,
-        "averageViewPercentage": 23.87,
+        "views": 271,
+        "estimatedMinutesWatched": 387,
+        "averageViewDuration": 312,
+        "averageViewPercentage": 23.68,
         "subscribersGained": 0,
         "likes": 2,
         "comments": 0
       },
       {
-        "video": "N7axZNUhAeo",
-        "views": 115,
-        "estimatedMinutesWatched": 139,
-        "averageViewDuration": 102,
-        "averageViewPercentage": 58.26,
-        "subscribersGained": 0,
-        "likes": 3,
-        "comments": 0
-      },
-      {
         "video": "1ghsWMGRP64",
-        "views": 60,
-        "estimatedMinutesWatched": 73,
-        "averageViewDuration": 181,
-        "averageViewPercentage": 10.98,
+        "views": 68,
+        "estimatedMinutesWatched": 151,
+        "averageViewDuration": 281,
+        "averageViewPercentage": 17.05,
         "subscribersGained": 2,
         "likes": 4,
         "comments": 0
       },
       {
+        "video": "N7axZNUhAeo",
+        "views": 118,
+        "estimatedMinutesWatched": 142,
+        "averageViewDuration": 103,
+        "averageViewPercentage": 58.78,
+        "subscribersGained": 0,
+        "likes": 4,
+        "comments": 0
+      },
+      {
         "video": "N3um0J2ApIc",
-        "views": 52,
+        "views": 53,
         "estimatedMinutesWatched": 55,
         "averageViewDuration": 83,
         "averageViewPercentage": 11.15,
         "subscribersGained": 4,
         "likes": 6,
         "comments": 0
-      },
-      {
-        "video": "MLZAqDL0PB8",
-        "views": 53,
-        "estimatedMinutesWatched": 47,
-        "averageViewDuration": 85,
-        "averageViewPercentage": 52.07999999999999,
-        "subscribersGained": 0,
-        "likes": 2,
-        "comments": 0
       }
     ],
     "traffic_sources": [
       {
         "insightTrafficSourceType": "SHORTS",
-        "views": 4808,
-        "estimatedMinutesWatched": 5466
+        "views": 5517,
+        "estimatedMinutesWatched": 6212
       },
       {
         "insightTrafficSourceType": "SUBSCRIBER",
-        "views": 428,
-        "estimatedMinutesWatched": 373
+        "views": 440,
+        "estimatedMinutesWatched": 381
       },
       {
         "insightTrafficSourceType": "YT_SEARCH",
-        "views": 158,
-        "estimatedMinutesWatched": 79
+        "views": 186,
+        "estimatedMinutesWatched": 104
       },
       {
         "insightTrafficSourceType": "YT_CHANNEL",
-        "views": 84,
-        "estimatedMinutesWatched": 109
-      },
-      {
-        "insightTrafficSourceType": "EXT_URL",
-        "views": 53,
-        "estimatedMinutesWatched": 129
+        "views": 102,
+        "estimatedMinutesWatched": 122
       },
       {
         "insightTrafficSourceType": "RELATED_VIDEO",
-        "views": 52,
-        "estimatedMinutesWatched": 34
+        "views": 64,
+        "estimatedMinutesWatched": 91
+      },
+      {
+        "insightTrafficSourceType": "EXT_URL",
+        "views": 59,
+        "estimatedMinutesWatched": 161
       },
       {
         "insightTrafficSourceType": "YT_OTHER_PAGE",
-        "views": 12,
+        "views": 13,
         "estimatedMinutesWatched": 31
       },
       {
@@ -324,27 +332,27 @@
       "analytics": {
         "available": true,
         "period_days": 7,
-        "end_date": "2026-12-29",
+        "end_date": "2026-12-30",
         "summary_28d": {
-          "views": 4400,
-          "estimatedMinutesWatched": 4890,
-          "averageViewDuration": 105,
-          "averageViewPercentage": 50.94,
-          "subscribersGained": 31,
-          "subscribersLost": 4,
-          "likes": 129,
-          "comments": 2,
+          "views": 4601,
+          "estimatedMinutesWatched": 5203,
+          "averageViewDuration": 108,
+          "averageViewPercentage": 54.059999999999995,
+          "subscribersGained": 33,
+          "subscribersLost": 2,
+          "likes": 131,
+          "comments": 4,
           "shares": 10
         },
         "summary_7d": {
-          "views": 4400,
-          "estimatedMinutesWatched": 4890,
-          "averageViewDuration": 105,
-          "averageViewPercentage": 50.94,
-          "subscribersGained": 31,
-          "subscribersLost": 4,
-          "likes": 129,
-          "comments": 2,
+          "views": 4601,
+          "estimatedMinutesWatched": 5203,
+          "averageViewDuration": 108,
+          "averageViewPercentage": 54.059999999999995,
+          "subscribersGained": 33,
+          "subscribersLost": 2,
+          "likes": 131,
+          "comments": 4,
           "shares": 10
         },
         "daily_trend": [
@@ -398,7 +406,7 @@
           },
           {
             "day": "2026-12-25",
-            "views": 183,
+            "views": 182,
             "estimatedMinutesWatched": 182,
             "averageViewDuration": 128,
             "averageViewPercentage": 33.96,
@@ -411,144 +419,152 @@
             "averageViewDuration": 111,
             "averageViewPercentage": 60.58,
             "subscribersGained": 5
+          },
+          {
+            "day": "2026-12-27",
+            "views": 787,
+            "estimatedMinutesWatched": 880,
+            "averageViewDuration": 109,
+            "averageViewPercentage": 63.88,
+            "subscribersGained": 7
           }
         ],
         "top_videos": [
           {
             "video": "rJoC3AeOJ6w",
-            "views": 1241,
-            "estimatedMinutesWatched": 1576,
+            "views": 1245,
+            "estimatedMinutesWatched": 1579,
             "averageViewDuration": 113,
-            "averageViewPercentage": 67.13,
+            "averageViewPercentage": 67.12,
             "subscribersGained": 6,
             "likes": 24,
             "comments": 0
           },
           {
             "video": "GQeZ-J7ZFjo",
-            "views": 1039,
-            "estimatedMinutesWatched": 1233,
+            "views": 1090,
+            "estimatedMinutesWatched": 1289,
             "averageViewDuration": 108,
-            "averageViewPercentage": 62.970000000000006,
-            "subscribersGained": 5,
-            "likes": 31,
-            "comments": 0
+            "averageViewPercentage": 62.8,
+            "subscribersGained": 6,
+            "likes": 33,
+            "comments": 1
           },
           {
             "video": "q2zmKQu9OXg",
-            "views": 1022,
-            "estimatedMinutesWatched": 869,
+            "views": 1023,
+            "estimatedMinutesWatched": 871,
             "averageViewDuration": 79,
-            "averageViewPercentage": 55.78999999999999,
+            "averageViewPercentage": 55.85,
             "subscribersGained": 12,
             "likes": 32,
             "comments": 0
           },
           {
-            "video": "cujsOO4vdLA",
-            "views": 577,
-            "estimatedMinutesWatched": 541,
-            "averageViewDuration": 84,
-            "averageViewPercentage": 49.89,
-            "subscribersGained": 5,
-            "likes": 29,
-            "comments": 0
+            "video": "X5jVhNmuVa4",
+            "views": 666,
+            "estimatedMinutesWatched": 705,
+            "averageViewDuration": 105,
+            "averageViewPercentage": 73.17,
+            "subscribersGained": 4,
+            "likes": 20,
+            "comments": 1
           },
           {
             "video": "nMsfI07UuY0",
             "views": 270,
             "estimatedMinutesWatched": 385,
             "averageViewDuration": 315,
-            "averageViewPercentage": 23.87,
+            "averageViewPercentage": 23.89,
             "subscribersGained": 0,
             "likes": 2,
             "comments": 0
           },
           {
             "video": "N7axZNUhAeo",
-            "views": 115,
-            "estimatedMinutesWatched": 139,
-            "averageViewDuration": 102,
-            "averageViewPercentage": 58.26,
+            "views": 118,
+            "estimatedMinutesWatched": 142,
+            "averageViewDuration": 103,
+            "averageViewPercentage": 58.78,
             "subscribersGained": 0,
-            "likes": 3,
+            "likes": 4,
             "comments": 0
           },
           {
             "video": "1ghsWMGRP64",
-            "views": 49,
-            "estimatedMinutesWatched": 54,
-            "averageViewDuration": 214,
-            "averageViewPercentage": 12.960000000000003,
+            "views": 42,
+            "estimatedMinutesWatched": 99,
+            "averageViewDuration": 348,
+            "averageViewPercentage": 21.08,
             "subscribersGained": 0,
             "likes": 0,
             "comments": 0
           },
           {
-            "video": "g9sX0E1_otM",
-            "views": 33,
-            "estimatedMinutesWatched": 31,
-            "averageViewDuration": 90,
-            "averageViewPercentage": 52.47999999999999,
+            "video": "cujsOO4vdLA",
+            "views": 50,
+            "estimatedMinutesWatched": 64,
+            "averageViewDuration": 109,
+            "averageViewPercentage": 64.52,
             "subscribersGained": 0,
-            "likes": 1,
-            "comments": 0
-          },
-          {
-            "video": "DEWK9judq3M",
-            "views": 7,
-            "estimatedMinutesWatched": 16,
-            "averageViewDuration": 203,
-            "averageViewPercentage": 12.21,
-            "subscribersGained": 1,
-            "likes": 2,
+            "likes": 4,
             "comments": 0
           },
           {
             "video": "LnQ2h32FTQ0",
-            "views": 19,
-            "estimatedMinutesWatched": 15,
-            "averageViewDuration": 68,
-            "averageViewPercentage": 48.16,
+            "views": 22,
+            "estimatedMinutesWatched": 17,
+            "averageViewDuration": 69,
+            "averageViewPercentage": 48.76,
             "subscribersGained": 0,
-            "likes": 2,
+            "likes": 3,
             "comments": 1
+          },
+          {
+            "video": "cW8SCCPv25s",
+            "views": 37,
+            "estimatedMinutesWatched": 13,
+            "averageViewDuration": 36,
+            "averageViewPercentage": 77.07,
+            "subscribersGained": 1,
+            "likes": 3,
+            "comments": 0
           }
         ],
         "traffic_sources": [
           {
             "insightTrafficSourceType": "SHORTS",
-            "views": 3742,
-            "estimatedMinutesWatched": 4227
+            "views": 3920,
+            "estimatedMinutesWatched": 4477
           },
           {
             "insightTrafficSourceType": "SUBSCRIBER",
-            "views": 394,
-            "estimatedMinutesWatched": 356
+            "views": 388,
+            "estimatedMinutesWatched": 362
           },
           {
             "insightTrafficSourceType": "YT_SEARCH",
-            "views": 147,
-            "estimatedMinutesWatched": 75
+            "views": 154,
+            "estimatedMinutesWatched": 89
           },
           {
             "insightTrafficSourceType": "YT_CHANNEL",
-            "views": 54,
-            "estimatedMinutesWatched": 93
-          },
-          {
-            "insightTrafficSourceType": "EXT_URL",
-            "views": 31,
-            "estimatedMinutesWatched": 92
+            "views": 70,
+            "estimatedMinutesWatched": 101
           },
           {
             "insightTrafficSourceType": "RELATED_VIDEO",
-            "views": 18,
-            "estimatedMinutesWatched": 13
+            "views": 28,
+            "estimatedMinutesWatched": 66
+          },
+          {
+            "insightTrafficSourceType": "EXT_URL",
+            "views": 27,
+            "estimatedMinutesWatched": 74
           },
           {
             "insightTrafficSourceType": "YT_OTHER_PAGE",
-            "views": 10,
+            "views": 11,
             "estimatedMinutesWatched": 31
           },
           {
@@ -561,37 +577,37 @@
       "traffic_sources": [
         {
           "insightTrafficSourceType": "SHORTS",
-          "views": 3742,
-          "estimatedMinutesWatched": 4227
+          "views": 3920,
+          "estimatedMinutesWatched": 4477
         },
         {
           "insightTrafficSourceType": "SUBSCRIBER",
-          "views": 394,
-          "estimatedMinutesWatched": 356
+          "views": 388,
+          "estimatedMinutesWatched": 362
         },
         {
           "insightTrafficSourceType": "YT_SEARCH",
-          "views": 147,
-          "estimatedMinutesWatched": 75
+          "views": 154,
+          "estimatedMinutesWatched": 89
         },
         {
           "insightTrafficSourceType": "YT_CHANNEL",
-          "views": 54,
-          "estimatedMinutesWatched": 93
-        },
-        {
-          "insightTrafficSourceType": "EXT_URL",
-          "views": 31,
-          "estimatedMinutesWatched": 92
+          "views": 70,
+          "estimatedMinutesWatched": 101
         },
         {
           "insightTrafficSourceType": "RELATED_VIDEO",
-          "views": 18,
-          "estimatedMinutesWatched": 13
+          "views": 28,
+          "estimatedMinutesWatched": 66
+        },
+        {
+          "insightTrafficSourceType": "EXT_URL",
+          "views": 27,
+          "estimatedMinutesWatched": 74
         },
         {
           "insightTrafficSourceType": "YT_OTHER_PAGE",
-          "views": 10,
+          "views": 11,
           "estimatedMinutesWatched": 31
         },
         {
@@ -603,13 +619,13 @@
       "audience_split": [
         {
           "subscribedStatus": "UNSUBSCRIBED",
-          "views": 4315,
-          "estimatedMinutesWatched": 4805
+          "views": 4517,
+          "estimatedMinutesWatched": 5143
         },
         {
           "subscribedStatus": "SUBSCRIBED",
           "views": 84,
-          "estimatedMinutesWatched": 84
+          "estimatedMinutesWatched": 59
         }
       ]
     },
@@ -619,27 +635,27 @@
       "analytics": {
         "available": true,
         "period_days": 28,
-        "end_date": "2026-12-29",
+        "end_date": "2026-12-30",
         "summary_28d": {
-          "views": 5605,
-          "estimatedMinutesWatched": 6246,
-          "averageViewDuration": 103,
-          "averageViewPercentage": 49.28,
-          "subscribersGained": 43,
+          "views": 6391,
+          "estimatedMinutesWatched": 7126,
+          "averageViewDuration": 104,
+          "averageViewPercentage": 50.71,
+          "subscribersGained": 50,
           "subscribersLost": 4,
-          "likes": 168,
-          "comments": 3,
-          "shares": 13
+          "likes": 196,
+          "comments": 5,
+          "shares": 15
         },
         "summary_7d": {
-          "views": 4400,
-          "estimatedMinutesWatched": 4890,
-          "averageViewDuration": 105,
-          "averageViewPercentage": 50.94,
-          "subscribersGained": 31,
-          "subscribersLost": 4,
-          "likes": 129,
-          "comments": 2,
+          "views": 4601,
+          "estimatedMinutesWatched": 5203,
+          "averageViewDuration": 108,
+          "averageViewPercentage": 54.059999999999995,
+          "subscribersGained": 33,
+          "subscribersLost": 2,
+          "likes": 131,
+          "comments": 4,
           "shares": 10
         },
         "daily_trend": [
@@ -693,7 +709,7 @@
           },
           {
             "day": "2026-12-25",
-            "views": 183,
+            "views": 182,
             "estimatedMinutesWatched": 182,
             "averageViewDuration": 128,
             "averageViewPercentage": 33.96,
@@ -706,144 +722,152 @@
             "averageViewDuration": 111,
             "averageViewPercentage": 60.58,
             "subscribersGained": 5
+          },
+          {
+            "day": "2026-12-27",
+            "views": 787,
+            "estimatedMinutesWatched": 880,
+            "averageViewDuration": 109,
+            "averageViewPercentage": 63.88,
+            "subscribersGained": 7
           }
         ],
         "top_videos": [
           {
             "video": "rJoC3AeOJ6w",
-            "views": 1241,
-            "estimatedMinutesWatched": 1576,
+            "views": 1245,
+            "estimatedMinutesWatched": 1579,
             "averageViewDuration": 113,
-            "averageViewPercentage": 67.13,
+            "averageViewPercentage": 67.12,
             "subscribersGained": 6,
             "likes": 24,
             "comments": 0
           },
           {
+            "video": "GQeZ-J7ZFjo",
+            "views": 1090,
+            "estimatedMinutesWatched": 1289,
+            "averageViewDuration": 108,
+            "averageViewPercentage": 62.8,
+            "subscribersGained": 6,
+            "likes": 33,
+            "comments": 1
+          },
+          {
             "video": "g9sX0E1_otM",
-            "views": 1081,
-            "estimatedMinutesWatched": 1243,
+            "views": 1083,
+            "estimatedMinutesWatched": 1244,
             "averageViewDuration": 100,
-            "averageViewPercentage": 58.3,
+            "averageViewPercentage": 58.269999999999996,
             "subscribersGained": 5,
             "likes": 24,
             "comments": 1
           },
           {
-            "video": "GQeZ-J7ZFjo",
-            "views": 1039,
-            "estimatedMinutesWatched": 1233,
-            "averageViewDuration": 108,
-            "averageViewPercentage": 62.970000000000006,
-            "subscribersGained": 5,
-            "likes": 31,
-            "comments": 0
-          },
-          {
             "video": "q2zmKQu9OXg",
-            "views": 1022,
-            "estimatedMinutesWatched": 869,
+            "views": 1023,
+            "estimatedMinutesWatched": 871,
             "averageViewDuration": 79,
-            "averageViewPercentage": 55.78999999999999,
+            "averageViewPercentage": 55.85,
             "subscribersGained": 12,
             "likes": 32,
             "comments": 0
           },
           {
+            "video": "X5jVhNmuVa4",
+            "views": 666,
+            "estimatedMinutesWatched": 705,
+            "averageViewDuration": 105,
+            "averageViewPercentage": 73.17,
+            "subscribersGained": 4,
+            "likes": 20,
+            "comments": 1
+          },
+          {
             "video": "cujsOO4vdLA",
-            "views": 577,
-            "estimatedMinutesWatched": 541,
-            "averageViewDuration": 84,
-            "averageViewPercentage": 49.89,
+            "views": 580,
+            "estimatedMinutesWatched": 544,
+            "averageViewDuration": 85,
+            "averageViewPercentage": 50.019999999999996,
             "subscribersGained": 5,
             "likes": 29,
             "comments": 0
           },
           {
             "video": "nMsfI07UuY0",
-            "views": 270,
-            "estimatedMinutesWatched": 385,
-            "averageViewDuration": 315,
-            "averageViewPercentage": 23.87,
+            "views": 271,
+            "estimatedMinutesWatched": 387,
+            "averageViewDuration": 312,
+            "averageViewPercentage": 23.68,
             "subscribersGained": 0,
             "likes": 2,
             "comments": 0
           },
           {
-            "video": "N7axZNUhAeo",
-            "views": 115,
-            "estimatedMinutesWatched": 139,
-            "averageViewDuration": 102,
-            "averageViewPercentage": 58.26,
-            "subscribersGained": 0,
-            "likes": 3,
-            "comments": 0
-          },
-          {
             "video": "1ghsWMGRP64",
-            "views": 60,
-            "estimatedMinutesWatched": 73,
-            "averageViewDuration": 181,
-            "averageViewPercentage": 10.98,
+            "views": 68,
+            "estimatedMinutesWatched": 151,
+            "averageViewDuration": 281,
+            "averageViewPercentage": 17.05,
             "subscribersGained": 2,
             "likes": 4,
             "comments": 0
           },
           {
+            "video": "N7axZNUhAeo",
+            "views": 118,
+            "estimatedMinutesWatched": 142,
+            "averageViewDuration": 103,
+            "averageViewPercentage": 58.78,
+            "subscribersGained": 0,
+            "likes": 4,
+            "comments": 0
+          },
+          {
             "video": "N3um0J2ApIc",
-            "views": 52,
+            "views": 53,
             "estimatedMinutesWatched": 55,
             "averageViewDuration": 83,
             "averageViewPercentage": 11.15,
             "subscribersGained": 4,
             "likes": 6,
             "comments": 0
-          },
-          {
-            "video": "MLZAqDL0PB8",
-            "views": 53,
-            "estimatedMinutesWatched": 47,
-            "averageViewDuration": 85,
-            "averageViewPercentage": 52.07999999999999,
-            "subscribersGained": 0,
-            "likes": 2,
-            "comments": 0
           }
         ],
         "traffic_sources": [
           {
             "insightTrafficSourceType": "SHORTS",
-            "views": 4808,
-            "estimatedMinutesWatched": 5466
+            "views": 5517,
+            "estimatedMinutesWatched": 6212
           },
           {
             "insightTrafficSourceType": "SUBSCRIBER",
-            "views": 428,
-            "estimatedMinutesWatched": 373
+            "views": 440,
+            "estimatedMinutesWatched": 381
           },
           {
             "insightTrafficSourceType": "YT_SEARCH",
-            "views": 158,
-            "estimatedMinutesWatched": 79
+            "views": 186,
+            "estimatedMinutesWatched": 104
           },
           {
             "insightTrafficSourceType": "YT_CHANNEL",
-            "views": 84,
-            "estimatedMinutesWatched": 109
-          },
-          {
-            "insightTrafficSourceType": "EXT_URL",
-            "views": 53,
-            "estimatedMinutesWatched": 129
+            "views": 102,
+            "estimatedMinutesWatched": 122
           },
           {
             "insightTrafficSourceType": "RELATED_VIDEO",
-            "views": 52,
-            "estimatedMinutesWatched": 34
+            "views": 64,
+            "estimatedMinutesWatched": 91
+          },
+          {
+            "insightTrafficSourceType": "EXT_URL",
+            "views": 59,
+            "estimatedMinutesWatched": 161
           },
           {
             "insightTrafficSourceType": "YT_OTHER_PAGE",
-            "views": 12,
+            "views": 13,
             "estimatedMinutesWatched": 31
           },
           {
@@ -856,37 +880,37 @@
       "traffic_sources": [
         {
           "insightTrafficSourceType": "SHORTS",
-          "views": 4808,
-          "estimatedMinutesWatched": 5466
+          "views": 5517,
+          "estimatedMinutesWatched": 6212
         },
         {
           "insightTrafficSourceType": "SUBSCRIBER",
-          "views": 428,
-          "estimatedMinutesWatched": 373
+          "views": 440,
+          "estimatedMinutesWatched": 381
         },
         {
           "insightTrafficSourceType": "YT_SEARCH",
-          "views": 158,
-          "estimatedMinutesWatched": 79
+          "views": 186,
+          "estimatedMinutesWatched": 104
         },
         {
           "insightTrafficSourceType": "YT_CHANNEL",
-          "views": 84,
-          "estimatedMinutesWatched": 109
-        },
-        {
-          "insightTrafficSourceType": "EXT_URL",
-          "views": 53,
-          "estimatedMinutesWatched": 129
+          "views": 102,
+          "estimatedMinutesWatched": 122
         },
         {
           "insightTrafficSourceType": "RELATED_VIDEO",
-          "views": 52,
-          "estimatedMinutesWatched": 34
+          "views": 64,
+          "estimatedMinutesWatched": 91
+        },
+        {
+          "insightTrafficSourceType": "EXT_URL",
+          "views": 59,
+          "estimatedMinutesWatched": 161
         },
         {
           "insightTrafficSourceType": "YT_OTHER_PAGE",
-          "views": 12,
+          "views": 13,
           "estimatedMinutesWatched": 31
         },
         {
@@ -898,13 +922,13 @@
       "audience_split": [
         {
           "subscribedStatus": "UNSUBSCRIBED",
-          "views": 5475,
-          "estimatedMinutesWatched": 6128
+          "views": 6248,
+          "estimatedMinutesWatched": 7002
         },
         {
           "subscribedStatus": "SUBSCRIBED",
-          "views": 129,
-          "estimatedMinutesWatched": 118
+          "views": 143,
+          "estimatedMinutesWatched": 123
         }
       ]
     },
@@ -914,27 +938,27 @@
       "analytics": {
         "available": true,
         "period_days": 90,
-        "end_date": "2026-12-29",
+        "end_date": "2026-12-30",
         "summary_28d": {
-          "views": 5605,
-          "estimatedMinutesWatched": 6246,
-          "averageViewDuration": 103,
-          "averageViewPercentage": 49.28,
-          "subscribersGained": 43,
+          "views": 6391,
+          "estimatedMinutesWatched": 7126,
+          "averageViewDuration": 104,
+          "averageViewPercentage": 50.71,
+          "subscribersGained": 50,
           "subscribersLost": 4,
-          "likes": 168,
-          "comments": 3,
-          "shares": 13
+          "likes": 196,
+          "comments": 5,
+          "shares": 15
         },
         "summary_7d": {
-          "views": 4400,
-          "estimatedMinutesWatched": 4890,
-          "averageViewDuration": 105,
-          "averageViewPercentage": 50.94,
-          "subscribersGained": 31,
-          "subscribersLost": 4,
-          "likes": 129,
-          "comments": 2,
+          "views": 4601,
+          "estimatedMinutesWatched": 5203,
+          "averageViewDuration": 108,
+          "averageViewPercentage": 54.059999999999995,
+          "subscribersGained": 33,
+          "subscribersLost": 2,
+          "likes": 131,
+          "comments": 4,
           "shares": 10
         },
         "daily_trend": [
@@ -988,7 +1012,7 @@
           },
           {
             "day": "2026-12-25",
-            "views": 183,
+            "views": 182,
             "estimatedMinutesWatched": 182,
             "averageViewDuration": 128,
             "averageViewPercentage": 33.96,
@@ -1001,144 +1025,152 @@
             "averageViewDuration": 111,
             "averageViewPercentage": 60.58,
             "subscribersGained": 5
+          },
+          {
+            "day": "2026-12-27",
+            "views": 787,
+            "estimatedMinutesWatched": 880,
+            "averageViewDuration": 109,
+            "averageViewPercentage": 63.88,
+            "subscribersGained": 7
           }
         ],
         "top_videos": [
           {
             "video": "rJoC3AeOJ6w",
-            "views": 1241,
-            "estimatedMinutesWatched": 1576,
+            "views": 1245,
+            "estimatedMinutesWatched": 1579,
             "averageViewDuration": 113,
-            "averageViewPercentage": 67.13,
+            "averageViewPercentage": 67.12,
             "subscribersGained": 6,
             "likes": 24,
             "comments": 0
           },
           {
+            "video": "GQeZ-J7ZFjo",
+            "views": 1090,
+            "estimatedMinutesWatched": 1289,
+            "averageViewDuration": 108,
+            "averageViewPercentage": 62.8,
+            "subscribersGained": 6,
+            "likes": 33,
+            "comments": 1
+          },
+          {
             "video": "g9sX0E1_otM",
-            "views": 1081,
-            "estimatedMinutesWatched": 1243,
+            "views": 1083,
+            "estimatedMinutesWatched": 1244,
             "averageViewDuration": 100,
-            "averageViewPercentage": 58.3,
+            "averageViewPercentage": 58.269999999999996,
             "subscribersGained": 5,
             "likes": 24,
             "comments": 1
           },
           {
-            "video": "GQeZ-J7ZFjo",
-            "views": 1039,
-            "estimatedMinutesWatched": 1233,
-            "averageViewDuration": 108,
-            "averageViewPercentage": 62.970000000000006,
-            "subscribersGained": 5,
-            "likes": 31,
-            "comments": 0
-          },
-          {
             "video": "q2zmKQu9OXg",
-            "views": 1022,
-            "estimatedMinutesWatched": 869,
+            "views": 1023,
+            "estimatedMinutesWatched": 871,
             "averageViewDuration": 79,
-            "averageViewPercentage": 55.78999999999999,
+            "averageViewPercentage": 55.85,
             "subscribersGained": 12,
             "likes": 32,
             "comments": 0
           },
           {
+            "video": "X5jVhNmuVa4",
+            "views": 666,
+            "estimatedMinutesWatched": 705,
+            "averageViewDuration": 105,
+            "averageViewPercentage": 73.17,
+            "subscribersGained": 4,
+            "likes": 20,
+            "comments": 1
+          },
+          {
             "video": "cujsOO4vdLA",
-            "views": 577,
-            "estimatedMinutesWatched": 541,
-            "averageViewDuration": 84,
-            "averageViewPercentage": 49.89,
+            "views": 580,
+            "estimatedMinutesWatched": 544,
+            "averageViewDuration": 85,
+            "averageViewPercentage": 50.019999999999996,
             "subscribersGained": 5,
             "likes": 29,
             "comments": 0
           },
           {
             "video": "nMsfI07UuY0",
-            "views": 270,
-            "estimatedMinutesWatched": 385,
-            "averageViewDuration": 315,
-            "averageViewPercentage": 23.87,
+            "views": 271,
+            "estimatedMinutesWatched": 387,
+            "averageViewDuration": 312,
+            "averageViewPercentage": 23.68,
             "subscribersGained": 0,
             "likes": 2,
             "comments": 0
           },
           {
-            "video": "N7axZNUhAeo",
-            "views": 115,
-            "estimatedMinutesWatched": 139,
-            "averageViewDuration": 102,
-            "averageViewPercentage": 58.26,
-            "subscribersGained": 0,
-            "likes": 3,
-            "comments": 0
-          },
-          {
             "video": "1ghsWMGRP64",
-            "views": 60,
-            "estimatedMinutesWatched": 73,
-            "averageViewDuration": 181,
-            "averageViewPercentage": 10.98,
+            "views": 68,
+            "estimatedMinutesWatched": 151,
+            "averageViewDuration": 281,
+            "averageViewPercentage": 17.05,
             "subscribersGained": 2,
             "likes": 4,
             "comments": 0
           },
           {
+            "video": "N7axZNUhAeo",
+            "views": 118,
+            "estimatedMinutesWatched": 142,
+            "averageViewDuration": 103,
+            "averageViewPercentage": 58.78,
+            "subscribersGained": 0,
+            "likes": 4,
+            "comments": 0
+          },
+          {
             "video": "N3um0J2ApIc",
-            "views": 52,
+            "views": 53,
             "estimatedMinutesWatched": 55,
             "averageViewDuration": 83,
             "averageViewPercentage": 11.15,
             "subscribersGained": 4,
             "likes": 6,
             "comments": 0
-          },
-          {
-            "video": "MLZAqDL0PB8",
-            "views": 53,
-            "estimatedMinutesWatched": 47,
-            "averageViewDuration": 85,
-            "averageViewPercentage": 52.07999999999999,
-            "subscribersGained": 0,
-            "likes": 2,
-            "comments": 0
           }
         ],
         "traffic_sources": [
           {
             "insightTrafficSourceType": "SHORTS",
-            "views": 4808,
-            "estimatedMinutesWatched": 5466
+            "views": 5517,
+            "estimatedMinutesWatched": 6212
           },
           {
             "insightTrafficSourceType": "SUBSCRIBER",
-            "views": 428,
-            "estimatedMinutesWatched": 373
+            "views": 440,
+            "estimatedMinutesWatched": 381
           },
           {
             "insightTrafficSourceType": "YT_SEARCH",
-            "views": 158,
-            "estimatedMinutesWatched": 79
+            "views": 186,
+            "estimatedMinutesWatched": 104
           },
           {
             "insightTrafficSourceType": "YT_CHANNEL",
-            "views": 84,
-            "estimatedMinutesWatched": 109
-          },
-          {
-            "insightTrafficSourceType": "EXT_URL",
-            "views": 53,
-            "estimatedMinutesWatched": 129
+            "views": 102,
+            "estimatedMinutesWatched": 122
           },
           {
             "insightTrafficSourceType": "RELATED_VIDEO",
-            "views": 52,
-            "estimatedMinutesWatched": 34
+            "views": 64,
+            "estimatedMinutesWatched": 91
+          },
+          {
+            "insightTrafficSourceType": "EXT_URL",
+            "views": 59,
+            "estimatedMinutesWatched": 161
           },
           {
             "insightTrafficSourceType": "YT_OTHER_PAGE",
-            "views": 12,
+            "views": 13,
             "estimatedMinutesWatched": 31
           },
           {
@@ -1151,37 +1183,37 @@
       "traffic_sources": [
         {
           "insightTrafficSourceType": "SHORTS",
-          "views": 4808,
-          "estimatedMinutesWatched": 5466
+          "views": 5517,
+          "estimatedMinutesWatched": 6212
         },
         {
           "insightTrafficSourceType": "SUBSCRIBER",
-          "views": 428,
-          "estimatedMinutesWatched": 373
+          "views": 440,
+          "estimatedMinutesWatched": 381
         },
         {
           "insightTrafficSourceType": "YT_SEARCH",
-          "views": 158,
-          "estimatedMinutesWatched": 79
+          "views": 186,
+          "estimatedMinutesWatched": 104
         },
         {
           "insightTrafficSourceType": "YT_CHANNEL",
-          "views": 84,
-          "estimatedMinutesWatched": 109
-        },
-        {
-          "insightTrafficSourceType": "EXT_URL",
-          "views": 53,
-          "estimatedMinutesWatched": 129
+          "views": 102,
+          "estimatedMinutesWatched": 122
         },
         {
           "insightTrafficSourceType": "RELATED_VIDEO",
-          "views": 52,
-          "estimatedMinutesWatched": 34
+          "views": 64,
+          "estimatedMinutesWatched": 91
+        },
+        {
+          "insightTrafficSourceType": "EXT_URL",
+          "views": 59,
+          "estimatedMinutesWatched": 161
         },
         {
           "insightTrafficSourceType": "YT_OTHER_PAGE",
-          "views": 12,
+          "views": 13,
           "estimatedMinutesWatched": 31
         },
         {
@@ -1193,13 +1225,13 @@
       "audience_split": [
         {
           "subscribedStatus": "UNSUBSCRIBED",
-          "views": 5475,
-          "estimatedMinutesWatched": 6128
+          "views": 6248,
+          "estimatedMinutesWatched": 7002
         },
         {
           "subscribedStatus": "SUBSCRIBED",
-          "views": 129,
-          "estimatedMinutesWatched": 118
+          "views": 143,
+          "estimatedMinutesWatched": 123
         }
       ]
     }
@@ -1215,9 +1247,9 @@
       "privacy": "public",
       "scheduled_publish_ist": "",
       "published_ist": "2026-12-29 18:00 IST",
-      "views": 630,
-      "likes": 29,
-      "comments": 1,
+      "views": 1289,
+      "likes": 40,
+      "comments": 2,
       "description": "जो काम दुनिया का सबसे तेज़ सुपरकंप्यूटर 10 Septillion सालों में भी न कर पाए, वो एक Quantum Chip ने 5 मिनट से भी कम समय में कैसे कर दिखाया?\n\nइस तेज़-रफ़्तार हिंदी शॉर्ट में समझिए Qubits, Superposition और Quantum Entanglement का जादू, Google Willow (105 Qubits) और Quantum Echoes का ऐतिहासिक ब्रेकथ्रू, यह सुनहरा झूमर अंतरिक्ष (-270°C) से भी ज़्यादा ठंडा क्यों होता है, और कैसे IBM, Google और Microsoft भविष्य की दवाइयाँ, सुपर EV Batteries और Quantum-Proof साइबर सुरक्षा गढ़ रहे हैं!\n\n🎵 Music Credits:\n• \"Lightless Dawn\" by Kevin MacLeod (incompetech.com) — Licensed under Creative Commons: By Attribution 4.0 License (http://creativecommons.org/licenses/by/4.0/)\n• \"Driving Ambition\" — Mixkit Stock Music (https://mixkit.co/license/)\n\n🔬 Science & Tech Imagery Credits:\n• Wikimedia Commons / IBM / NASA / NIST / CERN Public Domain & CC Archives\n\n✨ भविष्य की तकनीक और विज्ञान के ऐसे ही रहस्यों के लिए Like, Share और Steps of Tomorrow को Subscribe ज़रूर करें!\n\n#Shorts #QuantumComputing #QuantumComputer ",
       "tags": [
         "future technology hindi",
@@ -1252,8 +1284,8 @@
       "privacy": "public",
       "scheduled_publish_ist": "",
       "published_ist": "2026-12-28 18:30 IST",
-      "views": 75,
-      "likes": 8,
+      "views": 101,
+      "likes": 10,
       "comments": 0,
       "description": "1,370°C की भयंकर आग को चीरकर कैसे NASA का Parker Solar Probe सीधे सूरज के कोरोना में जा घुसा — और पिघला क्यों नहीं?\n\nइस रोमांचक हिंदी शॉर्ट में जानिए 2018 के लॉन्च से लेकर 2021 में सूरज को छूने, 24 दिसंबर 2024 के ऐतिहासिक रिकॉर्ड (61 लाख किमी दूरी और 6,92,000 km/h की इतिहास की सबसे तेज़ रफ़्तार!), 4.5 इंच की Carbon-Composite Heat Shield का रहस्य (बाहर 1,370°C लेकिन अंदर सिर्फ़ 29°C!), शुक्र के 7 Gravity Assists और Solar Storms से धरती की सुरक्षा की पूरी कहानी!\n\n🎵 Music Credits (Creative Commons By Attribution 4.0):\n\"Martian Cowboy\" & \"Lightless Dawn\" by Kevin MacLeod (incompetech.com)\nLicensed under Creative Commons: By Attribution 4.0 License\nhttp://creativecommons.org/licenses/by/4.0/\n\n🖼️ Space Imagery Credits (Public Domain):\n• NASA / JHUAPL / GSFC / SDO / SOHO / Parker Solar Probe Mission\n\n✨ अंतरिक्ष और विज्ञान के ऐसे ही रहस्यों के लिए Like, Share और Steps of Tomorrow को Subscribe ज़रूर करें!\n\n#Shorts #ParkerSolarProbe #NASA #Sun #SolarStorm #SpaceHindi #StepsOfTomorrow #AstronomyH",
       "tags": [
@@ -1283,7 +1315,7 @@
       "privacy": "public",
       "scheduled_publish_ist": "",
       "published_ist": "2026-12-28 05:00 IST",
-      "views": 50,
+      "views": 53,
       "likes": 4,
       "comments": 0,
       "description": "",
@@ -1300,7 +1332,7 @@
       "privacy": "public",
       "scheduled_publish_ist": "",
       "published_ist": "2026-12-27 19:00 IST",
-      "views": 700,
+      "views": 701,
       "likes": 20,
       "comments": 0,
       "description": "क्या टाइम ट्रैवल सिर्फ़ साइंस-फ़िक्शन फ़िल्मों तक सीमित है — या विज्ञान सच में भविष्य की यात्रा की इजाज़त देता है?\n\nइस रोमांचक हिंदी शॉर्ट में जानिए GPS सैटेलाइट्स में रोज़ हो रहा Time Dilation का लाइव सबूत, रूसी अंतरिक्ष यात्री Sergei Krikalev का असली टाइम-जंप रिकॉर्ड, 99.9% Light Speed और ब्लैक होल ग्रैविटी (Interstellar विज्ञान) से भविष्य की यात्रा, और Wormhole व स्टीफ़न हॉकिंग के Grandfather Paradox की पूरी कहानी!\n\n🎵 Music Credits (Creative Commons By Attribution 4.0):\n\"Martian Cowboy\" & \"Lightless Dawn\" by Kevin MacLeod (incompetech.com)\nLicensed under Creative Commons: By Attribution 4.0 License\nhttp://creativecommons.org/licenses/by/4.0/\n\n🖼️ Space Imagery Credits (Public Domain):\n• NASA / GSFC / JPL-Caltech / ESA / Hubble / Chandra\n\n✨ अंतरिक्ष और विज्ञान के ऐसे ही रहस्यों के लिए Like, Share और Steps of Tomorrow को Subscribe ज़रूर करें!\n\n#Shorts #TimeTravel #TimeDilation #Wormhole #Einstein #SpaceHindi #StepsOfTomorrow #InterstellarScience #AstronomyHindi",
@@ -1362,7 +1394,7 @@
       "privacy": "public",
       "scheduled_publish_ist": "",
       "published_ist": "2026-12-26 18:00 IST",
-      "views": 1097,
+      "views": 1099,
       "likes": 33,
       "comments": 1,
       "description": "ब्लैक होल तो सब कुछ निगल जाता है — लेकिन क्या ब्रह्मांड में इसका बिल्कुल उल्टा जुड़वाँ 'व्हाइट होल' भी मौजूद है, जिसमें कुछ भी अंदर ही नहीं जा सकता?\n\nइस 2.5 मिनट की हिंदी शॉर्ट में जानिए आइंस्टीन के सापेक्षता सिद्धांत का गणित, वॉर्महोल कनेक्शन, ऊष्मागतिकी (Thermodynamics) की पहेली, लूप क्वांटम ग्रैविटी का 'ब्लैक-टू-व्हाइट होल बाउंस', 2006 के रहस्यमयी GRB 060614 विस्फोट और क्या हमारा Big Bang खुद एक महाकाय व्हाइट होल था — इस अद्भुत विज्ञान की पूरी कहानी!\n\n🎵 Music Credits (Creative Commons By Attribution 4.0):\n\"Martian Cowboy\" & \"Lightless Dawn\" by Kevin MacLeod (incompetech.com)\nLicensed under Creative Commons: By Attribution 4.0 License\nhttp://creativecommons.org/licenses/by/4.0/\n\n🖼️ Space Imagery Credits (Public Domain):\n• NASA / GSFC / JPL-Caltech / Hubble / Chandra / Fermi / Swift\n\n✨ अंतरिक्ष और ब्रह्मांड के ऐसे ही रहस्यों के लिए Like, Share और Steps of Tomorrow को Subscribe ज़रूर करें!\n\n#Shorts #WhiteHole #BlackHole #Wormhole #BigBang #QuantumGravity #SpaceHindi #StepsOfTomorrow #A",
@@ -1396,7 +1428,7 @@
       "privacy": "public",
       "scheduled_publish_ist": "",
       "published_ist": "2026-12-26 00:16 IST",
-      "views": 21,
+      "views": 22,
       "likes": 3,
       "comments": 1,
       "description": "Can Artificial Intelligence take us where humans cannot reach? Discover how AI is becoming the pilot of our future in the cosmos.\n\nइस वीडियो में जानें:\n• AI as an autonomous pilot for deep space\n• Overcoming signal delay barriers\n• Space mining and colony construction\n• Decoding alien signals with AI\n\n⏱️ Chapters:\n00:00 — अदृश्य पायलट\n00:18 — दूरी की बाधा\n00:32 — स्वायत्त मशीनें\n00:47 — स्पीड का खेल\n00:59 — अंतरिक्ष इंजीनियर\n01:14 — परग्रही संदेश\n01:27 — नैतिक खतरा\n01:41 — अस्तित्व की खोज\n01:55 — अगला कदम\n02:07 — निष्कर्ष\n\n🔬 स्रोत व संदर्भ:\nNASA, ESA, and future robotics research papers\n\n🎵 Background Music Attribution:\n\"Dreaming Big\" — Music via Mixkit Stock Music Free License (https://mixkit.co/license/)\n\n#Shorts #Space #AI #SpaceFactsHindi #StepsOfTomorrow",
@@ -1433,7 +1465,7 @@
       "privacy": "public",
       "scheduled_publish_ist": "",
       "published_ist": "2026-12-25 10:00 IST",
-      "views": 118,
+      "views": 120,
       "likes": 4,
       "comments": 0,
       "description": "क्या दो ब्लैक होल के टकराने से पूरा अंतरिक्ष फट जाएगा — या बिल्कुल सन्नाटे में ब्रह्मांड की सबसे बड़ी ऊर्जा पैदा होगी?\n\nइस 2.5 मिनट की रोमांचक हिंदी शॉर्ट में जानिए दो ब्लैक होल के घातक 'मौत के नाच', इवेंट होराइज़न के विलय, 50 गुना तारों से ज़्यादा चमकने वाली अदृश्य गुरुत्वाकर्षण तरंगों, 2015 में LIGO की ऐतिहासिक खोज (3 सूरजों जितना द्रव्यमान ऊर्जा में बदला!) और धरती पर पड़ने वाले सूक्ष्म प्रभाव का पूरा विज्ञान!\n\n🎵 Music Credits (Creative Commons By Attribution 4.0):\n\"Martian Cowboy\" & \"Lightless Dawn\" by Kevin MacLeod (incompetech.com)\nLicensed under Creative Commons: By Attribution 4.0 License\nhttp://creativecommons.org/licenses/by/4.0/\n\n🖼️ Space Imagery Credits (Public Domain):\n• NASA / GSFC / JPL-Caltech / Hubble / Chandra / Spitzer / LISA Pathfinder\n\n✨ अंतरिक्ष और ब्रह्मांड के ऐसे ही रहस्यों के लिए Like, Share और Steps of Tomorrow को Subscribe ज़रूर करें!\n\n#Shorts #BlackHole #BlackHoleCollision #GravitationalWaves #LIGO #SpaceHindi #StepsOfTomorrow #AstronomyHindi",
@@ -1460,7 +1492,7 @@
       "privacy": "public",
       "scheduled_publish_ist": "",
       "published_ist": "2026-12-24 17:00 IST",
-      "views": 1025,
+      "views": 1026,
       "likes": 32,
       "comments": 0,
       "description": "क्या ब्रह्मांड की कोई दीवार है? जानिए धरती से लेकर लानियाकिया सुपरक्लस्टर और 93 अरब प्रकाश-वर्ष के Observable Universe तक ब्रह्मांड की असली लंबाई — और क्यों 13.8 अरब साल पुराने ब्रह्मांड की चौड़ाई 93 अरब प्रकाश-वर्ष है!\n\n🌌 पूरी 20+ मिनट की हिंदी डॉक्यूमेंट्री हमारे चैनल Steps of Tomorrow पर देखें!\n\n🎵 Music Credit (CC BY 4.0):\n\"Martian Cowboy\" & \"Lightless Dawn\" by Kevin MacLeod (incompetech.com)\nhttp://creativecommons.org/licenses/by/4.0/\n\n🖼️ Visuals: NASA / JWST / Hubble / ESA Planck / Wikimedia Commons (Public Domain)\n\n#Shorts #UniverseSize #SpaceFactsHindi #StepsOfTomorrow #Astronomy #93BillionLightYears #CosmosHindi",
@@ -1480,7 +1512,7 @@
     {
       "video_id": "04LyXTcwN1k",
       "url": "https://youtu.be/04LyXTcwN1k",
-      "thumbnail_url": "https://i9.ytimg.com/vi/04LyXTcwN1k/mqdefault.jpg?sqp=CNSvz9kG&rs=AOn4CLA-WkwtyiwaaZP2chVsPbkoKYXqUA",
+      "thumbnail_url": "https://i9.ytimg.com/vi/04LyXTcwN1k/mqdefault.jpg?sqp=CNTF0NkG&rs=AOn4CLClbM1C6eXkFtjCziDEebBFObM83Q",
       "title": "1 चम्मच = माउंट एवरेस्ट से भारी! | Neutron Star का डरावना सच #Shorts",
       "format": "short",
       "duration_sec": 147,
@@ -1512,7 +1544,7 @@
     {
       "video_id": "8uFX3__D0bA",
       "url": "https://youtu.be/8uFX3__D0bA",
-      "thumbnail_url": "https://i9.ytimg.com/vi/8uFX3__D0bA/mqdefault.jpg?sqp=CNSvz9kG&rs=AOn4CLCp0fKKNapUYH33RaqCI3rjn9pOxQ",
+      "thumbnail_url": "https://i9.ytimg.com/vi/8uFX3__D0bA/mqdefault.jpg?sqp=CNTF0NkG&rs=AOn4CLCNi7RwOQ_VfdOoBssRALjFcP_B7A",
       "title": "काँच की बारिश और हीरे का ग्रह! | अंतरिक्ष के 4 सबसे डरावने ग्रह #Shorts",
       "format": "short",
       "duration_sec": 139,
@@ -1544,7 +1576,7 @@
     {
       "video_id": "9RdyPRlRTkA",
       "url": "https://youtu.be/9RdyPRlRTkA",
-      "thumbnail_url": "https://i9.ytimg.com/vi/9RdyPRlRTkA/mqdefault.jpg?sqp=CNSvz9kG&rs=AOn4CLD4QuhzoxcTzdSLnVGDirOvxmxeqw",
+      "thumbnail_url": "https://i9.ytimg.com/vi/9RdyPRlRTkA/mqdefault.jpg?sqp=CNTF0NkG&rs=AOn4CLBTeTeBEKn3p4bntzUWQvQAk4gqlA",
       "title": "मंगल ग्रह के असली वैज्ञानिक रहस्य: क्या यहाँ जीवन था? #Shorts",
       "format": "short",
       "duration_sec": 170,
@@ -1601,7 +1633,7 @@
     {
       "video_id": "GhE7ekL01MY",
       "url": "https://youtu.be/GhE7ekL01MY",
-      "thumbnail_url": "https://i9.ytimg.com/vi/GhE7ekL01MY/mqdefault.jpg?sqp=CNSvz9kG&rs=AOn4CLDs3kyTl9tGp0wFxWspBIfVVzyqzQ",
+      "thumbnail_url": "https://i9.ytimg.com/vi/GhE7ekL01MY/mqdefault.jpg?sqp=CNTF0NkG&rs=AOn4CLC4bTsdvZCIC0anFBJtPvHFQCHFDw",
       "title": "ब्रह्मांड कैसे बना? | Big Bang Theory संपूर्ण डॉक्यूमेंट्री (23.2 Min) — 0 से अनंत",
       "format": "long",
       "duration_sec": 1390,
@@ -1640,7 +1672,7 @@
       "privacy": "public",
       "scheduled_publish_ist": "",
       "published_ist": "2026-12-23 17:00 IST",
-      "views": 1245,
+      "views": 1246,
       "likes": 24,
       "comments": 0,
       "description": "क्या सच में ब्लैक होल से रोशनी भी बचकर नहीं निकल सकती — और इसके पास जाते ही समय धीमा क्यों पड़ जाता है?\n\nइस 2 मिनट की रोमांचक हिंदी शॉर्ट में जानिए एक महाकाय तारे के टूटने से ब्लैक होल के जन्म, 'स्पैगेटीफिकेशन', इवेंट होराइज़न की अदृश्य सीमा, हमारी मिल्की वे के केंद्र में बैठे Sagittarius A* (40 लाख सूरज जितना भारी!), M87* की पहली असली तस्वीर और स्टीफन हॉकिंग की हॉकिंग रेडिएशन का पूरा रहस्य!\n\n🎵 Music Credits (Creative Commons By Attribution 4.0):\n\"Martian Cowboy\" & \"Lightless Dawn\" by Kevin MacLeod (incompetech.com)\nLicensed under Creative Commons: By Attribution 4.0 License\nhttp://creativecommons.org/licenses/by/4.0/\n\n🖼️ Space Imagery Credits (Public Domain):\n• Event Horizon Telescope (EHT) Collaboration (M87* & Sagittarius A* Black Holes)\n• NASA / JPL-Caltech / GSFC / Chandra / NuSTAR / Hubble / Spitzer\n\n✨ अंतरिक्ष और ब्रह्मांड के ऐसे ही रहस्यों के लिए Like, Share और Steps of Tomorrow को Subscribe ज़रूर करें!\n\n#Shorts #BlackHole #BlackHoleHindi #SpaceFactsHindi #StepsOfTomorrow #Even",
@@ -1660,7 +1692,7 @@
     {
       "video_id": "ef_FLe2SkQA",
       "url": "https://youtu.be/ef_FLe2SkQA",
-      "thumbnail_url": "https://i9.ytimg.com/vi/ef_FLe2SkQA/mqdefault.jpg?sqp=CNSvz9kG&rs=AOn4CLCetQnzj7u1cc6dLdSaxYmgkOkx5A",
+      "thumbnail_url": "https://i9.ytimg.com/vi/ef_FLe2SkQA/mqdefault.jpg?sqp=CNTF0NkG&rs=AOn4CLAuWACqVMMzu8TMrmiGb9u2oFajaw",
       "title": "ब्रह्मांड कैसे बना? | Big Bang Theory की असली कहानी 13.8 अरब साल पहले #Shorts",
       "format": "short",
       "duration_sec": 123,
@@ -1692,7 +1724,7 @@
     {
       "video_id": "0EP3y-AtmRA",
       "url": "https://youtu.be/0EP3y-AtmRA",
-      "thumbnail_url": "https://i9.ytimg.com/vi/0EP3y-AtmRA/mqdefault.jpg?sqp=CNSvz9kG&rs=AOn4CLDr7jS95qmwNgs1aYt23qtoNNgt0w",
+      "thumbnail_url": "https://i9.ytimg.com/vi/0EP3y-AtmRA/mqdefault.jpg?sqp=CNTF0NkG&rs=AOn4CLC3M8OfzbjxgbX70XtJwGJ-9o0RSw",
       "title": "प्यासे कौवे ने खुद पानी क्यों नहीं पिया? अनसुना सच! #Shorts #HindiStory",
       "format": "short",
       "duration_sec": 83,
@@ -1757,7 +1789,7 @@
       "privacy": "public",
       "scheduled_publish_ist": "",
       "published_ist": "2026-12-22 14:19 IST",
-      "views": 582,
+      "views": 583,
       "likes": 29,
       "comments": 0,
       "description": "धरती से करीब 26 अरब किलोमीटर दूर — जमा देने वाली अनंत ख़ामोशी में आज भी इंसान के हाथों से बनी एक छोटी-सी मशीन ज़िंदा है — Voyager 1!\n\nइस शॉर्ट डॉक्यूमेंट्री में देखिए 5 सितंबर 1977 के ऐतिहासिक प्रक्षेपण और गोल्डन रिकॉर्ड से लेकर 1990 के अमर 'पेल ब्लू डॉट', 2012 में इंटरस्टेलर स्पेस प्रवेश, 2023–24 के ऐतिहासिक चिप रेस्क्यू और 2026 के 'One Light-Day' पड़ाव तक की पूरी दास्तान!\n\n🎵 Music: Space & Cosmic Ambient Tracks via Mixkit Free License (https://mixkit.co/license/)\n🖼️ Imagery: Public Domain archives via NASA / JPL-Caltech / STScI / Wikimedia Commons\n\n✨ पूरी 28 मिनट की डॉक्यूमेंट्री कल सुबह 8:00 बजे चैनल पर आएगी — Steps of Tomorrow से ज़रूर जुड़ें!\n\n#Shorts #Voyager1 #PaleBlueDot #GoldenRecord #NASA #SpaceHindi #ScienceHindi #StepsOfTomorrow",
@@ -1784,7 +1816,7 @@
       "privacy": "public",
       "scheduled_publish_ist": "",
       "published_ist": "2026-12-22 07:00 IST",
-      "views": 71,
+      "views": 75,
       "likes": 4,
       "comments": 0,
       "description": "इतिहास की किताबों में आज़ादी सिर्फ़ एक तारीख़ लगती है — 15 अगस्त 1947... लेकिन उस एक सुबह के पीछे करीब 350 साल का अंधेरा, करोड़ों बेनाम हिंदुस्तानियों का सब्र, टूटे करघों का सन्नाटा और बलिदान से लिखी एक अंतहीन कहानी छिपी है।\n\nइस संपूर्ण ऐतिहासिक डॉक्यूमेंट्री कहानी में सुनिए — 1608 में सूरत के तट पर ‘हेक्टर’ जहाज़ से आए मुट्ठी भर व्यापारियों ने कैसे पूरे भारत पर कब्ज़ा किया, उन अकालों और करों के बीच आम भारतीय कैसे ज़िंदा रहे और कैसे 1857 के संग्राम, स्वदेशी क्रांति, काला पानी, जलियाँवाला बाग, असहयोग, भगत सिंह, दांडी मार्च, भारत छोड़ो और आज़ाद हिंद फ़ौज के ज़रिए भारत ने 15 अगस्त 1947 की सुबह आज़ादी हासिल की।\n\n📌 अध्याय (Chapters):\n00:00 अध्याय 1: सोने की चिड़िया और सूरत का पहला सौदा (1600–1707)\n02:24 अध्याय 2: प्लासी का धोखा और गुलामी की पहली ज़ंजीर (1757–1764)\n04:36 अध्याय 3: सूखते करघे, अकाल और ज़िंदा रहने का संघर्ष (1770–1856)\n06:56 अध्याय 4: 1857 की महाक्रांति — रोटी, कमल और तलवार (1857–1858)\n09:11 अध्याय 5: जब कलम और विचारों ने बंदूक से बड़ी क्रांति रची (1858–1905)\n11:26 अध्याय 6: क",
@@ -1841,7 +1873,7 @@
       "privacy": "public",
       "scheduled_publish_ist": "",
       "published_ist": "2026-12-21 10:00 IST",
-      "views": 17,
+      "views": 18,
       "likes": 2,
       "comments": 0,
       "description": "दुनिया हर किसी से एक दिन में चमक मांगती है... लोग तैयार पौधा देखना चाहते हैं, लेकिन ज़मीन के नीचे दबे बीज का अंधेरा कोई नहीं देखता।\n\nयह कहानी है पहाड़ों के एक छोटे कस्बे से बड़े शहर आए 24 साल के युवा चित्रकार ईशान की — जो 6 महीने में मशहूर होने का सपना लेकर आता है, पर बड़े क्यूरेटर विशाल राठौड़ के दरवाज़े से बार-बार ठुकराया जाता है। बारिश की एक काली रात, जब आठवीं बार रिजेक्ट होकर वह अपने रंगों का बक्सा कूड़ेदान के पास छोड़कर हार मानने ही वाला था... तब उसकी मुलाक़ात होती है शांत और अनुभवी बुज़ुर्ग कला गुरु आचार्य रघुनाथ से।\n\nगुरुजी ने उसे तुरंत किसी बड़ी गैलरी की सिफ़ारिश नहीं दी — बल्कि 3 महीने तक रंग छूने से मना करके रोज़ तीन पहर सिर्फ़ एक मिट्टी के कुल्हड़ और उसकी परछाई बनाने को कहा! जब ईशान का धैर्य टूटा, तब उसे बांस के पेड़ का वह जीवन-सबक मिला जिसने उसकी पूरी ज़िंदगी बदल दी:\n\n\"बांस का पेड़ ज़मीन के अंदर पाँच साल तक सिर्फ़ जड़ें फैलाता है, बाहर एक इंच भी नहीं बढ़ता... और फिर छह हफ़्तों में नब्बे फ़ीट ऊँचा हो जाता है।\"\n\nअगर आपकी कोशिशें भी बार-बार नाकाम हो रही हैं, लोग आपके सपनों पर ",
