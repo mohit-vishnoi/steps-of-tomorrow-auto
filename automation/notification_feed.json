@@ -1,5 +1,95 @@
 [
   {
+    "id": "feed_1798536463242_episode_dry_run",
+    "timestamp_ist": "2026-12-29T14:57:43+05:30",
+    "event": "episode_dry_run",
+    "title": "Steps of Tomorrow — Test Video Ready (Not Uploaded)",
+    "message": "*Steps of Tomorrow — Test Video Ready (Not Uploaded)*\n\nYour test video passed all QA checks and has been delivered for preview.\n\n- Format: Short Video\n- Title: अरुण ग्रह के रहस्यमयी छल्ले और चंद्रमा! वैज्ञानिक हैरान! #Shorts\n- Duration: 2m 10s",
+    "source": "pipeline",
+    "metadata": {
+      "slug": "uranus-rings-and-moons-mystery",
+      "title": "अरुण ग्रह के रहस्यमयी छल्ले और चंद्रमा! वैज्ञानिक हैरान! #Shorts",
+      "dry_run": true,
+      "gh_run_id": "52486906403",
+      "gh_run_number": "130",
+      "tg_message_ids": [
+        "186"
+      ],
+      "tg_message_id": "186"
+    }
+  },
+  {
+    "id": "feed_1798536461412_test_video_ready",
+    "timestamp_ist": "2026-12-29T14:57:41+05:30",
+    "event": "test_video_ready",
+    "title": "अरुण ग्रह के रहस्यमयी छल्ले और चंद्रमा! वैज्ञानिक हैरान! #Shorts",
+    "message": "*अरुण ग्रह के रहस्यमयी छल्ले और चंद्रमा! वैज्ञानिक हैरान! #Shorts*\nFormat: SHORT | Duration: 129.67s | Size: 93.2 MB",
+    "source": "pipeline",
+    "metadata": {
+      "slug": "uranus-rings-and-moons-mystery",
+      "video_type": "short",
+      "topic_summary": "अरुण ग्रह के अद्भुत छल्ले",
+      "description": "क्या आपने कभी अरुण यानी यूरेनस ग्रह के अद्भुत छल्लों और चंद्रमाओं का रहस्य देखा है? जानिए अंतरिक्ष का यह अनोखा सच जो वैज्ञानिकों को भी हैरान कर देता है।\n\nइस वीडियो में जानें:\n• यूरेनस के रहस्यमयी और दुर्लभ छल्ले\n• अनोखे और बर्फीले चंद्रमाओं की दुनिया\n• अंतरिक्ष विज्ञान के नए और चौकाने वाले खुलासे\n\n⏱️ Chapters:\n00:00 — परिचय\n00:12 — यूरेनस की स्थिति\n00:26 — रिंग्स का रहस्य\n00:41 — चंद्रमाओं की दुनिया\n00:54 — वैज्ञानिकों की हैरानी\n01:07 — अंतरिक्ष मिशन\n01:20 — चुंबकीय क्षेत्र\n01:33 — ब्रह्मांडीय पहेली\n01:44 — भविष्य की दृष्टि\n01:58 — Steps of Tomorrow\n\n🔬 स्रोत व संदर्भ:\nNASA, ESA, APOD 2026\n\n🎵 Background Music Attribution:\n\"Martian Cowboy\" by Kevin MacLeod (incompetech.com)\nLicensed under Creative Commons: By Attribution 4.0 License\nhttp://creativecommons.org/licenses/by/4.0/\n\n#Uranus #SpaceHindi #Shorts #Astronomy #PlanetMystery",
+      "tags": [
+        "Uranus",
+        "Space Hindi",
+        "Steps of Tomorrow",
+        "Planet Rings",
+        "Astronomy",
+        "NASA",
+        "Solar System",
+        "Cosmic Mysteries",
+        "Space Documentary",
+        "Shorts"
+      ],
+      "hashtags": [
+        "#Uranus",
+        "#SpaceHindi",
+        "#Shorts",
+        "#Astronomy",
+        "#PlanetMystery"
+      ],
+      "key_points": [
+        "यूरेनस के रहस्यमयी और दुर्लभ छल्ले",
+        "अनोखे और बर्फीले चंद्रमाओं की दुनिया",
+        "अंतरिक्ष विज्ञान के नए और चौकाने वाले खुलासे"
+      ],
+      "sources": [
+        "N",
+        "A",
+        "S",
+        "A",
+        ",",
+        " "
+      ],
+      "engagement_comment": "क्या आपको लगता है कि हमारे सौर मंडल में अभी और भी कई अनसुने रहस्य छिपे हैं? कमेंट में बताएं!",
+      "bgm_id": "martian_cowboy",
+      "trend_source": "APOD 2026 Dec 29 Rings and Moons of Uranus",
+      "thumbnail_title": "यूरेनस के रहस्य | छल्ले और चंद्रमा! | वैज्ञानिकों के उड़े होश",
+      "duration_sec": 129.67,
+      "size_mb": 93.2,
+      "shot_count": 19,
+      "video_clip_shots": 7,
+      "cues": 52,
+      "lufs": -14.6,
+      "true_peak_db": -0.9,
+      "avg_luma": 65.9,
+      "dry_run": true,
+      "target_duration_sec": "",
+      "tg_file_id": "BAACAgUAAxkDAAO5azN9DGATXwGRfvQIaSMBm24tpVsAAusjAALJqphVQO6o7EQWSMg9BA",
+      "filename": "uranus-rings-and-moons-mystery.mp4",
+      "title": "अरुण ग्रह के रहस्यमयी छल्ले और चंद्रमा! वैज्ञानिक हैरान! #Shorts",
+      "tg_message_id": "185",
+      "tg_thumb_file_id": "AAMCBQADGQMAA7lrM30MYBNfAZF-9AhpIwGbbi2lWwAC6yMAAsmqmFVA7qjsRBZIyAEAB20AAz0E",
+      "gh_run_id": "52486906403",
+      "gh_run_number": "130",
+      "preview_video_url": "https://github.com/mohit-vishnoi/steps-of-tomorrow-auto/releases/download/test-previews/uranus-rings-and-moons-mystery-1798536453.mp4",
+      "preview_thumb_url": "https://github.com/mohit-vishnoi/steps-of-tomorrow-auto/releases/download/test-previews/uranus-rings-and-moons-mystery-1798536453-thumb.jpg",
+      "gh_video_asset_id": "964108778",
+      "gh_thumb_asset_id": "964108889"
+    }
+  },
+  {
     "id": "feed_1798503499380_night_summary",
     "timestamp_ist": "2026-12-29T05:48:19+05:30",
     "event": "night_summary",
