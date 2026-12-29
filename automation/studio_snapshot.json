@@ -1,15 +1,15 @@
 {
   "ok": true,
   "snapshot_source": "github_actions_sync",
-  "synced_at_ist": "29 Dec 2026, 17:08:49 IST",
-  "synced_epoch_ms": 1798544329632,
+  "synced_at_ist": "29 Dec 2026, 18:13:24 IST",
+  "synced_epoch_ms": 1798548204647,
   "channel": {
     "id": "UCY5eQAkGQFKhR6SldB_oNng",
     "title": "Steps of Tomorrow",
     "custom_url": "@stepsoftomorrow",
     "subscribers": 50,
     "total_views": 6507,
-    "video_count": 18
+    "video_count": 19
   },
   "schedule_decision": {
     "today_ist": "2026-12-29",
@@ -24,20 +24,12 @@
         "url": "https://youtu.be/vN6Kb2J6z-Y",
         "title": "5 मिनट में 10 Septillion साल का हिसाब! Quantum Computer का रहस्य! #Shorts #QuantumComputing",
         "format": "short",
-        "mode": "scheduled",
+        "mode": "published_today",
         "publish_ist": "2026-12-29 18:00 IST"
       }
     ],
     "scheduled_until": "2027-01-03",
     "upcoming_scheduled_videos": [
-      {
-        "video_id": "vN6Kb2J6z-Y",
-        "url": "https://youtu.be/vN6Kb2J6z-Y",
-        "title": "5 मिनट में 10 Septillion साल का हिसाब! Quantum Computer का रहस्य! #Shorts #QuantumComputing",
-        "format": "short",
-        "mode": "scheduled",
-        "publish_ist": "2026-12-29 18:00 IST"
-      },
       {
         "video_id": "0EP3y-AtmRA",
         "url": "https://youtu.be/0EP3y-AtmRA",
@@ -1214,6 +1206,36 @@
   },
   "videos": [
     {
+      "video_id": "vN6Kb2J6z-Y",
+      "url": "https://youtu.be/vN6Kb2J6z-Y",
+      "thumbnail_url": "https://i.ytimg.com/vi/vN6Kb2J6z-Y/mqdefault.jpg",
+      "title": "5 मिनट में 10 Septillion साल का हिसाब! Quantum Computer का रहस्य! #Shorts #QuantumComputing",
+      "format": "short",
+      "duration_sec": 137,
+      "privacy": "public",
+      "scheduled_publish_ist": "",
+      "published_ist": "2026-12-29 18:00 IST",
+      "views": 3,
+      "likes": 0,
+      "comments": 0,
+      "description": "जो काम दुनिया का सबसे तेज़ सुपरकंप्यूटर 10 Septillion सालों में भी न कर पाए, वो एक Quantum Chip ने 5 मिनट से भी कम समय में कैसे कर दिखाया?\n\nइस तेज़-रफ़्तार हिंदी शॉर्ट में समझिए Qubits, Superposition और Quantum Entanglement का जादू, Google Willow (105 Qubits) और Quantum Echoes का ऐतिहासिक ब्रेकथ्रू, यह सुनहरा झूमर अंतरिक्ष (-270°C) से भी ज़्यादा ठंडा क्यों होता है, और कैसे IBM, Google और Microsoft भविष्य की दवाइयाँ, सुपर EV Batteries और Quantum-Proof साइबर सुरक्षा गढ़ रहे हैं!\n\n🎵 Music Credits:\n• \"Lightless Dawn\" by Kevin MacLeod (incompetech.com) — Licensed under Creative Commons: By Attribution 4.0 License (http://creativecommons.org/licenses/by/4.0/)\n• \"Driving Ambition\" — Mixkit Stock Music (https://mixkit.co/license/)\n\n🔬 Science & Tech Imagery Credits:\n• Wikimedia Commons / IBM / NASA / NIST / CERN Public Domain & CC Archives\n\n✨ भविष्य की तकनीक और विज्ञान के ऐसे ही रहस्यों के लिए Like, Share और Steps of Tomorrow को Subscribe ज़रूर करें!\n\n#Shorts #QuantumComputing #QuantumComputer ",
+      "tags": [
+        "future technology hindi",
+        "google willow quantum chip",
+        "ibm quantum computer",
+        "quantum computer hindi",
+        "quantum computer vs supercomputer",
+        "quantum computing explained hindi",
+        "quantum mechanics hindi",
+        "qubits superposition hindi",
+        "science facts hindi",
+        "steps of tomorrow",
+        "tech shorts hindi",
+        "viral science shorts"
+      ],
+      "top_comments": []
+    },
+    {
       "video_id": "RPudyOBIvCE",
       "url": "https://youtu.be/RPudyOBIvCE",
       "thumbnail_url": "https://i.ytimg.com/vi/RPudyOBIvCE/mqdefault.jpg",
@@ -1271,7 +1293,7 @@
       "privacy": "public",
       "scheduled_publish_ist": "",
       "published_ist": "2026-12-27 19:00 IST",
-      "views": 697,
+      "views": 699,
       "likes": 20,
       "comments": 0,
       "description": "क्या टाइम ट्रैवल सिर्फ़ साइंस-फ़िक्शन फ़िल्मों तक सीमित है — या विज्ञान सच में भविष्य की यात्रा की इजाज़त देता है?\n\nइस रोमांचक हिंदी शॉर्ट में जानिए GPS सैटेलाइट्स में रोज़ हो रहा Time Dilation का लाइव सबूत, रूसी अंतरिक्ष यात्री Sergei Krikalev का असली टाइम-जंप रिकॉर्ड, 99.9% Light Speed और ब्लैक होल ग्रैविटी (Interstellar विज्ञान) से भविष्य की यात्रा, और Wormhole व स्टीफ़न हॉकिंग के Grandfather Paradox की पूरी कहानी!\n\n🎵 Music Credits (Creative Commons By Attribution 4.0):\n\"Martian Cowboy\" & \"Lightless Dawn\" by Kevin MacLeod (incompetech.com)\nLicensed under Creative Commons: By Attribution 4.0 License\nhttp://creativecommons.org/licenses/by/4.0/\n\n🖼️ Space Imagery Credits (Public Domain):\n• NASA / GSFC / JPL-Caltech / ESA / Hubble / Chandra\n\n✨ अंतरिक्ष और विज्ञान के ऐसे ही रहस्यों के लिए Like, Share और Steps of Tomorrow को Subscribe ज़रूर करें!\n\n#Shorts #TimeTravel #TimeDilation #Wormhole #Einstein #SpaceHindi #StepsOfTomorrow #InterstellarScience #AstronomyHindi",
@@ -1451,7 +1473,7 @@
     {
       "video_id": "04LyXTcwN1k",
       "url": "https://youtu.be/04LyXTcwN1k",
-      "thumbnail_url": "https://i9.ytimg.com/vi/04LyXTcwN1k/mqdefault.jpg?sqp=COS1ztkG&rs=AOn4CLCmrcZQzEGLHScRii9cIpGMJI-ifA",
+      "thumbnail_url": "https://i9.ytimg.com/vi/04LyXTcwN1k/mqdefault.jpg?sqp=CKDUztkG&rs=AOn4CLA2-E_L0ITUMkPcDATh8umfCS7jWw",
       "title": "1 चम्मच = माउंट एवरेस्ट से भारी! | Neutron Star का डरावना सच #Shorts",
       "format": "short",
       "duration_sec": 147,
@@ -1483,7 +1505,7 @@
     {
       "video_id": "8uFX3__D0bA",
       "url": "https://youtu.be/8uFX3__D0bA",
-      "thumbnail_url": "https://i9.ytimg.com/vi/8uFX3__D0bA/mqdefault.jpg?sqp=COS1ztkG&rs=AOn4CLCYXb6WSZfP4TvpN3EeRV7mrlkzJg",
+      "thumbnail_url": "https://i9.ytimg.com/vi/8uFX3__D0bA/mqdefault.jpg?sqp=CKDUztkG&rs=AOn4CLB1CYtHL_A3WX-Qw716iRnbeIT1Ug",
       "title": "काँच की बारिश और हीरे का ग्रह! | अंतरिक्ष के 4 सबसे डरावने ग्रह #Shorts",
       "format": "short",
       "duration_sec": 139,
@@ -1515,7 +1537,7 @@
     {
       "video_id": "9RdyPRlRTkA",
       "url": "https://youtu.be/9RdyPRlRTkA",
-      "thumbnail_url": "https://i9.ytimg.com/vi/9RdyPRlRTkA/mqdefault.jpg?sqp=COS1ztkG&rs=AOn4CLAiYPsURIdTzIh3epi1Clrw7-j4rw",
+      "thumbnail_url": "https://i9.ytimg.com/vi/9RdyPRlRTkA/mqdefault.jpg?sqp=CKDUztkG&rs=AOn4CLCcqLTA3LGJznyZoL5cXORcFwKSPA",
       "title": "मंगल ग्रह के असली वैज्ञानिक रहस्य: क्या यहाँ जीवन था? #Shorts",
       "format": "short",
       "duration_sec": 170,
@@ -1572,7 +1594,7 @@
     {
       "video_id": "GhE7ekL01MY",
       "url": "https://youtu.be/GhE7ekL01MY",
-      "thumbnail_url": "https://i9.ytimg.com/vi/GhE7ekL01MY/mqdefault.jpg?sqp=COS1ztkG&rs=AOn4CLC3vM5qO7PrppIyyjDfQiebWUC4-Q",
+      "thumbnail_url": "https://i9.ytimg.com/vi/GhE7ekL01MY/mqdefault.jpg?sqp=CKDUztkG&rs=AOn4CLBPLMTmgwjOo9xuTqxu78jYIs962w",
       "title": "ब्रह्मांड कैसे बना? | Big Bang Theory संपूर्ण डॉक्यूमेंट्री (23.2 Min) — 0 से अनंत",
       "format": "long",
       "duration_sec": 1390,
@@ -1631,7 +1653,7 @@
     {
       "video_id": "ef_FLe2SkQA",
       "url": "https://youtu.be/ef_FLe2SkQA",
-      "thumbnail_url": "https://i9.ytimg.com/vi/ef_FLe2SkQA/mqdefault.jpg?sqp=COS1ztkG&rs=AOn4CLDpaCXBoGNTvyVrWQi3OifzD23Ruw",
+      "thumbnail_url": "https://i9.ytimg.com/vi/ef_FLe2SkQA/mqdefault.jpg?sqp=CKDUztkG&rs=AOn4CLDKAmNx9jyTFEYiLmEvVBkyKDjBNw",
       "title": "ब्रह्मांड कैसे बना? | Big Bang Theory की असली कहानी 13.8 अरब साल पहले #Shorts",
       "format": "short",
       "duration_sec": 123,
@@ -1663,7 +1685,7 @@
     {
       "video_id": "0EP3y-AtmRA",
       "url": "https://youtu.be/0EP3y-AtmRA",
-      "thumbnail_url": "https://i9.ytimg.com/vi/0EP3y-AtmRA/mqdefault.jpg?sqp=COS1ztkG&rs=AOn4CLCq8sBlwlo0q6Na6gphresKKuCBsQ",
+      "thumbnail_url": "https://i9.ytimg.com/vi/0EP3y-AtmRA/mqdefault.jpg?sqp=CKDUztkG&rs=AOn4CLD5sfDJgLgggFPc4tftbnymuLiY_w",
       "title": "प्यासे कौवे ने खुद पानी क्यों नहीं पिया? अनसुना सच! #Shorts #HindiStory",
       "format": "short",
       "duration_sec": 83,
@@ -1688,36 +1710,6 @@
         "thirsty crow new twist story",
         "viral hindi shorts",
         "youtube shorts hindi story"
-      ],
-      "top_comments": []
-    },
-    {
-      "video_id": "vN6Kb2J6z-Y",
-      "url": "https://youtu.be/vN6Kb2J6z-Y",
-      "thumbnail_url": "https://i9.ytimg.com/vi/vN6Kb2J6z-Y/mqdefault.jpg?sqp=COS1ztkG&rs=AOn4CLAIxXzETRmVyiKoyGHgxNawUDsDmw",
-      "title": "5 मिनट में 10 Septillion साल का हिसाब! Quantum Computer का रहस्य! #Shorts #QuantumComputing",
-      "format": "short",
-      "duration_sec": 137,
-      "privacy": "private",
-      "scheduled_publish_ist": "2026-12-29 18:00 IST",
-      "published_ist": "2026-12-23 12:37 IST",
-      "views": 0,
-      "likes": 0,
-      "comments": 0,
-      "description": "जो काम दुनिया का सबसे तेज़ सुपरकंप्यूटर 10 Septillion सालों में भी न कर पाए, वो एक Quantum Chip ने 5 मिनट से भी कम समय में कैसे कर दिखाया?\n\nइस तेज़-रफ़्तार हिंदी शॉर्ट में समझिए Qubits, Superposition और Quantum Entanglement का जादू, Google Willow (105 Qubits) और Quantum Echoes का ऐतिहासिक ब्रेकथ्रू, यह सुनहरा झूमर अंतरिक्ष (-270°C) से भी ज़्यादा ठंडा क्यों होता है, और कैसे IBM, Google और Microsoft भविष्य की दवाइयाँ, सुपर EV Batteries और Quantum-Proof साइबर सुरक्षा गढ़ रहे हैं!\n\n🎵 Music Credits:\n• \"Lightless Dawn\" by Kevin MacLeod (incompetech.com) — Licensed under Creative Commons: By Attribution 4.0 License (http://creativecommons.org/licenses/by/4.0/)\n• \"Driving Ambition\" — Mixkit Stock Music (https://mixkit.co/license/)\n\n🔬 Science & Tech Imagery Credits:\n• Wikimedia Commons / IBM / NASA / NIST / CERN Public Domain & CC Archives\n\n✨ भविष्य की तकनीक और विज्ञान के ऐसे ही रहस्यों के लिए Like, Share और Steps of Tomorrow को Subscribe ज़रूर करें!\n\n#Shorts #QuantumComputing #QuantumComputer ",
-      "tags": [
-        "future technology hindi",
-        "google willow quantum chip",
-        "ibm quantum computer",
-        "quantum computer hindi",
-        "quantum computer vs supercomputer",
-        "quantum computing explained hindi",
-        "quantum mechanics hindi",
-        "qubits superposition hindi",
-        "science facts hindi",
-        "steps of tomorrow",
-        "tech shorts hindi",
-        "viral science shorts"
       ],
       "top_comments": []
     },
