@@ -1,5 +1,22 @@
 [
   {
+    "id": "feed_1798503499380_night_summary",
+    "timestamp_ist": "2026-12-29T05:48:19+05:30",
+    "event": "night_summary",
+    "title": "Steps of Tomorrow — Night Daily Progress Report",
+    "message": "*Steps of Tomorrow — Night Daily Progress Report*\nDate: 29 Dec 2026 (Tuesday)\n\n*1. Morning Check Status:*\n- Morning check ran cleanly and found today's schedule already covered (no duplicate created).\n\n*2. Today's Production & Scheduling:*\n- No new automated video was produced today.\n\n*3. Overall Channel & Analytics Summary:*\n- Recent 18 public videos average *362* views each.\n- Scheduled queue covered through *03 Jan 2027*.\n- YouTube Analytics (28d): *5605* views, *6246* watch minutes (104.1h), avg retention *49.3%*, net subscribers *+39*.",
+    "source": "pipeline",
+    "metadata": {
+      "date": "2026-12-29",
+      "gh_run_id": "52415633919",
+      "gh_run_number": "1",
+      "tg_message_ids": [
+        "184"
+      ],
+      "tg_message_id": "184"
+    }
+  },
+  {
     "id": "feed_1798500736013_morning_skip_covered",
     "timestamp_ist": "2026-12-29T05:02:16+05:30",
     "event": "morning_skip_covered",
