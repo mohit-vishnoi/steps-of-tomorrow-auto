@@ -1,14 +1,14 @@
 {
   "ok": true,
   "snapshot_source": "github_actions_sync",
-  "synced_at_ist": "31 Dec 2026, 09:21:02 IST",
-  "synced_epoch_ms": 1798689062045,
+  "synced_at_ist": "31 Dec 2026, 11:59:41 IST",
+  "synced_epoch_ms": 1798698581463,
   "channel": {
     "id": "UCY5eQAkGQFKhR6SldB_oNng",
     "title": "Steps of Tomorrow",
     "custom_url": "@stepsoftomorrow",
     "subscribers": 55,
-    "total_views": 7929,
+    "total_views": 8084,
     "video_count": 21
   },
   "schedule_decision": {
@@ -309,23 +309,23 @@
     "traffic_sources": [
       {
         "insightTrafficSourceType": "SHORTS",
-        "views": 5622,
+        "views": 5620,
         "estimatedMinutesWatched": 6321
       },
       {
         "insightTrafficSourceType": "SUBSCRIBER",
-        "views": 441,
+        "views": 440,
         "estimatedMinutesWatched": 381
       },
       {
         "insightTrafficSourceType": "YT_SEARCH",
-        "views": 202,
+        "views": 204,
         "estimatedMinutesWatched": 112
       },
       {
         "insightTrafficSourceType": "YT_CHANNEL",
-        "views": 102,
-        "estimatedMinutesWatched": 122
+        "views": 103,
+        "estimatedMinutesWatched": 125
       },
       {
         "insightTrafficSourceType": "RELATED_VIDEO",
@@ -566,23 +566,23 @@
         "traffic_sources": [
           {
             "insightTrafficSourceType": "SHORTS",
-            "views": 2889,
+            "views": 2887,
             "estimatedMinutesWatched": 3109
           },
           {
             "insightTrafficSourceType": "SUBSCRIBER",
-            "views": 356,
+            "views": 355,
             "estimatedMinutesWatched": 314
           },
           {
             "insightTrafficSourceType": "YT_SEARCH",
-            "views": 146,
+            "views": 148,
             "estimatedMinutesWatched": 80
           },
           {
             "insightTrafficSourceType": "YT_CHANNEL",
-            "views": 61,
-            "estimatedMinutesWatched": 99
+            "views": 62,
+            "estimatedMinutesWatched": 102
           },
           {
             "insightTrafficSourceType": "RELATED_VIDEO",
@@ -609,23 +609,23 @@
       "traffic_sources": [
         {
           "insightTrafficSourceType": "SHORTS",
-          "views": 2889,
+          "views": 2887,
           "estimatedMinutesWatched": 3109
         },
         {
           "insightTrafficSourceType": "SUBSCRIBER",
-          "views": 356,
+          "views": 355,
           "estimatedMinutesWatched": 314
         },
         {
           "insightTrafficSourceType": "YT_SEARCH",
-          "views": 146,
+          "views": 148,
           "estimatedMinutesWatched": 80
         },
         {
           "insightTrafficSourceType": "YT_CHANNEL",
-          "views": 61,
-          "estimatedMinutesWatched": 99
+          "views": 62,
+          "estimatedMinutesWatched": 102
         },
         {
           "insightTrafficSourceType": "RELATED_VIDEO",
@@ -652,7 +652,7 @@
         {
           "subscribedStatus": "UNSUBSCRIBED",
           "views": 3441,
-          "estimatedMinutesWatched": 3788
+          "estimatedMinutesWatched": 3790
         },
         {
           "subscribedStatus": "SUBSCRIBED",
@@ -877,23 +877,23 @@
         "traffic_sources": [
           {
             "insightTrafficSourceType": "SHORTS",
-            "views": 5622,
+            "views": 5620,
             "estimatedMinutesWatched": 6321
           },
           {
             "insightTrafficSourceType": "SUBSCRIBER",
-            "views": 441,
+            "views": 440,
             "estimatedMinutesWatched": 381
           },
           {
             "insightTrafficSourceType": "YT_SEARCH",
-            "views": 202,
+            "views": 204,
             "estimatedMinutesWatched": 112
           },
           {
             "insightTrafficSourceType": "YT_CHANNEL",
-            "views": 102,
-            "estimatedMinutesWatched": 122
+            "views": 103,
+            "estimatedMinutesWatched": 125
           },
           {
             "insightTrafficSourceType": "RELATED_VIDEO",
@@ -920,23 +920,23 @@
       "traffic_sources": [
         {
           "insightTrafficSourceType": "SHORTS",
-          "views": 5622,
+          "views": 5620,
           "estimatedMinutesWatched": 6321
         },
         {
           "insightTrafficSourceType": "SUBSCRIBER",
-          "views": 441,
+          "views": 440,
           "estimatedMinutesWatched": 381
         },
         {
           "insightTrafficSourceType": "YT_SEARCH",
-          "views": 202,
+          "views": 204,
           "estimatedMinutesWatched": 112
         },
         {
           "insightTrafficSourceType": "YT_CHANNEL",
-          "views": 102,
-          "estimatedMinutesWatched": 122
+          "views": 103,
+          "estimatedMinutesWatched": 125
         },
         {
           "insightTrafficSourceType": "RELATED_VIDEO",
@@ -963,7 +963,7 @@
         {
           "subscribedStatus": "UNSUBSCRIBED",
           "views": 6368,
-          "estimatedMinutesWatched": 7186
+          "estimatedMinutesWatched": 7188
         },
         {
           "subscribedStatus": "SUBSCRIBED",
@@ -1188,23 +1188,23 @@
         "traffic_sources": [
           {
             "insightTrafficSourceType": "SHORTS",
-            "views": 5622,
+            "views": 5620,
             "estimatedMinutesWatched": 6321
           },
           {
             "insightTrafficSourceType": "SUBSCRIBER",
-            "views": 441,
+            "views": 440,
             "estimatedMinutesWatched": 381
           },
           {
             "insightTrafficSourceType": "YT_SEARCH",
-            "views": 202,
+            "views": 204,
             "estimatedMinutesWatched": 112
           },
           {
             "insightTrafficSourceType": "YT_CHANNEL",
-            "views": 102,
-            "estimatedMinutesWatched": 122
+            "views": 103,
+            "estimatedMinutesWatched": 125
           },
           {
             "insightTrafficSourceType": "RELATED_VIDEO",
@@ -1231,23 +1231,23 @@
       "traffic_sources": [
         {
           "insightTrafficSourceType": "SHORTS",
-          "views": 5622,
+          "views": 5620,
           "estimatedMinutesWatched": 6321
         },
         {
           "insightTrafficSourceType": "SUBSCRIBER",
-          "views": 441,
+          "views": 440,
           "estimatedMinutesWatched": 381
         },
         {
           "insightTrafficSourceType": "YT_SEARCH",
-          "views": 202,
+          "views": 204,
           "estimatedMinutesWatched": 112
         },
         {
           "insightTrafficSourceType": "YT_CHANNEL",
-          "views": 102,
-          "estimatedMinutesWatched": 122
+          "views": 103,
+          "estimatedMinutesWatched": 125
         },
         {
           "insightTrafficSourceType": "RELATED_VIDEO",
@@ -1274,7 +1274,7 @@
         {
           "subscribedStatus": "UNSUBSCRIBED",
           "views": 6368,
-          "estimatedMinutesWatched": 7186
+          "estimatedMinutesWatched": 7188
         },
         {
           "subscribedStatus": "SUBSCRIBED",
@@ -1288,7 +1288,7 @@
     {
       "video_id": "PJYrManY1JI",
       "url": "https://youtu.be/PJYrManY1JI",
-      "thumbnail_url": "https://i9.ytimg.com/vi/PJYrManY1JI/mqdefault.jpg?sqp=COih19kG&rs=AOn4CLBMZQBAxoS8xnjZAdj9SBQ37RhX9A",
+      "thumbnail_url": "https://i9.ytimg.com/vi/PJYrManY1JI/mqdefault.jpg?sqp=CLzq19kG&rs=AOn4CLC9IioJiTrq3C7JPvpQ8F2cjvtmVQ",
       "title": "वैज्ञानिकों के पैरों तले खिसकी ज़मीन! Giant Radio Bubbles का खौफनाक सच #Shorts",
       "format": "short",
       "duration_sec": 113,
@@ -1638,7 +1638,7 @@
     {
       "video_id": "04LyXTcwN1k",
       "url": "https://youtu.be/04LyXTcwN1k",
-      "thumbnail_url": "https://i9.ytimg.com/vi/04LyXTcwN1k/mqdefault.jpg?sqp=COih19kG&rs=AOn4CLDSeQGZjbaOnvItlyTQOP7k2xR53A",
+      "thumbnail_url": "https://i9.ytimg.com/vi/04LyXTcwN1k/mqdefault.jpg?sqp=CLzq19kG&rs=AOn4CLBVzn1LN3mIZlQ4f7aOFJvLw1LL-Q",
       "title": "1 चम्मच = माउंट एवरेस्ट से भारी! | Neutron Star का डरावना सच #Shorts",
       "format": "short",
       "duration_sec": 147,
@@ -1670,7 +1670,7 @@
     {
       "video_id": "8uFX3__D0bA",
       "url": "https://youtu.be/8uFX3__D0bA",
-      "thumbnail_url": "https://i9.ytimg.com/vi/8uFX3__D0bA/mqdefault.jpg?sqp=COih19kG&rs=AOn4CLBDz_PDBRcMZCA6DS02LuW1WHhSsw",
+      "thumbnail_url": "https://i9.ytimg.com/vi/8uFX3__D0bA/mqdefault.jpg?sqp=CLzq19kG&rs=AOn4CLABqJyW_8UV0tU8Gk1cXBR2n7mN3A",
       "title": "काँच की बारिश और हीरे का ग्रह! | अंतरिक्ष के 4 सबसे डरावने ग्रह #Shorts",
       "format": "short",
       "duration_sec": 139,
@@ -1702,7 +1702,7 @@
     {
       "video_id": "9RdyPRlRTkA",
       "url": "https://youtu.be/9RdyPRlRTkA",
-      "thumbnail_url": "https://i9.ytimg.com/vi/9RdyPRlRTkA/mqdefault.jpg?sqp=COih19kG&rs=AOn4CLDTj94dnK6UOpmS9u2glyUGWcQZhQ",
+      "thumbnail_url": "https://i9.ytimg.com/vi/9RdyPRlRTkA/mqdefault.jpg?sqp=CLzq19kG&rs=AOn4CLAAqkcGgfEvGeVuVn452iH_hHIeaQ",
       "title": "मंगल ग्रह के असली वैज्ञानिक रहस्य: क्या यहाँ जीवन था? #Shorts",
       "format": "short",
       "duration_sec": 170,
@@ -1759,7 +1759,7 @@
     {
       "video_id": "GhE7ekL01MY",
       "url": "https://youtu.be/GhE7ekL01MY",
-      "thumbnail_url": "https://i9.ytimg.com/vi/GhE7ekL01MY/mqdefault.jpg?sqp=COih19kG&rs=AOn4CLAGtWLC9pDtrIV2V4h9Ig75Zu8eqA",
+      "thumbnail_url": "https://i9.ytimg.com/vi/GhE7ekL01MY/mqdefault.jpg?sqp=CLzq19kG&rs=AOn4CLCfvMmfIiKbux9znkrXoye2XZFwag",
       "title": "ब्रह्मांड कैसे बना? | Big Bang Theory संपूर्ण डॉक्यूमेंट्री (23.2 Min) — 0 से अनंत",
       "format": "long",
       "duration_sec": 1390,
@@ -1818,7 +1818,7 @@
     {
       "video_id": "ef_FLe2SkQA",
       "url": "https://youtu.be/ef_FLe2SkQA",
-      "thumbnail_url": "https://i9.ytimg.com/vi/ef_FLe2SkQA/mqdefault.jpg?sqp=COih19kG&rs=AOn4CLDaV5KMsVSwB3n6dzb0Omy5mmjr2A",
+      "thumbnail_url": "https://i9.ytimg.com/vi/ef_FLe2SkQA/mqdefault.jpg?sqp=CLzq19kG&rs=AOn4CLB4Kvte4Jk1wt8Oi7hrzo4R1LgxIQ",
       "title": "ब्रह्मांड कैसे बना? | Big Bang Theory की असली कहानी 13.8 अरब साल पहले #Shorts",
       "format": "short",
       "duration_sec": 123,
