@@ -1,15 +1,15 @@
 {
   "ok": true,
   "snapshot_source": "github_actions_sync",
-  "synced_at_ist": "31 Dec 2026, 11:59:41 IST",
-  "synced_epoch_ms": 1798698581463,
+  "synced_at_ist": "31 Dec 2026, 14:07:20 IST",
+  "synced_epoch_ms": 1798706240913,
   "channel": {
     "id": "UCY5eQAkGQFKhR6SldB_oNng",
     "title": "Steps of Tomorrow",
     "custom_url": "@stepsoftomorrow",
     "subscribers": 55,
     "total_views": 8084,
-    "video_count": 21
+    "video_count": 22
   },
   "schedule_decision": {
     "today_ist": "2026-12-31",
@@ -20,20 +20,20 @@
     "formats_needed_today": [],
     "today_videos": [
       {
+        "video_id": "GhE7ekL01MY",
+        "url": "https://youtu.be/GhE7ekL01MY",
+        "title": "ब्रह्मांड कैसे बना? | Big Bang Theory संपूर्ण डॉक्यूमेंट्री (23.2 Min) — 0 से अनंत",
+        "format": "long",
+        "mode": "published_today",
+        "publish_ist": "2026-12-31 12:00 IST"
+      },
+      {
         "video_id": "PJYrManY1JI",
         "url": "https://youtu.be/PJYrManY1JI",
         "title": "वैज्ञानिकों के पैरों तले खिसकी ज़मीन! Giant Radio Bubbles का खौफनाक सच #Shorts",
         "format": "short",
         "mode": "scheduled",
         "publish_ist": "2026-12-31 18:00 IST"
-      },
-      {
-        "video_id": "GhE7ekL01MY",
-        "url": "https://youtu.be/GhE7ekL01MY",
-        "title": "ब्रह्मांड कैसे बना? | Big Bang Theory संपूर्ण डॉक्यूमेंट्री (23.2 Min) — 0 से अनंत",
-        "format": "long",
-        "mode": "scheduled",
-        "publish_ist": "2026-12-31 12:00 IST"
       },
       {
         "video_id": "ef_FLe2SkQA",
@@ -46,14 +46,6 @@
     ],
     "scheduled_until": "2027-01-03",
     "upcoming_scheduled_videos": [
-      {
-        "video_id": "GhE7ekL01MY",
-        "url": "https://youtu.be/GhE7ekL01MY",
-        "title": "ब्रह्मांड कैसे बना? | Big Bang Theory संपूर्ण डॉक्यूमेंट्री (23.2 Min) — 0 से अनंत",
-        "format": "long",
-        "mode": "scheduled",
-        "publish_ist": "2026-12-31 12:00 IST"
-      },
       {
         "video_id": "ef_FLe2SkQA",
         "url": "https://youtu.be/ef_FLe2SkQA",
@@ -1286,9 +1278,41 @@
   },
   "videos": [
     {
+      "video_id": "GhE7ekL01MY",
+      "url": "https://youtu.be/GhE7ekL01MY",
+      "thumbnail_url": "https://i.ytimg.com/vi/GhE7ekL01MY/mqdefault.jpg",
+      "title": "ब्रह्मांड कैसे बना? | Big Bang Theory संपूर्ण डॉक्यूमेंट्री (23.2 Min) — 0 से अनंत",
+      "format": "long",
+      "duration_sec": 1390,
+      "privacy": "public",
+      "scheduled_publish_ist": "",
+      "published_ist": "2026-12-31 12:00 IST",
+      "views": 3,
+      "likes": 0,
+      "comments": 0,
+      "description": "न कोई तारा था, न कोई ग्रह और न ही खुद समय — फिर एक सूक्ष्म बिंदु से 13.8 अरब वर्षों का यह विशाल ब्रह्मांड कैसे बना? देखें Steps of Tomorrow की यह विशेष पूर्ण लंबाई वाली हिंदी स्पेस डॉक्यूमेंट्री (23.2 मिनट)।\n\nइस संपूर्ण वैज्ञानिक यात्रा में हम पहले Planck Epoch (10⁻⁴³ सेकंड), Cosmic Inflation, Higgs Field, Quark-Gluon Plasma, CERN LHC प्रयोगों, पहले 3 मिनट के Nucleosynthesis, 3,80,000 साल बाद आज़ाद हुई पहली रोशनी (CMB), James Webb Telescope के नए खुलासों ('Impossible Early Galaxies' व Little Red Dots), Kilonova, Dark Matter/Dark Energy, Hubble Tension, Roger Penrose की Conformal Cyclic Cosmology और ब्रह्मांड के अंतिम भविष्य (Big Freeze, Big Rip, Big Bounce) तक हर रहस्य को आसान हिंदी भाषा में समझेंगे।\n\n⏱️ डॉक्यूमेंट्री अध्याय (Timestamps):\n00:00 - प्रस्तावना — 13.8 अरब साल पहले न तारे थे, न समय\r\n00:46 - सबसे बड़ी ग़लतफ़हमी: Big Bang बम विस्फोट नहीं था\r\n01:56 - 1927 Georges Lemaître और 1929 Edwin Hubble की Redshift खोज\r\n02:57 - Henrietta Leavitt, Hubble's Law और Time Machine टेलिस्कोप\r\n0",
+      "tags": [
+        "Before Big Bang",
+        "Big Bang Theory Hindi",
+        "Big Freeze Big Rip Big Bounce",
+        "Brahmand kaise bana",
+        "CERN LHC Hindi",
+        "Cosmic Inflation Hindi",
+        "Cosmic Microwave Background",
+        "Dark Matter Dark Energy Hindi",
+        "Hubble Tension Hindi",
+        "James Webb Telescope Hindi",
+        "Origin of the Universe Hindi",
+        "Space documentary Hindi",
+        "Steps of Tomorrow",
+        "बिग बैंग थ्योरी"
+      ],
+      "top_comments": []
+    },
+    {
       "video_id": "PJYrManY1JI",
       "url": "https://youtu.be/PJYrManY1JI",
-      "thumbnail_url": "https://i9.ytimg.com/vi/PJYrManY1JI/mqdefault.jpg?sqp=CLzq19kG&rs=AOn4CLC9IioJiTrq3C7JPvpQ8F2cjvtmVQ",
+      "thumbnail_url": "https://i9.ytimg.com/vi/PJYrManY1JI/mqdefault.jpg?sqp=CLSn2NkG&rs=AOn4CLDxCf0EIjuYcqLcMKpb8sNIdxO6PQ",
       "title": "वैज्ञानिकों के पैरों तले खिसकी ज़मीन! Giant Radio Bubbles का खौफनाक सच #Shorts",
       "format": "short",
       "duration_sec": 113,
@@ -1318,7 +1342,7 @@
       "privacy": "public",
       "scheduled_publish_ist": "",
       "published_ist": "2026-12-30 22:00 IST",
-      "views": 4,
+      "views": 5,
       "likes": 1,
       "comments": 0,
       "description": "वैज्ञानिकों ने जेम्स वेब स्पेस टेलिस्कोप की मदद से ब्रह्मांड के सबसे शुरुआती और प्राचीन तारों की गुत्थी सुलझा ली है। अंतरिक्ष की गहराइयों में छिपे इन पहले तारों ने खगोल विज्ञान की किताबों को ही बदल कर रख दिया है। जानिए कैसे अंतरिक्ष एजेंसी नासा और ईसा के इस शक्तिशाली टेलिस्कोप ने इतिहास के सबसे बड़े रहस्यों से पर्दा उठाया है।\n\n#space #jameswebb #universe #hindiscience #shorts\n\n🎵 Music Credit:\n\"Lightless Dawn\" by Kevin MacLeod (incompetech.com)\nLicensed under Creative Commons: By Attribution 4.0 License\nhttp://creativecommons.org/licenses/by/4.0/",
@@ -1342,7 +1366,7 @@
       "privacy": "public",
       "scheduled_publish_ist": "",
       "published_ist": "2026-12-30 18:30 IST",
-      "views": 133,
+      "views": 134,
       "likes": 3,
       "comments": 0,
       "description": "जिस कौवे ने तपती धूप में मटके के अंदर एक-एक कंकड़ डालकर पानी ऊपर लाया… क्या आप जानते हैं कि उसने खुद एक घूँट भी नहीं पिया?\n\nजानिए 'प्यासे कौवे' की इस दिल छू लेने वाली कहानी का अनसुना ट्विस्ट — जहाँ चालाकी नहीं, बल्कि एक नन्ही घायल गौरैया के लिए चुपचाप की गई दयालुता ने सबको जीत लिया!\n\nकभी-कभी सबसे बड़ी समझदारी जीतने में नहीं… किसी और की प्यास बुझाने में होती है। ❤️\n\n🎵 Background Music (100% Copyright-Free / Royalty-Free — Mixkit Stock Music License):\n• Mixkit #614 (Piano & Violins) & Mixkit #714 (Emotional Piano & Strings)\n• License: https://mixkit.co/license/ (Commercial & YouTube Safe)\n\n✨ ऐसी ही दिल को छू लेने वाली एनिमेटेड कहानियों और ज्ञानवर्धक वीडियो के लिए Like, Comment और Steps of Tomorrow को Subscribe ज़रूर करें!\n\n#Shorts #HindiStory #KindCrow #PyasaKauwa #MoralStory #Storytelling #StepsOfTomorrow #EmotionalStory #AnimatedStory #ViralShorts",
@@ -1373,7 +1397,7 @@
       "privacy": "public",
       "scheduled_publish_ist": "",
       "published_ist": "2026-12-29 18:00 IST",
-      "views": 1333,
+      "views": 1335,
       "likes": 43,
       "comments": 2,
       "description": "जो काम दुनिया का सबसे तेज़ सुपरकंप्यूटर 10 Septillion सालों में भी न कर पाए, वो एक Quantum Chip ने 5 मिनट से भी कम समय में कैसे कर दिखाया?\n\nइस तेज़-रफ़्तार हिंदी शॉर्ट में समझिए Qubits, Superposition और Quantum Entanglement का जादू, Google Willow (105 Qubits) और Quantum Echoes का ऐतिहासिक ब्रेकथ्रू, यह सुनहरा झूमर अंतरिक्ष (-270°C) से भी ज़्यादा ठंडा क्यों होता है, और कैसे IBM, Google और Microsoft भविष्य की दवाइयाँ, सुपर EV Batteries और Quantum-Proof साइबर सुरक्षा गढ़ रहे हैं!\n\n🎵 Music Credits:\n• \"Lightless Dawn\" by Kevin MacLeod (incompetech.com) — Licensed under Creative Commons: By Attribution 4.0 License (http://creativecommons.org/licenses/by/4.0/)\n• \"Driving Ambition\" — Mixkit Stock Music (https://mixkit.co/license/)\n\n🔬 Science & Tech Imagery Credits:\n• Wikimedia Commons / IBM / NASA / NIST / CERN Public Domain & CC Archives\n\n✨ भविष्य की तकनीक और विज्ञान के ऐसे ही रहस्यों के लिए Like, Share और Steps of Tomorrow को Subscribe ज़रूर करें!\n\n#Shorts #QuantumComputing #QuantumComputer ",
@@ -1441,7 +1465,7 @@
       "privacy": "public",
       "scheduled_publish_ist": "",
       "published_ist": "2026-12-28 05:00 IST",
-      "views": 53,
+      "views": 54,
       "likes": 4,
       "comments": 0,
       "description": "",
@@ -1638,7 +1662,7 @@
     {
       "video_id": "04LyXTcwN1k",
       "url": "https://youtu.be/04LyXTcwN1k",
-      "thumbnail_url": "https://i9.ytimg.com/vi/04LyXTcwN1k/mqdefault.jpg?sqp=CLzq19kG&rs=AOn4CLBVzn1LN3mIZlQ4f7aOFJvLw1LL-Q",
+      "thumbnail_url": "https://i9.ytimg.com/vi/04LyXTcwN1k/mqdefault.jpg?sqp=CLSn2NkG&rs=AOn4CLCB_CbnRu4SCUtsMFMwN0sJUnrxig",
       "title": "1 चम्मच = माउंट एवरेस्ट से भारी! | Neutron Star का डरावना सच #Shorts",
       "format": "short",
       "duration_sec": 147,
@@ -1670,7 +1694,7 @@
     {
       "video_id": "8uFX3__D0bA",
       "url": "https://youtu.be/8uFX3__D0bA",
-      "thumbnail_url": "https://i9.ytimg.com/vi/8uFX3__D0bA/mqdefault.jpg?sqp=CLzq19kG&rs=AOn4CLABqJyW_8UV0tU8Gk1cXBR2n7mN3A",
+      "thumbnail_url": "https://i9.ytimg.com/vi/8uFX3__D0bA/mqdefault.jpg?sqp=CLSn2NkG&rs=AOn4CLA_Ev2uXl1knc1ljBJST3txDw-cTg",
       "title": "काँच की बारिश और हीरे का ग्रह! | अंतरिक्ष के 4 सबसे डरावने ग्रह #Shorts",
       "format": "short",
       "duration_sec": 139,
@@ -1702,7 +1726,7 @@
     {
       "video_id": "9RdyPRlRTkA",
       "url": "https://youtu.be/9RdyPRlRTkA",
-      "thumbnail_url": "https://i9.ytimg.com/vi/9RdyPRlRTkA/mqdefault.jpg?sqp=CLzq19kG&rs=AOn4CLAAqkcGgfEvGeVuVn452iH_hHIeaQ",
+      "thumbnail_url": "https://i9.ytimg.com/vi/9RdyPRlRTkA/mqdefault.jpg?sqp=CLSn2NkG&rs=AOn4CLDm4HAHLsNT5XHfbqI2Nb-Y6mZxwA",
       "title": "मंगल ग्रह के असली वैज्ञानिक रहस्य: क्या यहाँ जीवन था? #Shorts",
       "format": "short",
       "duration_sec": 170,
@@ -1757,38 +1781,6 @@
       "top_comments": []
     },
     {
-      "video_id": "GhE7ekL01MY",
-      "url": "https://youtu.be/GhE7ekL01MY",
-      "thumbnail_url": "https://i9.ytimg.com/vi/GhE7ekL01MY/mqdefault.jpg?sqp=CLzq19kG&rs=AOn4CLCfvMmfIiKbux9znkrXoye2XZFwag",
-      "title": "ब्रह्मांड कैसे बना? | Big Bang Theory संपूर्ण डॉक्यूमेंट्री (23.2 Min) — 0 से अनंत",
-      "format": "long",
-      "duration_sec": 1390,
-      "privacy": "private",
-      "scheduled_publish_ist": "2026-12-31 12:00 IST",
-      "published_ist": "2026-12-23 18:14 IST",
-      "views": 0,
-      "likes": 0,
-      "comments": 0,
-      "description": "न कोई तारा था, न कोई ग्रह और न ही खुद समय — फिर एक सूक्ष्म बिंदु से 13.8 अरब वर्षों का यह विशाल ब्रह्मांड कैसे बना? देखें Steps of Tomorrow की यह विशेष पूर्ण लंबाई वाली हिंदी स्पेस डॉक्यूमेंट्री (23.2 मिनट)।\n\nइस संपूर्ण वैज्ञानिक यात्रा में हम पहले Planck Epoch (10⁻⁴³ सेकंड), Cosmic Inflation, Higgs Field, Quark-Gluon Plasma, CERN LHC प्रयोगों, पहले 3 मिनट के Nucleosynthesis, 3,80,000 साल बाद आज़ाद हुई पहली रोशनी (CMB), James Webb Telescope के नए खुलासों ('Impossible Early Galaxies' व Little Red Dots), Kilonova, Dark Matter/Dark Energy, Hubble Tension, Roger Penrose की Conformal Cyclic Cosmology और ब्रह्मांड के अंतिम भविष्य (Big Freeze, Big Rip, Big Bounce) तक हर रहस्य को आसान हिंदी भाषा में समझेंगे।\n\n⏱️ डॉक्यूमेंट्री अध्याय (Timestamps):\n00:00 - प्रस्तावना — 13.8 अरब साल पहले न तारे थे, न समय\r\n00:46 - सबसे बड़ी ग़लतफ़हमी: Big Bang बम विस्फोट नहीं था\r\n01:56 - 1927 Georges Lemaître और 1929 Edwin Hubble की Redshift खोज\r\n02:57 - Henrietta Leavitt, Hubble's Law और Time Machine टेलिस्कोप\r\n0",
-      "tags": [
-        "Before Big Bang",
-        "Big Bang Theory Hindi",
-        "Big Freeze Big Rip Big Bounce",
-        "Brahmand kaise bana",
-        "CERN LHC Hindi",
-        "Cosmic Inflation Hindi",
-        "Cosmic Microwave Background",
-        "Dark Matter Dark Energy Hindi",
-        "Hubble Tension Hindi",
-        "James Webb Telescope Hindi",
-        "Origin of the Universe Hindi",
-        "Space documentary Hindi",
-        "Steps of Tomorrow",
-        "बिग बैंग थ्योरी"
-      ],
-      "top_comments": []
-    },
-    {
       "video_id": "rJoC3AeOJ6w",
       "url": "https://youtu.be/rJoC3AeOJ6w",
       "thumbnail_url": "https://i.ytimg.com/vi/rJoC3AeOJ6w/mqdefault.jpg",
@@ -1818,7 +1810,7 @@
     {
       "video_id": "ef_FLe2SkQA",
       "url": "https://youtu.be/ef_FLe2SkQA",
-      "thumbnail_url": "https://i9.ytimg.com/vi/ef_FLe2SkQA/mqdefault.jpg?sqp=CLzq19kG&rs=AOn4CLB4Kvte4Jk1wt8Oi7hrzo4R1LgxIQ",
+      "thumbnail_url": "https://i9.ytimg.com/vi/ef_FLe2SkQA/mqdefault.jpg?sqp=CLSn2NkG&rs=AOn4CLC47gyct4U_3hL2-Dx2LXbqIBHV8A",
       "title": "ब्रह्मांड कैसे बना? | Big Bang Theory की असली कहानी 13.8 अरब साल पहले #Shorts",
       "format": "short",
       "duration_sec": 123,
