@@ -1,8 +1,8 @@
 {
   "ok": true,
   "snapshot_source": "github_actions_sync",
-  "synced_at_ist": "01 Jan 2027, 09:30:04 IST",
-  "synced_epoch_ms": 1798776004990,
+  "synced_at_ist": "01 Jan 2027, 12:30:08 IST",
+  "synced_epoch_ms": 1798786808963,
   "channel": {
     "id": "UCY5eQAkGQFKhR6SldB_oNng",
     "title": "Steps of Tomorrow",
@@ -1278,6 +1278,33 @@
   },
   "videos": [
     {
+      "video_id": "ewniy-X6r9o",
+      "url": "https://youtu.be/ewniy-X6r9o",
+      "thumbnail_url": "https://i.ytimg.com/vi/ewniy-X6r9o/mqdefault.jpg",
+      "title": "India Se Prithvi Ke Aar-Paar Gaddha Khodein Toh Kahan Niklenge? 😱 | 3D Science #shorts",
+      "format": "short",
+      "duration_sec": 132,
+      "privacy": "unlisted",
+      "scheduled_publish_ist": "",
+      "published_ist": "2027-01-01 10:51 IST",
+      "views": 1,
+      "likes": 0,
+      "comments": 0,
+      "description": "Bachpan mein sabne socha hai — agar apne ghar ke neeche seedha gaddha khodte jayein, toh Prithvi ke doosri taraf kahan niklenge? America ya China?\n\nSach bilkul alag hai. 99.9% se zyada India ka opposite point South Pacific Ocean ke beechon-beech hai (Delhi ke opposite wala point sabse nazdeeki sookhi zameen se bhi 352 km door samundar mein hai). Sirf western Rajasthan (Jaisalmer ke aas-paas) ka ek chhota hissa seedha Rapa Nui / Easter Island (Chile) se judta hai!\n\nIs 3D visual explainer mein dekho:\n• Agar bina hawa aur garmi wali tunnel mein kood jaao, toh maximum speed ~28,000 km/h hogi aur doosri taraf pahunchne mein lagbhag 38 minute lagenge (purani textbooks 42 minute batati thi, par dense iron core ki wajah se asli time ~38 min hai).\n• Center par gravity ZERO hoti hai.\n• Asli duniya mein ~5,400 °C garmi, 30 lakh guna pressure, Earth ka rotation (Coriolis effect), aur air drag yeh safar rok denge.\n\nTimestamps:\n00:00 Intro — America ya China?\n00:14 Asli Sach: South Pacific Ocean\n00:",
+      "tags": [
+        "prithvi ke aar paar gaddha",
+        "dig a hole through earth hindi",
+        "india antipode",
+        "rajasthan to easter island",
+        "rapa nui",
+        "falling through earth 38 minutes",
+        "gravity tunnel hindi",
+        "south pacific ocean",
+        "3d science explainer hindi"
+      ],
+      "top_comments": []
+    },
+    {
       "video_id": "vsyKn5BbAuk",
       "url": "https://youtu.be/vsyKn5BbAuk",
       "thumbnail_url": "https://i.ytimg.com/vi/vsyKn5BbAuk/mqdefault.jpg",
@@ -1287,8 +1314,8 @@
       "privacy": "public",
       "scheduled_publish_ist": "",
       "published_ist": "2026-12-31 18:00 IST",
-      "views": 516,
-      "likes": 17,
+      "views": 524,
+      "likes": 18,
       "comments": 0,
       "description": "वैज्ञानिकों के हाथ लगी ब्रह्मांड की पहली रोशनी! जेम्स वेब स्पेस टेलीस्कोप ने अंतरिक्ष के इतिहास के सबसे पुराने तारों के संकेत खोज निकाले हैं। जानिए इस ब्रह्मांडीय रहस्य का पूरा सच।\n\n#Space #Universe #JamesWebb #HindiScience #Shorts\n\n🎵 Music Credit:\n\"Lightless Dawn\" by Kevin MacLeod (incompetech.com)\nLicensed under Creative Commons: By Attribution 4.0 License\nhttp://creativecommons.org/licenses/by/4.0/",
       "tags": [
@@ -1310,7 +1337,7 @@
       "privacy": "public",
       "scheduled_publish_ist": "",
       "published_ist": "2026-12-31 18:00 IST",
-      "views": 307,
+      "views": 313,
       "likes": 4,
       "comments": 0,
       "description": "वैज्ञानिकों के पैरों तले खिसकी ज़मीन! अंतरिक्ष की गहराइयों में वैज्ञानिकों ने कुछ ऐसे विशालकाय रेडियो बबल्स खोज निकाले हैं, जिन्हें देखकर पूरी आधुनिक खगोल विज्ञान हिल गई है। आखिर ये रहस्यमयी बुलबुले कहाँ से आ रहे हैं और ब्रह्मांड के किस छिपे हुए सच का इशारा कर रहे हैं? जानिए इस रोमांचक वीडियो में।\n\nSteps of Tomorrow पर देखिए अंतरिक्ष और विज्ञान से जुड़े सबसे दिलचस्प और अनसुने रहस्य।\n\n#space #universe #hindiscience #shorts #spacefacts\n\n🎵 Music Credit:\n\"Martian Cowboy\" by Kevin MacLeod (incompetech.com)\nLicensed under Creative Commons: By Attribution 4.0 License\nhttp://creativecommons.org/licenses/by/4.0/",
@@ -1333,7 +1360,7 @@
       "privacy": "public",
       "scheduled_publish_ist": "",
       "published_ist": "2026-12-31 16:30 IST",
-      "views": 1151,
+      "views": 1153,
       "likes": 18,
       "comments": 1,
       "description": "आज से लगभग 13.8 अरब साल पहले न कोई तारा था, न कोई धरती और न ही खुद समय — जानिए Big Bang Theory का पूरा विज्ञान मात्र 2 मिनट में!\n\nक्या सच में अंतरिक्ष में कोई बम फटा था? बिल्कुल नहीं — खुद Space-Time हर दिशा में फैला था। जानिए Cosmic Inflation, Matter बनाम Antimatter युद्ध, पहले 3 मिनट का Nucleosynthesis, 3,80,000 साल बाद निकली पहली रोशनी (CMB), और James Webb Space Telescope के ताज़ा रहस्य!\n\nपूरी 15+ मिनट की विस्तृत डॉक्यूमेंट्री भी हमारे चैनल पर आज ही देखें!\n\nवैज्ञानिक स्रोत: NASA, ESA (Planck Mission), WMAP, James Webb Space Telescope (JWST) & CERN.\n\n#BigBang #BigBangTheory #Universe #Cosmos #SpaceFacts #AstronomyHindi #ScienceShorts #JamesWebb #StepsOfTomorrow #Shorts #CosmicMicrowaveBackground #PhysicsHindi",
@@ -1365,7 +1392,7 @@
       "privacy": "public",
       "scheduled_publish_ist": "",
       "published_ist": "2026-12-31 12:00 IST",
-      "views": 261,
+      "views": 277,
       "likes": 6,
       "comments": 0,
       "description": "न कोई तारा था, न कोई ग्रह और न ही खुद समय — फिर एक सूक्ष्म बिंदु से 13.8 अरब वर्षों का यह विशाल ब्रह्मांड कैसे बना? देखें Steps of Tomorrow की यह विशेष पूर्ण लंबाई वाली हिंदी स्पेस डॉक्यूमेंट्री (23.2 मिनट)।\n\nइस संपूर्ण वैज्ञानिक यात्रा में हम पहले Planck Epoch (10⁻⁴³ सेकंड), Cosmic Inflation, Higgs Field, Quark-Gluon Plasma, CERN LHC प्रयोगों, पहले 3 मिनट के Nucleosynthesis, 3,80,000 साल बाद आज़ाद हुई पहली रोशनी (CMB), James Webb Telescope के नए खुलासों ('Impossible Early Galaxies' व Little Red Dots), Kilonova, Dark Matter/Dark Energy, Hubble Tension, Roger Penrose की Conformal Cyclic Cosmology और ब्रह्मांड के अंतिम भविष्य (Big Freeze, Big Rip, Big Bounce) तक हर रहस्य को आसान हिंदी भाषा में समझेंगे।\n\n⏱️ डॉक्यूमेंट्री अध्याय (Timestamps):\n00:00 - प्रस्तावना — 13.8 अरब साल पहले न तारे थे, न समय\r\n00:46 - सबसे बड़ी ग़लतफ़हमी: Big Bang बम विस्फोट नहीं था\r\n01:56 - 1927 Georges Lemaître और 1929 Edwin Hubble की Redshift खोज\r\n02:57 - Henrietta Leavitt, Hubble's Law और Time Machine टेलिस्कोप\r\n0",
@@ -1614,14 +1641,7 @@
         "white hole vs black hole",
         "wormhole and white hole hindi"
       ],
-      "top_comments": [
-        {
-          "author": "@TechPulseUSA-i9p",
-          "text": "Oo my godd",
-          "likes": 0,
-          "published_ist": "2026-12-27 19:27 IST"
-        }
-      ]
+      "top_comments": []
     },
     {
       "video_id": "LnQ2h32FTQ0",
@@ -1710,7 +1730,7 @@
     {
       "video_id": "04LyXTcwN1k",
       "url": "https://youtu.be/04LyXTcwN1k",
-      "thumbnail_url": "https://i9.ytimg.com/vi/04LyXTcwN1k/mqdefault.jpg?sqp=CMDJ3NkG&rs=AOn4CLAUVuYL0qnn3cWP1mSCr5M3qczqxA",
+      "thumbnail_url": "https://i9.ytimg.com/vi/04LyXTcwN1k/mqdefault.jpg?sqp=CPCd3dkG&rs=AOn4CLDwrlKdVH4lbheHLrZxFd124o-2Hw",
       "title": "1 चम्मच = माउंट एवरेस्ट से भारी! | Neutron Star का डरावना सच #Shorts",
       "format": "short",
       "duration_sec": 147,
@@ -1742,7 +1762,7 @@
     {
       "video_id": "8uFX3__D0bA",
       "url": "https://youtu.be/8uFX3__D0bA",
-      "thumbnail_url": "https://i9.ytimg.com/vi/8uFX3__D0bA/mqdefault.jpg?sqp=CMDJ3NkG&rs=AOn4CLDZ6Q9XKiPzRiCjkza6Jze6MrE6nA",
+      "thumbnail_url": "https://i9.ytimg.com/vi/8uFX3__D0bA/mqdefault.jpg?sqp=CPCd3dkG&rs=AOn4CLD8NCMBr3on8x9GC3vuocmjP8hwAA",
       "title": "काँच की बारिश और हीरे का ग्रह! | अंतरिक्ष के 4 सबसे डरावने ग्रह #Shorts",
       "format": "short",
       "duration_sec": 139,
@@ -1774,7 +1794,7 @@
     {
       "video_id": "9RdyPRlRTkA",
       "url": "https://youtu.be/9RdyPRlRTkA",
-      "thumbnail_url": "https://i9.ytimg.com/vi/9RdyPRlRTkA/mqdefault.jpg?sqp=CMDJ3NkG&rs=AOn4CLA8XFQlqXtQN1989Fs55vyNAgTh8g",
+      "thumbnail_url": "https://i9.ytimg.com/vi/9RdyPRlRTkA/mqdefault.jpg?sqp=CPCd3dkG&rs=AOn4CLDLkuTXiipIJVjUHGQ12K-U0e2XsQ",
       "title": "मंगल ग्रह के असली वैज्ञानिक रहस्य: क्या यहाँ जीवन था? #Shorts",
       "format": "short",
       "duration_sec": 170,
