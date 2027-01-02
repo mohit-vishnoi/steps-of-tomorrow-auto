@@ -1,13 +1,13 @@
 {
   "ok": true,
   "snapshot_source": "github_actions_sync",
-  "synced_at_ist": "02 Jan 2027, 05:18:49 IST",
-  "synced_epoch_ms": 1798847329885,
+  "synced_at_ist": "02 Jan 2027, 08:54:49 IST",
+  "synced_epoch_ms": 1798860289923,
   "channel": {
     "id": "UCY5eQAkGQFKhR6SldB_oNng",
     "title": "Steps of Tomorrow",
     "custom_url": "@stepsoftomorrow",
-    "subscribers": 66,
+    "subscribers": 68,
     "total_views": 10457,
     "video_count": 27
   },
@@ -28,7 +28,7 @@
         "publish_ist": "2027-01-02 18:15 IST"
       }
     ],
-    "scheduled_until": "2027-01-03",
+    "scheduled_until": "2027-01-04",
     "upcoming_scheduled_videos": [
       {
         "video_id": "8uFX3__D0bA",
@@ -53,6 +53,14 @@
         "format": "short",
         "mode": "scheduled",
         "publish_ist": "2027-01-03 18:15 IST"
+      },
+      {
+        "video_id": "eztUyCAFw1k",
+        "url": "https://youtu.be/eztUyCAFw1k",
+        "title": "Einstein Se Hazaaron Saal Pehle Time Dilation? Kakudmi & Revati #shorts",
+        "format": "short",
+        "mode": "scheduled",
+        "publish_ist": "2027-01-04 18:00 IST"
       }
     ]
   },
@@ -1310,9 +1318,37 @@
   },
   "videos": [
     {
+      "video_id": "eztUyCAFw1k",
+      "url": "https://youtu.be/eztUyCAFw1k",
+      "thumbnail_url": "https://i9.ytimg.com/vi/eztUyCAFw1k/mqdefault.jpg?sqp=CODZ4dkG&rs=AOn4CLCaLW0pluHwZwhrlvZt_ZAW7tLJaw",
+      "title": "Einstein Se Hazaaron Saal Pehle Time Dilation? Kakudmi & Revati #shorts",
+      "format": "short",
+      "duration_sec": 122,
+      "privacy": "private",
+      "scheduled_publish_ist": "2027-01-04 18:00 IST",
+      "published_ist": "2027-01-02 07:46 IST",
+      "views": 0,
+      "likes": 0,
+      "comments": 0,
+      "description": "Bhagavata Purana (9.3) mein Raja Kakudmi aur unki beti Revati ki katha batati hai ki Brahmaloka mein kuch pal bitane par Prithvi par 27 Chaturyug (11,66,40,000 saal) beet chuke the. Note: Yeh ek paramparik pauranik katha hai, physics ki textbook nahi — par iska idea Einstein ki Relativity (1905/1915) aur time dilation se milta-julta hai.\n\nTimestamps:\n0:00 Hook - Einstein se pehle Time Dilation?\n0:08 Raja Kakudmi aur Revati (Bhagavata Purana 9.3)\n0:21 Brahmaloka ka safar & Gandharva sangeet\n0:38 27 Chaturyug = 11.66 Crore saal!\n1:05 Einstein Relativity (1905 & 1915)\n1:20 GPS Satellites (+38 microseconds/day)\n1:39 ISS astronauts (~5 milliseconds less aging)\n1:55 Steps of Tomorrow Outro\n\nSources:\n- Bhagavata Purana 9.3.27-36 (Srimad-Bhagavatam): https://vedabase.io/en/library/sb/9/3/32/\n- Time Dilation & ISS / GPS Relativity: https://en.wikipedia.org/wiki/Time_dilation\n- GPS Relativity Explanation: https://orbitalradar.com/blog/why-gps-needs-relativity\n\nAI Disclosure: Is video ke 3D CGI v",
+      "tags": [
+        "bhagavata purana",
+        "einstein relativity",
+        "gps relativity",
+        "indian mythology science",
+        "kakudmi and revati",
+        "science hindi",
+        "shorts",
+        "space hindi",
+        "steps of tomorrow",
+        "time dilation"
+      ],
+      "top_comments": []
+    },
+    {
       "video_id": "rO7EHG54m0g",
       "url": "https://youtu.be/rO7EHG54m0g",
-      "thumbnail_url": "https://i9.ytimg.com/vi/rO7EHG54m0g/mqdefault.jpg?sqp=CPz04NkG&rs=AOn4CLBv48ce2nm-aAUdA8QFYnU07PsYcg",
+      "thumbnail_url": "https://i9.ytimg.com/vi/rO7EHG54m0g/mqdefault.jpg?sqp=CODZ4dkG&rs=AOn4CLD1Ec-Oxat8dEqoYic_0GFpVCj0DQ",
       "title": "Hanuman Chalisa Mein Earth Se Sun Ki Doori? \"Jug Sahasra Jojan\" Sach #shorts",
       "format": "short",
       "duration_sec": 93,
@@ -1391,7 +1427,7 @@
       "privacy": "public",
       "scheduled_publish_ist": "",
       "published_ist": "2027-01-01 18:30 IST",
-      "views": 1370,
+      "views": 1401,
       "likes": 41,
       "comments": 0,
       "description": "Bachpan mein sabne socha hai — agar apne ghar ke neeche seedha gaddha khodte jayein, toh Prithvi ke doosri taraf kahan niklenge? America ya China?\n\nSach bilkul alag hai. 99.9% se zyada India ka opposite point South Pacific Ocean ke beechon-beech hai (Delhi ke opposite wala point sabse nazdeeki sookhi zameen se bhi 352 km door samundar mein hai). Sirf western Rajasthan (Jaisalmer ke aas-paas) ka ek chhota hissa seedha Rapa Nui / Easter Island (Chile) se judta hai!\n\nIs 3D visual explainer mein dekho:\n• Agar bina hawa aur garmi wali tunnel mein kood jaao, toh maximum speed ~28,000 km/h hogi aur doosri taraf pahunchne mein lagbhag 38 minute lagenge (purani textbooks 42 minute batati thi, par dense iron core ki wajah se asli time ~38 min hai).\n• Center par gravity ZERO hoti hai.\n• Asli duniya mein ~5,400 °C garmi, 30 lakh guna pressure, Earth ka rotation (Coriolis effect), aur air drag yeh safar rok denge.\n\nTimestamps:\n00:00 Intro — America ya China?\n00:14 Asli Sach: South Pacific Ocean\n00:",
@@ -1418,7 +1454,7 @@
       "privacy": "public",
       "scheduled_publish_ist": "",
       "published_ist": "2027-01-01 16:30 IST",
-      "views": 32,
+      "views": 33,
       "likes": 0,
       "comments": 0,
       "description": "मंगल ग्रह के अनसुने और असली वैज्ञानिक रहस्य। नासा की खोज और भविष्य के मानव मिशन की पूरी हकीकत।\n\nइस वीडियो में जानें:\n• Ancient water signs on Mars\n• The mystery of methane gas\n• Challenges of colonization\n• Terraforming concepts\n• Future of human life\n\n🔬 स्रोत व संदर्भ:\nNASA Mars Exploration Program, ESA, SpaceX Mars Mission Data, Journal of Geophysical Research\n\n🎵 Background Music Attribution:\n\"Martian Cowboy\" by Kevin MacLeod (incompetech.com)\nLicensed under Creative Commons: By Attribution 4.0 License\nhttp://creativecommons.org/licenses/by/4.0/\n\n#SpaceFactsHindi #MarsMission #StepsOfTomorrow #ScienceHindi #Astronomy",
@@ -1471,7 +1507,7 @@
       "privacy": "public",
       "scheduled_publish_ist": "",
       "published_ist": "2026-12-31 18:00 IST",
-      "views": 351,
+      "views": 352,
       "likes": 6,
       "comments": 0,
       "description": "वैज्ञानिकों के पैरों तले खिसकी ज़मीन! अंतरिक्ष की गहराइयों में वैज्ञानिकों ने कुछ ऐसे विशालकाय रेडियो बबल्स खोज निकाले हैं, जिन्हें देखकर पूरी आधुनिक खगोल विज्ञान हिल गई है। आखिर ये रहस्यमयी बुलबुले कहाँ से आ रहे हैं और ब्रह्मांड के किस छिपे हुए सच का इशारा कर रहे हैं? जानिए इस रोमांचक वीडियो में।\n\nSteps of Tomorrow पर देखिए अंतरिक्ष और विज्ञान से जुड़े सबसे दिलचस्प और अनसुने रहस्य।\n\n#space #universe #hindiscience #shorts #spacefacts\n\n🎵 Music Credit:\n\"Martian Cowboy\" by Kevin MacLeod (incompetech.com)\nLicensed under Creative Commons: By Attribution 4.0 License\nhttp://creativecommons.org/licenses/by/4.0/",
@@ -1494,8 +1530,8 @@
       "privacy": "public",
       "scheduled_publish_ist": "",
       "published_ist": "2026-12-31 16:30 IST",
-      "views": 1165,
-      "likes": 18,
+      "views": 1288,
+      "likes": 23,
       "comments": 1,
       "description": "आज से लगभग 13.8 अरब साल पहले न कोई तारा था, न कोई धरती और न ही खुद समय — जानिए Big Bang Theory का पूरा विज्ञान मात्र 2 मिनट में!\n\nक्या सच में अंतरिक्ष में कोई बम फटा था? बिल्कुल नहीं — खुद Space-Time हर दिशा में फैला था। जानिए Cosmic Inflation, Matter बनाम Antimatter युद्ध, पहले 3 मिनट का Nucleosynthesis, 3,80,000 साल बाद निकली पहली रोशनी (CMB), और James Webb Space Telescope के ताज़ा रहस्य!\n\nपूरी 15+ मिनट की विस्तृत डॉक्यूमेंट्री भी हमारे चैनल पर आज ही देखें!\n\nवैज्ञानिक स्रोत: NASA, ESA (Planck Mission), WMAP, James Webb Space Telescope (JWST) & CERN.\n\n#BigBang #BigBangTheory #Universe #Cosmos #SpaceFacts #AstronomyHindi #ScienceShorts #JamesWebb #StepsOfTomorrow #Shorts #CosmicMicrowaveBackground #PhysicsHindi",
       "tags": [
@@ -1526,7 +1562,7 @@
       "privacy": "public",
       "scheduled_publish_ist": "",
       "published_ist": "2026-12-31 12:00 IST",
-      "views": 346,
+      "views": 347,
       "likes": 6,
       "comments": 0,
       "description": "न कोई तारा था, न कोई ग्रह और न ही खुद समय — फिर एक सूक्ष्म बिंदु से 13.8 अरब वर्षों का यह विशाल ब्रह्मांड कैसे बना? देखें Steps of Tomorrow की यह विशेष पूर्ण लंबाई वाली हिंदी स्पेस डॉक्यूमेंट्री (23.2 मिनट)।\n\nइस संपूर्ण वैज्ञानिक यात्रा में हम पहले Planck Epoch (10⁻⁴³ सेकंड), Cosmic Inflation, Higgs Field, Quark-Gluon Plasma, CERN LHC प्रयोगों, पहले 3 मिनट के Nucleosynthesis, 3,80,000 साल बाद आज़ाद हुई पहली रोशनी (CMB), James Webb Telescope के नए खुलासों ('Impossible Early Galaxies' व Little Red Dots), Kilonova, Dark Matter/Dark Energy, Hubble Tension, Roger Penrose की Conformal Cyclic Cosmology और ब्रह्मांड के अंतिम भविष्य (Big Freeze, Big Rip, Big Bounce) तक हर रहस्य को आसान हिंदी भाषा में समझेंगे।\n\n⏱️ डॉक्यूमेंट्री अध्याय (Timestamps):\n00:00 - प्रस्तावना — 13.8 अरब साल पहले न तारे थे, न समय\r\n00:46 - सबसे बड़ी ग़लतफ़हमी: Big Bang बम विस्फोट नहीं था\r\n01:56 - 1927 Georges Lemaître और 1929 Edwin Hubble की Redshift खोज\r\n02:57 - Henrietta Leavitt, Hubble's Law और Time Machine टेलिस्कोप\r\n0",
@@ -1631,14 +1667,7 @@
         "tech shorts hindi",
         "viral science shorts"
       ],
-      "top_comments": [
-        {
-          "author": "@PrashantSharma-xv8to",
-          "text": "इंसान अपने तबाही का सामान तैयार कर रहा है",
-          "likes": 1,
-          "published_ist": "2026-12-29 20:21 IST"
-        }
-      ]
+      "top_comments": []
     },
     {
       "video_id": "RPudyOBIvCE",
@@ -1857,7 +1886,7 @@
     {
       "video_id": "04LyXTcwN1k",
       "url": "https://youtu.be/04LyXTcwN1k",
-      "thumbnail_url": "https://i9.ytimg.com/vi/04LyXTcwN1k/mqdefault.jpg?sqp=CPz04NkG&rs=AOn4CLDPVbEH4BeSRerk-S20U018oAFi0A",
+      "thumbnail_url": "https://i9.ytimg.com/vi/04LyXTcwN1k/mqdefault.jpg?sqp=CODZ4dkG&rs=AOn4CLBx7vcIAA1b3v-7DVgGNtNrzbXodw",
       "title": "1 चम्मच = माउंट एवरेस्ट से भारी! | Neutron Star का डरावना सच #Shorts",
       "format": "short",
       "duration_sec": 147,
@@ -1889,7 +1918,7 @@
     {
       "video_id": "8uFX3__D0bA",
       "url": "https://youtu.be/8uFX3__D0bA",
-      "thumbnail_url": "https://i9.ytimg.com/vi/8uFX3__D0bA/mqdefault.jpg?sqp=CPz04NkG&rs=AOn4CLDzusrZIJCbNSL2vw7lrYznwDm-pQ",
+      "thumbnail_url": "https://i9.ytimg.com/vi/8uFX3__D0bA/mqdefault.jpg?sqp=CODZ4dkG&rs=AOn4CLBRkfQ7rsqnwU2ksZtSwxjl2oxbNg",
       "title": "काँच की बारिश और हीरे का ग्रह! | अंतरिक्ष के 4 सबसे डरावने ग्रह #Shorts",
       "format": "short",
       "duration_sec": 139,

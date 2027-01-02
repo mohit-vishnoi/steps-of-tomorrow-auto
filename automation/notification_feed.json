@@ -1,5 +1,19 @@
 [
   {
+    "id": "feed_1798860289492_morning_skip_covered",
+    "timestamp_ist": "2027-01-02T08:54:49+05:30",
+    "event": "morning_skip_covered",
+    "title": "नमस्ते! आज के लिए सारे वीडियो पहले से ही तैयार हैं। आज शाम का शॉर्ट वीडियो भी शेड्यूल हो चुका है, इसलिए आज कुछ नया बनाने की ज़रूरत नहीं है। अ",
+    "message": "नमस्ते! आज के लिए सारे वीडियो पहले से ही तैयार हैं। आज शाम का शॉर्ट वीडियो भी शेड्यूल हो चुका है, इसलिए आज कुछ नया बनाने की ज़रूरत नहीं है। अगले कुछ दिनों का काम भी सेट है।",
+    "source": "pipeline",
+    "metadata": {
+      "date": "2027-01-02",
+      "run_kinds": [],
+      "gh_run_id": "53241647765",
+      "gh_run_number": "160"
+    }
+  },
+  {
     "id": "feed_1798841384455_night_summary",
     "timestamp_ist": "2027-01-02T03:39:44+05:30",
     "event": "night_summary",
@@ -687,25 +701,6 @@
         "132"
       ],
       "tg_message_id": "132"
-    }
-  },
-  {
-    "id": "feed_1798314217067_episode_started",
-    "timestamp_ist": "2026-12-27T01:13:37+05:30",
-    "event": "episode_started",
-    "title": "Steps of Tomorrow — Video Production Started",
-    "message": "*Steps of Tomorrow — Video Production Started*\n\nTopic selected and automated creation has started (Long Documentary Video). Estimated completion time: 3 to 5 minutes.\n\n- Type: Long Documentary Video\n- Title: वैज्ञानिकों के पैरों तले खिसकी ज़मीन! James Webb के 'Little Red Dots' का खौफनाक सच | Space Hindi\n- Target Publish: 27 Dec, 11:00 AM IST\n- Summary: James Webb's Little Red Dots\n\nVoiceover, stock motion visuals, subtitles, music mixing, and broadcast QA checks are running now.",
-    "source": "pipeline",
-    "metadata": {
-      "slug": "james-webb-little-red-dots",
-      "title": "वैज्ञानिकों के पैरों तले खिसकी ज़मीन! James Webb के 'Little Red Dots' का खौफनाक सच | Space Hindi",
-      "dry_run": false,
-      "gh_run_id": "51998787800",
-      "gh_run_number": "96",
-      "tg_message_ids": [
-        "127"
-      ],
-      "tg_message_id": "127"
     }
   }
 ]
