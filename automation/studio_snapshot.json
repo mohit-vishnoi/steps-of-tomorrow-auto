@@ -1,15 +1,15 @@
 {
   "ok": true,
   "snapshot_source": "github_actions_sync",
-  "synced_at_ist": "02 Jan 2027, 16:19:37 IST",
-  "synced_epoch_ms": 1798886977743,
+  "synced_at_ist": "02 Jan 2027, 17:58:49 IST",
+  "synced_epoch_ms": 1798892929711,
   "channel": {
     "id": "UCY5eQAkGQFKhR6SldB_oNng",
     "title": "Steps of Tomorrow",
     "custom_url": "@stepsoftomorrow",
     "subscribers": 68,
     "total_views": 12004,
-    "video_count": 27
+    "video_count": 28
   },
   "schedule_decision": {
     "today_ist": "2027-01-02",
@@ -24,7 +24,7 @@
         "url": "https://youtu.be/aZjxQf6r8Ig",
         "title": "Multiverse Theory vs Kakbhushundi: Anant Brahmand ka Sach #shorts",
         "format": "short",
-        "mode": "scheduled",
+        "mode": "published_today",
         "publish_ist": "2027-01-02 17:30 IST"
       },
       {
@@ -38,14 +38,6 @@
     ],
     "scheduled_until": "2027-01-05",
     "upcoming_scheduled_videos": [
-      {
-        "video_id": "aZjxQf6r8Ig",
-        "url": "https://youtu.be/aZjxQf6r8Ig",
-        "title": "Multiverse Theory vs Kakbhushundi: Anant Brahmand ka Sach #shorts",
-        "format": "short",
-        "mode": "scheduled",
-        "publish_ist": "2027-01-02 17:30 IST"
-      },
       {
         "video_id": "8uFX3__D0bA",
         "url": "https://youtu.be/8uFX3__D0bA",
@@ -1342,9 +1334,32 @@
   },
   "videos": [
     {
+      "video_id": "aZjxQf6r8Ig",
+      "url": "https://youtu.be/aZjxQf6r8Ig",
+      "thumbnail_url": "https://i.ytimg.com/vi/aZjxQf6r8Ig/mqdefault.jpg",
+      "title": "Multiverse Theory vs Kakbhushundi: Anant Brahmand ka Sach #shorts",
+      "format": "short",
+      "duration_sec": 158,
+      "privacy": "public",
+      "scheduled_publish_ist": "",
+      "published_ist": "2027-01-02 17:30 IST",
+      "views": 18,
+      "likes": 0,
+      "comments": 0,
+      "description": "Kya humara universe akela exist karta hai? Aaj ki cosmology mein Multiverse ek unproven hypothesis hai, lekin Bhagavata Purana (3.11.40, 6.16.37) aur Ramcharitmanas mein Kakbhushundi ki katha hazaaron saal pehle anant brahmandon ki kalpana karti hai. Is real 3D CGI documentary Short mein dekhiye ki prachin darshan aur modern astrophysics kahan milte hain — aur kahan dono ruk jaate hain.\n\nTimestamps:\n00:00 Kya humara universe akela hai?\n00:18 Bhagavata Purana ke karodon anda-kosa\n00:42 Kakbhushundi aur cosmic cycles\n01:05 Inflationary Multiverse & Bubble Worlds\n01:24 Quantum Many-Worlds & String Theory\n01:44 Sach vs Saboot: 0 confirmed universes\n02:04 Philosophy aur Physics ka ek sawaal\n02:25 Steps of Tomorrow Outro\n\nSources:\n- Bhagavata Purana 3.11.40 & 6.16.37 (Vedabase / Vedic Meet)\n- National Geographic: What is the multiverse — and is there any evidence it really exists?\n- Ramcharitmanas (Kakbhushundi tradition)\n\nDisclosure: 3D CGI visuals and Hindi voiceover created using AI tools",
+      "tags": [
+        "Multiverse Theory Hindi",
+        "Kakbhushundi Multiverse",
+        "Bhagavata Purana Universe",
+        "Hindu Cosmology vs Science",
+        "Parallel Universe Hindi"
+      ],
+      "top_comments": []
+    },
+    {
       "video_id": "x9AuFXgu2F4",
       "url": "https://youtu.be/x9AuFXgu2F4",
-      "thumbnail_url": "https://i9.ytimg.com/vi/x9AuFXgu2F4/mqdefault.jpg?sqp=CKyq49kG&rs=AOn4CLAnA3IXiwSZq--5KmX7yMWs96fTRA",
+      "thumbnail_url": "https://i9.ytimg.com/vi/x9AuFXgu2F4/mqdefault.jpg?sqp=CJzZ49kG&rs=AOn4CLANgvqW2RGeyHA0x3g0WwPBCwGpFA",
       "title": "जेट इंजन इतना भारी प्लेन हवा में कैसे उठाता है? #shorts",
       "format": "short",
       "duration_sec": 142,
@@ -1372,7 +1387,7 @@
     {
       "video_id": "eztUyCAFw1k",
       "url": "https://youtu.be/eztUyCAFw1k",
-      "thumbnail_url": "https://i9.ytimg.com/vi/eztUyCAFw1k/mqdefault.jpg?sqp=CKyq49kG&rs=AOn4CLB74G4S8BGSlNyANlCG6Y1UhFGrcA",
+      "thumbnail_url": "https://i9.ytimg.com/vi/eztUyCAFw1k/mqdefault.jpg?sqp=CJzZ49kG&rs=AOn4CLDNgkUyuYm19uUlCj78pQZCSrLrIQ",
       "title": "Einstein Se Hazaaron Saal Pehle Time Dilation? Kakudmi & Revati #shorts",
       "format": "short",
       "duration_sec": 122,
@@ -1400,7 +1415,7 @@
     {
       "video_id": "rO7EHG54m0g",
       "url": "https://youtu.be/rO7EHG54m0g",
-      "thumbnail_url": "https://i9.ytimg.com/vi/rO7EHG54m0g/mqdefault.jpg?sqp=CKyq49kG&rs=AOn4CLA4n5Fk7-IpFDbeNB6hfqVwsXOMZg",
+      "thumbnail_url": "https://i9.ytimg.com/vi/rO7EHG54m0g/mqdefault.jpg?sqp=CJzZ49kG&rs=AOn4CLAEWVhaafS3pXciEoVYmFKMsGbq-w",
       "title": "Hanuman Chalisa Mein Earth Se Sun Ki Doori? \"Jug Sahasra Jojan\" Sach #shorts",
       "format": "short",
       "duration_sec": 93,
@@ -1426,29 +1441,6 @@
       "top_comments": []
     },
     {
-      "video_id": "aZjxQf6r8Ig",
-      "url": "https://youtu.be/aZjxQf6r8Ig",
-      "thumbnail_url": "https://i9.ytimg.com/vi/aZjxQf6r8Ig/mqdefault.jpg?sqp=CKyq49kG&rs=AOn4CLCRupyzEPCP18zjf5oi4Bjl_xP-iA",
-      "title": "Multiverse Theory vs Kakbhushundi: Anant Brahmand ka Sach #shorts",
-      "format": "short",
-      "duration_sec": 158,
-      "privacy": "private",
-      "scheduled_publish_ist": "2027-01-02 17:30 IST",
-      "published_ist": "2027-01-01 22:14 IST",
-      "views": 0,
-      "likes": 0,
-      "comments": 0,
-      "description": "Kya humara universe akela exist karta hai? Aaj ki cosmology mein Multiverse ek unproven hypothesis hai, lekin Bhagavata Purana (3.11.40, 6.16.37) aur Ramcharitmanas mein Kakbhushundi ki katha hazaaron saal pehle anant brahmandon ki kalpana karti hai. Is real 3D CGI documentary Short mein dekhiye ki prachin darshan aur modern astrophysics kahan milte hain — aur kahan dono ruk jaate hain.\n\nTimestamps:\n00:00 Kya humara universe akela hai?\n00:18 Bhagavata Purana ke karodon anda-kosa\n00:42 Kakbhushundi aur cosmic cycles\n01:05 Inflationary Multiverse & Bubble Worlds\n01:24 Quantum Many-Worlds & String Theory\n01:44 Sach vs Saboot: 0 confirmed universes\n02:04 Philosophy aur Physics ka ek sawaal\n02:25 Steps of Tomorrow Outro\n\nSources:\n- Bhagavata Purana 3.11.40 & 6.16.37 (Vedabase / Vedic Meet)\n- National Geographic: What is the multiverse — and is there any evidence it really exists?\n- Ramcharitmanas (Kakbhushundi tradition)\n\nDisclosure: 3D CGI visuals and Hindi voiceover created using AI tools",
-      "tags": [
-        "Multiverse Theory Hindi",
-        "Kakbhushundi Multiverse",
-        "Bhagavata Purana Universe",
-        "Hindu Cosmology vs Science",
-        "Parallel Universe Hindi"
-      ],
-      "top_comments": []
-    },
-    {
       "video_id": "ewniy-X6r9o",
       "url": "https://youtu.be/ewniy-X6r9o",
       "thumbnail_url": "https://i.ytimg.com/vi/ewniy-X6r9o/mqdefault.jpg",
@@ -1459,7 +1451,7 @@
       "scheduled_publish_ist": "",
       "published_ist": "2027-01-01 18:30 IST",
       "views": 1422,
-      "likes": 43,
+      "likes": 44,
       "comments": 0,
       "description": "Bachpan mein sabne socha hai — agar apne ghar ke neeche seedha gaddha khodte jayein, toh Prithvi ke doosri taraf kahan niklenge? America ya China?\n\nSach bilkul alag hai. 99.9% se zyada India ka opposite point South Pacific Ocean ke beechon-beech hai (Delhi ke opposite wala point sabse nazdeeki sookhi zameen se bhi 352 km door samundar mein hai). Sirf western Rajasthan (Jaisalmer ke aas-paas) ka ek chhota hissa seedha Rapa Nui / Easter Island (Chile) se judta hai!\n\nIs 3D visual explainer mein dekho:\n• Agar bina hawa aur garmi wali tunnel mein kood jaao, toh maximum speed ~28,000 km/h hogi aur doosri taraf pahunchne mein lagbhag 38 minute lagenge (purani textbooks 42 minute batati thi, par dense iron core ki wajah se asli time ~38 min hai).\n• Center par gravity ZERO hoti hai.\n• Asli duniya mein ~5,400 °C garmi, 30 lakh guna pressure, Earth ka rotation (Coriolis effect), aur air drag yeh safar rok denge.\n\nTimestamps:\n00:00 Intro — America ya China?\n00:14 Asli Sach: South Pacific Ocean\n00:",
       "tags": [
@@ -1485,7 +1477,7 @@
       "privacy": "public",
       "scheduled_publish_ist": "",
       "published_ist": "2027-01-01 16:30 IST",
-      "views": 44,
+      "views": 59,
       "likes": 3,
       "comments": 0,
       "description": "मंगल ग्रह के अनसुने और असली वैज्ञानिक रहस्य। नासा की खोज और भविष्य के मानव मिशन की पूरी हकीकत।\n\nइस वीडियो में जानें:\n• Ancient water signs on Mars\n• The mystery of methane gas\n• Challenges of colonization\n• Terraforming concepts\n• Future of human life\n\n🔬 स्रोत व संदर्भ:\nNASA Mars Exploration Program, ESA, SpaceX Mars Mission Data, Journal of Geophysical Research\n\n🎵 Background Music Attribution:\n\"Martian Cowboy\" by Kevin MacLeod (incompetech.com)\nLicensed under Creative Commons: By Attribution 4.0 License\nhttp://creativecommons.org/licenses/by/4.0/\n\n#SpaceFactsHindi #MarsMission #StepsOfTomorrow #ScienceHindi #Astronomy",
@@ -1515,7 +1507,7 @@
       "privacy": "public",
       "scheduled_publish_ist": "",
       "published_ist": "2026-12-31 18:00 IST",
-      "views": 585,
+      "views": 591,
       "likes": 19,
       "comments": 0,
       "description": "वैज्ञानिकों के हाथ लगी ब्रह्मांड की पहली रोशनी! जेम्स वेब स्पेस टेलीस्कोप ने अंतरिक्ष के इतिहास के सबसे पुराने तारों के संकेत खोज निकाले हैं। जानिए इस ब्रह्मांडीय रहस्य का पूरा सच।\n\n#Space #Universe #JamesWebb #HindiScience #Shorts\n\n🎵 Music Credit:\n\"Lightless Dawn\" by Kevin MacLeod (incompetech.com)\nLicensed under Creative Commons: By Attribution 4.0 License\nhttp://creativecommons.org/licenses/by/4.0/",
@@ -1538,7 +1530,7 @@
       "privacy": "public",
       "scheduled_publish_ist": "",
       "published_ist": "2026-12-31 18:00 IST",
-      "views": 358,
+      "views": 361,
       "likes": 6,
       "comments": 0,
       "description": "वैज्ञानिकों के पैरों तले खिसकी ज़मीन! अंतरिक्ष की गहराइयों में वैज्ञानिकों ने कुछ ऐसे विशालकाय रेडियो बबल्स खोज निकाले हैं, जिन्हें देखकर पूरी आधुनिक खगोल विज्ञान हिल गई है। आखिर ये रहस्यमयी बुलबुले कहाँ से आ रहे हैं और ब्रह्मांड के किस छिपे हुए सच का इशारा कर रहे हैं? जानिए इस रोमांचक वीडियो में।\n\nSteps of Tomorrow पर देखिए अंतरिक्ष और विज्ञान से जुड़े सबसे दिलचस्प और अनसुने रहस्य।\n\n#space #universe #hindiscience #shorts #spacefacts\n\n🎵 Music Credit:\n\"Martian Cowboy\" by Kevin MacLeod (incompetech.com)\nLicensed under Creative Commons: By Attribution 4.0 License\nhttp://creativecommons.org/licenses/by/4.0/",
@@ -1561,7 +1553,7 @@
       "privacy": "public",
       "scheduled_publish_ist": "",
       "published_ist": "2026-12-31 16:30 IST",
-      "views": 1294,
+      "views": 1297,
       "likes": 24,
       "comments": 1,
       "description": "आज से लगभग 13.8 अरब साल पहले न कोई तारा था, न कोई धरती और न ही खुद समय — जानिए Big Bang Theory का पूरा विज्ञान मात्र 2 मिनट में!\n\nक्या सच में अंतरिक्ष में कोई बम फटा था? बिल्कुल नहीं — खुद Space-Time हर दिशा में फैला था। जानिए Cosmic Inflation, Matter बनाम Antimatter युद्ध, पहले 3 मिनट का Nucleosynthesis, 3,80,000 साल बाद निकली पहली रोशनी (CMB), और James Webb Space Telescope के ताज़ा रहस्य!\n\nपूरी 15+ मिनट की विस्तृत डॉक्यूमेंट्री भी हमारे चैनल पर आज ही देखें!\n\nवैज्ञानिक स्रोत: NASA, ESA (Planck Mission), WMAP, James Webb Space Telescope (JWST) & CERN.\n\n#BigBang #BigBangTheory #Universe #Cosmos #SpaceFacts #AstronomyHindi #ScienceShorts #JamesWebb #StepsOfTomorrow #Shorts #CosmicMicrowaveBackground #PhysicsHindi",
@@ -1593,7 +1585,7 @@
       "privacy": "public",
       "scheduled_publish_ist": "",
       "published_ist": "2026-12-31 12:00 IST",
-      "views": 352,
+      "views": 353,
       "likes": 6,
       "comments": 0,
       "description": "न कोई तारा था, न कोई ग्रह और न ही खुद समय — फिर एक सूक्ष्म बिंदु से 13.8 अरब वर्षों का यह विशाल ब्रह्मांड कैसे बना? देखें Steps of Tomorrow की यह विशेष पूर्ण लंबाई वाली हिंदी स्पेस डॉक्यूमेंट्री (23.2 मिनट)।\n\nइस संपूर्ण वैज्ञानिक यात्रा में हम पहले Planck Epoch (10⁻⁴³ सेकंड), Cosmic Inflation, Higgs Field, Quark-Gluon Plasma, CERN LHC प्रयोगों, पहले 3 मिनट के Nucleosynthesis, 3,80,000 साल बाद आज़ाद हुई पहली रोशनी (CMB), James Webb Telescope के नए खुलासों ('Impossible Early Galaxies' व Little Red Dots), Kilonova, Dark Matter/Dark Energy, Hubble Tension, Roger Penrose की Conformal Cyclic Cosmology और ब्रह्मांड के अंतिम भविष्य (Big Freeze, Big Rip, Big Bounce) तक हर रहस्य को आसान हिंदी भाषा में समझेंगे।\n\n⏱️ डॉक्यूमेंट्री अध्याय (Timestamps):\n00:00 - प्रस्तावना — 13.8 अरब साल पहले न तारे थे, न समय\r\n00:46 - सबसे बड़ी ग़लतफ़हमी: Big Bang बम विस्फोट नहीं था\r\n01:56 - 1927 Georges Lemaître और 1929 Edwin Hubble की Redshift खोज\r\n02:57 - Henrietta Leavitt, Hubble's Law और Time Machine टेलिस्कोप\r\n0",
@@ -1870,7 +1862,7 @@
       "privacy": "public",
       "scheduled_publish_ist": "",
       "published_ist": "2026-12-25 10:00 IST",
-      "views": 120,
+      "views": 121,
       "likes": 5,
       "comments": 0,
       "description": "क्या दो ब्लैक होल के टकराने से पूरा अंतरिक्ष फट जाएगा — या बिल्कुल सन्नाटे में ब्रह्मांड की सबसे बड़ी ऊर्जा पैदा होगी?\n\nइस 2.5 मिनट की रोमांचक हिंदी शॉर्ट में जानिए दो ब्लैक होल के घातक 'मौत के नाच', इवेंट होराइज़न के विलय, 50 गुना तारों से ज़्यादा चमकने वाली अदृश्य गुरुत्वाकर्षण तरंगों, 2015 में LIGO की ऐतिहासिक खोज (3 सूरजों जितना द्रव्यमान ऊर्जा में बदला!) और धरती पर पड़ने वाले सूक्ष्म प्रभाव का पूरा विज्ञान!\n\n🎵 Music Credits (Creative Commons By Attribution 4.0):\n\"Martian Cowboy\" & \"Lightless Dawn\" by Kevin MacLeod (incompetech.com)\nLicensed under Creative Commons: By Attribution 4.0 License\nhttp://creativecommons.org/licenses/by/4.0/\n\n🖼️ Space Imagery Credits (Public Domain):\n• NASA / GSFC / JPL-Caltech / Hubble / Chandra / Spitzer / LISA Pathfinder\n\n✨ अंतरिक्ष और ब्रह्मांड के ऐसे ही रहस्यों के लिए Like, Share और Steps of Tomorrow को Subscribe ज़रूर करें!\n\n#Shorts #BlackHole #BlackHoleCollision #GravitationalWaves #LIGO #SpaceHindi #StepsOfTomorrow #AstronomyHindi",
@@ -1917,7 +1909,7 @@
     {
       "video_id": "04LyXTcwN1k",
       "url": "https://youtu.be/04LyXTcwN1k",
-      "thumbnail_url": "https://i9.ytimg.com/vi/04LyXTcwN1k/mqdefault.jpg?sqp=CKyq49kG&rs=AOn4CLAALHq0dV0EPRX-Qce-B2s2lj3ScA",
+      "thumbnail_url": "https://i9.ytimg.com/vi/04LyXTcwN1k/mqdefault.jpg?sqp=CJzZ49kG&rs=AOn4CLCOeC56P0SRKJSzmF0MYPCgcEwrZg",
       "title": "1 चम्मच = माउंट एवरेस्ट से भारी! | Neutron Star का डरावना सच #Shorts",
       "format": "short",
       "duration_sec": 147,
@@ -1949,7 +1941,7 @@
     {
       "video_id": "8uFX3__D0bA",
       "url": "https://youtu.be/8uFX3__D0bA",
-      "thumbnail_url": "https://i9.ytimg.com/vi/8uFX3__D0bA/mqdefault.jpg?sqp=CKyq49kG&rs=AOn4CLDR2eHbyTa8OJTHns7x11CmmUm-Ug",
+      "thumbnail_url": "https://i9.ytimg.com/vi/8uFX3__D0bA/mqdefault.jpg?sqp=CJzZ49kG&rs=AOn4CLAQtBc8PB0Yk3qz73ilsoLEUeUtHg",
       "title": "काँच की बारिश और हीरे का ग्रह! | अंतरिक्ष के 4 सबसे डरावने ग्रह #Shorts",
       "format": "short",
       "duration_sec": 139,
@@ -2096,7 +2088,7 @@
       "privacy": "public",
       "scheduled_publish_ist": "",
       "published_ist": "2026-12-22 07:00 IST",
-      "views": 86,
+      "views": 88,
       "likes": 4,
       "comments": 0,
       "description": "इतिहास की किताबों में आज़ादी सिर्फ़ एक तारीख़ लगती है — 15 अगस्त 1947... लेकिन उस एक सुबह के पीछे करीब 350 साल का अंधेरा, करोड़ों बेनाम हिंदुस्तानियों का सब्र, टूटे करघों का सन्नाटा और बलिदान से लिखी एक अंतहीन कहानी छिपी है।\n\nइस संपूर्ण ऐतिहासिक डॉक्यूमेंट्री कहानी में सुनिए — 1608 में सूरत के तट पर ‘हेक्टर’ जहाज़ से आए मुट्ठी भर व्यापारियों ने कैसे पूरे भारत पर कब्ज़ा किया, उन अकालों और करों के बीच आम भारतीय कैसे ज़िंदा रहे और कैसे 1857 के संग्राम, स्वदेशी क्रांति, काला पानी, जलियाँवाला बाग, असहयोग, भगत सिंह, दांडी मार्च, भारत छोड़ो और आज़ाद हिंद फ़ौज के ज़रिए भारत ने 15 अगस्त 1947 की सुबह आज़ादी हासिल की।\n\n📌 अध्याय (Chapters):\n00:00 अध्याय 1: सोने की चिड़िया और सूरत का पहला सौदा (1600–1707)\n02:24 अध्याय 2: प्लासी का धोखा और गुलामी की पहली ज़ंजीर (1757–1764)\n04:36 अध्याय 3: सूखते करघे, अकाल और ज़िंदा रहने का संघर्ष (1770–1856)\n06:56 अध्याय 4: 1857 की महाक्रांति — रोटी, कमल और तलवार (1857–1858)\n09:11 अध्याय 5: जब कलम और विचारों ने बंदूक से बड़ी क्रांति रची (1858–1905)\n11:26 अध्याय 6: क",
@@ -2217,7 +2209,7 @@
       "privacy": "public",
       "scheduled_publish_ist": "",
       "published_ist": "2026-12-20 11:30 IST",
-      "views": 56,
+      "views": 57,
       "likes": 4,
       "comments": 0,
       "description": "जब बहू के संस्कार और खामोशी को उसकी कमज़ोरी समझ लिया जाए, तब वक़्त ऐसा मोड़ लेता है कि पूरी हवेली का गुरूर टूट जाता है! देखिए सास-बहू के तानों, घर-परिवार के संघर्ष और एक छिपी हुई काबिलियत की दिल छू लेने वाली संपूर्ण हिंदी वेब सीरीज़ — \"बड़ी हवेली, छोटे दिल\" (Full Single Episode).\n\n📌 मुख्य किरदार:\n• काव्या वर्मा (बहू — गोल्ड मेडलिस्ट CA)\n• सुमित्रा वर्मा (सास)\n• आर्यन वर्मा (पति)\n• सेठ मेहरा (डायरेक्टर)\n\nअगर आपको यह कहानी पसंद आई हो, तो वीडियो को Like करें, अपनी राय Comment में लिखें और Steps of Tomorrow को Subscribe ज़रूर करें! 🔔\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n🎵 Music Credits (Royalty-Free / Copyright-Free):\n• \"Dhaka\" & \"Jalandhar\" by Kevin MacLeod (incompetech.com)\n  Licensed under Creative Commons: By Attribution 4.0 License\n  http://creativecommons.org/licenses/by/4.0/\n• \"Eastern Thought\" by Kevin MacLeod (incompetech.com) - CC BY 4.0\n• Indian Bansuri & Cinematic Emotional Scores (#21, #601, #614, #714) via Mixkit Stock Music License (https://mixkit.co/license/)\n━━━━━━━━━━━━━━━━━━━━━",
