@@ -1,5 +1,19 @@
 [
   {
+    "id": "feed_1798881134593_morning_skip_covered",
+    "timestamp_ist": "2027-01-02T14:42:14+05:30",
+    "event": "morning_skip_covered",
+    "title": "नमस्ते! आज के लिए सारे वीडियो पूरे हो चुके हैं। आज शाम 6:15 पर कांच की बारिश वाला शॉर्ट वीडियो अपलोड हो जाएगा। अब हमें 5 जनवरी तक की तैयारी ",
+    "message": "नमस्ते! आज के लिए सारे वीडियो पूरे हो चुके हैं। आज शाम 6:15 पर कांच की बारिश वाला शॉर्ट वीडियो अपलोड हो जाएगा। अब हमें 5 जनवरी तक की तैयारी की चिंता करने की जरूरत नहीं है।",
+    "source": "pipeline",
+    "metadata": {
+      "date": "2027-01-02",
+      "run_kinds": [],
+      "gh_run_id": "53276623553",
+      "gh_run_number": "164"
+    }
+  },
+  {
     "id": "feed_1798878671956_morning_skip_covered",
     "timestamp_ist": "2027-01-02T14:01:11+05:30",
     "event": "morning_skip_covered",
@@ -672,23 +686,6 @@
         "163"
       ],
       "tg_message_id": "163"
-    }
-  },
-  {
-    "id": "feed_1798382830546_night_summary",
-    "timestamp_ist": "2026-12-27T20:17:10+05:30",
-    "event": "night_summary",
-    "title": "Steps of Tomorrow — Night Daily Progress Report",
-    "message": "*Steps of Tomorrow — Night Daily Progress Report*\nDate: 27 Dec 2026 (Sunday)\n\n*1. Morning Check Status:*\n- Morning check ran cleanly and found today's schedule already covered (no duplicate created).\n\n*2. Today's Production & Scheduling:*\n- *Long Documentary Video:* वैज्ञानिकों के पैरों तले खिसकी ज़मीन! James Webb के 'Little Red Dots' का खौफनाक सच | Space Hindi (scheduled @ Today at 11:00 AM IST)\n  Link: https://youtu.be/icwGd5yfTHg\n\n*3. Overall Channel & Analytics Summary:*\n- Recent 16 public videos average *353* views each.\n- Scheduled queue covered through *03 Jan 2027*.\n- YouTube Analytics (28d): *4340* views, *4756* watch minutes (79.3h), avg retention *47.6%*, net subscribers *+33*.",
-    "source": "pipeline",
-    "metadata": {
-      "date": "2026-12-27",
-      "gh_run_id": "52124951690",
-      "gh_run_number": "108",
-      "tg_message_ids": [
-        "154"
-      ],
-      "tg_message_id": "154"
     }
   }
 ]
