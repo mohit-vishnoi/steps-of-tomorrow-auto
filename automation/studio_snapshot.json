@@ -1,14 +1,14 @@
 {
   "ok": true,
   "snapshot_source": "github_actions_sync",
-  "synced_at_ist": "02 Jan 2027, 09:10:56 IST",
-  "synced_epoch_ms": 1798861256187,
+  "synced_at_ist": "02 Jan 2027, 11:57:57 IST",
+  "synced_epoch_ms": 1798871277329,
   "channel": {
     "id": "UCY5eQAkGQFKhR6SldB_oNng",
     "title": "Steps of Tomorrow",
     "custom_url": "@stepsoftomorrow",
     "subscribers": 68,
-    "total_views": 10457,
+    "total_views": 12004,
     "video_count": 27
   },
   "schedule_decision": {
@@ -28,7 +28,7 @@
         "publish_ist": "2027-01-02 18:15 IST"
       }
     ],
-    "scheduled_until": "2027-01-04",
+    "scheduled_until": "2027-01-05",
     "upcoming_scheduled_videos": [
       {
         "video_id": "8uFX3__D0bA",
@@ -61,6 +61,14 @@
         "format": "short",
         "mode": "scheduled",
         "publish_ist": "2027-01-04 18:00 IST"
+      },
+      {
+        "video_id": "x9AuFXgu2F4",
+        "url": "https://youtu.be/x9AuFXgu2F4",
+        "title": "जेट इंजन इतना भारी प्लेन हवा में कैसे उठाता है? #shorts",
+        "format": "short",
+        "mode": "scheduled",
+        "publish_ist": "2027-01-05 18:30 IST"
       }
     ]
   },
@@ -293,8 +301,8 @@
     "traffic_sources": [
       {
         "insightTrafficSourceType": "SHORTS",
-        "views": 7098,
-        "estimatedMinutesWatched": 7553
+        "views": 7094,
+        "estimatedMinutesWatched": 7548
       },
       {
         "insightTrafficSourceType": "SUBSCRIBER",
@@ -303,8 +311,8 @@
       },
       {
         "insightTrafficSourceType": "YT_SEARCH",
-        "views": 238,
-        "estimatedMinutesWatched": 126
+        "views": 239,
+        "estimatedMinutesWatched": 128
       },
       {
         "insightTrafficSourceType": "YT_CHANNEL",
@@ -566,13 +574,13 @@
         "traffic_sources": [
           {
             "insightTrafficSourceType": "SHORTS",
-            "views": 3267,
-            "estimatedMinutesWatched": 3297
+            "views": 3263,
+            "estimatedMinutesWatched": 3292
           },
           {
             "insightTrafficSourceType": "YT_SEARCH",
-            "views": 120,
-            "estimatedMinutesWatched": 64
+            "views": 121,
+            "estimatedMinutesWatched": 66
           },
           {
             "insightTrafficSourceType": "SUBSCRIBER",
@@ -609,13 +617,13 @@
       "traffic_sources": [
         {
           "insightTrafficSourceType": "SHORTS",
-          "views": 3267,
-          "estimatedMinutesWatched": 3297
+          "views": 3263,
+          "estimatedMinutesWatched": 3292
         },
         {
           "insightTrafficSourceType": "YT_SEARCH",
-          "views": 120,
-          "estimatedMinutesWatched": 64
+          "views": 121,
+          "estimatedMinutesWatched": 66
         },
         {
           "insightTrafficSourceType": "SUBSCRIBER",
@@ -651,8 +659,8 @@
       "audience_split": [
         {
           "subscribedStatus": "UNSUBSCRIBED",
-          "views": 3530,
-          "estimatedMinutesWatched": 3701
+          "views": 3527,
+          "estimatedMinutesWatched": 3698
         },
         {
           "subscribedStatus": "SUBSCRIBED",
@@ -893,8 +901,8 @@
         "traffic_sources": [
           {
             "insightTrafficSourceType": "SHORTS",
-            "views": 7098,
-            "estimatedMinutesWatched": 7553
+            "views": 7094,
+            "estimatedMinutesWatched": 7548
           },
           {
             "insightTrafficSourceType": "SUBSCRIBER",
@@ -903,8 +911,8 @@
           },
           {
             "insightTrafficSourceType": "YT_SEARCH",
-            "views": 238,
-            "estimatedMinutesWatched": 126
+            "views": 239,
+            "estimatedMinutesWatched": 128
           },
           {
             "insightTrafficSourceType": "YT_CHANNEL",
@@ -936,8 +944,8 @@
       "traffic_sources": [
         {
           "insightTrafficSourceType": "SHORTS",
-          "views": 7098,
-          "estimatedMinutesWatched": 7553
+          "views": 7094,
+          "estimatedMinutesWatched": 7548
         },
         {
           "insightTrafficSourceType": "SUBSCRIBER",
@@ -946,8 +954,8 @@
         },
         {
           "insightTrafficSourceType": "YT_SEARCH",
-          "views": 238,
-          "estimatedMinutesWatched": 126
+          "views": 239,
+          "estimatedMinutesWatched": 128
         },
         {
           "insightTrafficSourceType": "YT_CHANNEL",
@@ -978,8 +986,8 @@
       "audience_split": [
         {
           "subscribedStatus": "UNSUBSCRIBED",
-          "views": 7926,
-          "estimatedMinutesWatched": 8523
+          "views": 7923,
+          "estimatedMinutesWatched": 8520
         },
         {
           "subscribedStatus": "SUBSCRIBED",
@@ -1220,8 +1228,8 @@
         "traffic_sources": [
           {
             "insightTrafficSourceType": "SHORTS",
-            "views": 7098,
-            "estimatedMinutesWatched": 7553
+            "views": 7094,
+            "estimatedMinutesWatched": 7548
           },
           {
             "insightTrafficSourceType": "SUBSCRIBER",
@@ -1230,8 +1238,8 @@
           },
           {
             "insightTrafficSourceType": "YT_SEARCH",
-            "views": 238,
-            "estimatedMinutesWatched": 126
+            "views": 239,
+            "estimatedMinutesWatched": 128
           },
           {
             "insightTrafficSourceType": "YT_CHANNEL",
@@ -1263,8 +1271,8 @@
       "traffic_sources": [
         {
           "insightTrafficSourceType": "SHORTS",
-          "views": 7098,
-          "estimatedMinutesWatched": 7553
+          "views": 7094,
+          "estimatedMinutesWatched": 7548
         },
         {
           "insightTrafficSourceType": "SUBSCRIBER",
@@ -1273,8 +1281,8 @@
         },
         {
           "insightTrafficSourceType": "YT_SEARCH",
-          "views": 238,
-          "estimatedMinutesWatched": 126
+          "views": 239,
+          "estimatedMinutesWatched": 128
         },
         {
           "insightTrafficSourceType": "YT_CHANNEL",
@@ -1305,8 +1313,8 @@
       "audience_split": [
         {
           "subscribedStatus": "UNSUBSCRIBED",
-          "views": 7926,
-          "estimatedMinutesWatched": 8523
+          "views": 7923,
+          "estimatedMinutesWatched": 8520
         },
         {
           "subscribedStatus": "SUBSCRIBED",
@@ -1318,9 +1326,37 @@
   },
   "videos": [
     {
+      "video_id": "x9AuFXgu2F4",
+      "url": "https://youtu.be/x9AuFXgu2F4",
+      "thumbnail_url": "https://i9.ytimg.com/vi/x9AuFXgu2F4/mqdefault.jpg?sqp=CLyw4tkG&rs=AOn4CLDxmlec-p-1SC9M_TcpEazBFrDpxg",
+      "title": "जेट इंजन इतना भारी प्लेन हवा में कैसे उठाता है? #shorts",
+      "format": "short",
+      "duration_sec": 142,
+      "privacy": "private",
+      "scheduled_publish_ist": "2027-01-05 18:30 IST",
+      "published_ist": "2027-01-02 09:11 IST",
+      "views": 0,
+      "likes": 0,
+      "comments": 0,
+      "description": "350 टन से ज़्यादा भारी Boeing 777-9 जैसे प्लेन को दो जेट इंजन रनवे से आसमान में कैसे उठा देते हैं? इस 3D CGI डॉक्यूमेंट्री में देखिए जेट इंजन के अंदर हवा का पूरा सफ़र — Intake से लेकर 60:1 Compression, 1,500°C Combustion, Cooled Turbine Blades और 105,000+ lbf Thrust तक।\n\nमुख्य तथ्य:\n- Boeing 777-9 Max Takeoff Weight: ~351.5 tonnes (775,000 lb)\n- GE9X Fan Diameter: 3.4 m (134 inches), 16 carbon-fiber composite blades\n- Bypass Ratio: 10:1 (लगभग 90% हवा बाहरी नली से ठंडी निकलती है)\n- Overall Pressure Ratio: ~60:1\n- Combustor Temperature: 1,500°C के पार (Nickel Superalloy + CMC + Film Cooling)\n- GE9X Rated Takeoff Thrust: ~105,000 lbf (~470 kN; ground test record 134,300 lbf)\n\nTimestamps:\n00:00 Hook: 350+ Tonnes ka Plane\n00:11 GE9X Fan aur 4 Stages\n00:27 10:1 Bypass Ratio Twist\n00:50 60:1 Air Compression\n01:04 1,500°C Combustion Chamber\n01:18 Blade Pighalta Kyun Nahi?\n01:34 Turbine & Drive Shaft\n01:48 Newton's 3rd Law & Thrust\n02:05 Outro — Steps of Tomorrow\n\nSources:\n- GE Aerospace (GE9X ",
+      "tags": [
+        "3d animation hindi",
+        "aviation documentary",
+        "boeing 777x",
+        "engineering shorts",
+        "ge9x engine",
+        "how jet engine works",
+        "jet engine",
+        "science hindi",
+        "shorts",
+        "steps of tomorrow"
+      ],
+      "top_comments": []
+    },
+    {
       "video_id": "eztUyCAFw1k",
       "url": "https://youtu.be/eztUyCAFw1k",
-      "thumbnail_url": "https://i9.ytimg.com/vi/eztUyCAFw1k/mqdefault.jpg?sqp=CJDj4dkG&rs=AOn4CLDSrADI5YKpoY3egnuhBfxdjUokZg",
+      "thumbnail_url": "https://i9.ytimg.com/vi/eztUyCAFw1k/mqdefault.jpg?sqp=CLyw4tkG&rs=AOn4CLAlg0lENL7eGiiuEYaSckZZpxIYKA",
       "title": "Einstein Se Hazaaron Saal Pehle Time Dilation? Kakudmi & Revati #shorts",
       "format": "short",
       "duration_sec": 122,
@@ -1348,7 +1384,7 @@
     {
       "video_id": "rO7EHG54m0g",
       "url": "https://youtu.be/rO7EHG54m0g",
-      "thumbnail_url": "https://i9.ytimg.com/vi/rO7EHG54m0g/mqdefault.jpg?sqp=CJDj4dkG&rs=AOn4CLD0CNvpDE7DAYuCikhBBqydq6Rs1A",
+      "thumbnail_url": "https://i9.ytimg.com/vi/rO7EHG54m0g/mqdefault.jpg?sqp=CLyw4tkG&rs=AOn4CLDbdRcCgI_n3Xilw1RPIriK8gly5A",
       "title": "Hanuman Chalisa Mein Earth Se Sun Ki Doori? \"Jug Sahasra Jojan\" Sach #shorts",
       "format": "short",
       "duration_sec": 93,
@@ -1427,8 +1463,8 @@
       "privacy": "public",
       "scheduled_publish_ist": "",
       "published_ist": "2027-01-01 18:30 IST",
-      "views": 1401,
-      "likes": 41,
+      "views": 1413,
+      "likes": 43,
       "comments": 0,
       "description": "Bachpan mein sabne socha hai — agar apne ghar ke neeche seedha gaddha khodte jayein, toh Prithvi ke doosri taraf kahan niklenge? America ya China?\n\nSach bilkul alag hai. 99.9% se zyada India ka opposite point South Pacific Ocean ke beechon-beech hai (Delhi ke opposite wala point sabse nazdeeki sookhi zameen se bhi 352 km door samundar mein hai). Sirf western Rajasthan (Jaisalmer ke aas-paas) ka ek chhota hissa seedha Rapa Nui / Easter Island (Chile) se judta hai!\n\nIs 3D visual explainer mein dekho:\n• Agar bina hawa aur garmi wali tunnel mein kood jaao, toh maximum speed ~28,000 km/h hogi aur doosri taraf pahunchne mein lagbhag 38 minute lagenge (purani textbooks 42 minute batati thi, par dense iron core ki wajah se asli time ~38 min hai).\n• Center par gravity ZERO hoti hai.\n• Asli duniya mein ~5,400 °C garmi, 30 lakh guna pressure, Earth ka rotation (Coriolis effect), aur air drag yeh safar rok denge.\n\nTimestamps:\n00:00 Intro — America ya China?\n00:14 Asli Sach: South Pacific Ocean\n00:",
       "tags": [
@@ -1454,8 +1490,8 @@
       "privacy": "public",
       "scheduled_publish_ist": "",
       "published_ist": "2027-01-01 16:30 IST",
-      "views": 33,
-      "likes": 0,
+      "views": 39,
+      "likes": 1,
       "comments": 0,
       "description": "मंगल ग्रह के अनसुने और असली वैज्ञानिक रहस्य। नासा की खोज और भविष्य के मानव मिशन की पूरी हकीकत।\n\nइस वीडियो में जानें:\n• Ancient water signs on Mars\n• The mystery of methane gas\n• Challenges of colonization\n• Terraforming concepts\n• Future of human life\n\n🔬 स्रोत व संदर्भ:\nNASA Mars Exploration Program, ESA, SpaceX Mars Mission Data, Journal of Geophysical Research\n\n🎵 Background Music Attribution:\n\"Martian Cowboy\" by Kevin MacLeod (incompetech.com)\nLicensed under Creative Commons: By Attribution 4.0 License\nhttp://creativecommons.org/licenses/by/4.0/\n\n#SpaceFactsHindi #MarsMission #StepsOfTomorrow #ScienceHindi #Astronomy",
       "tags": [
@@ -1484,7 +1520,7 @@
       "privacy": "public",
       "scheduled_publish_ist": "",
       "published_ist": "2026-12-31 18:00 IST",
-      "views": 581,
+      "views": 585,
       "likes": 19,
       "comments": 0,
       "description": "वैज्ञानिकों के हाथ लगी ब्रह्मांड की पहली रोशनी! जेम्स वेब स्पेस टेलीस्कोप ने अंतरिक्ष के इतिहास के सबसे पुराने तारों के संकेत खोज निकाले हैं। जानिए इस ब्रह्मांडीय रहस्य का पूरा सच।\n\n#Space #Universe #JamesWebb #HindiScience #Shorts\n\n🎵 Music Credit:\n\"Lightless Dawn\" by Kevin MacLeod (incompetech.com)\nLicensed under Creative Commons: By Attribution 4.0 License\nhttp://creativecommons.org/licenses/by/4.0/",
@@ -1507,7 +1543,7 @@
       "privacy": "public",
       "scheduled_publish_ist": "",
       "published_ist": "2026-12-31 18:00 IST",
-      "views": 352,
+      "views": 358,
       "likes": 6,
       "comments": 0,
       "description": "वैज्ञानिकों के पैरों तले खिसकी ज़मीन! अंतरिक्ष की गहराइयों में वैज्ञानिकों ने कुछ ऐसे विशालकाय रेडियो बबल्स खोज निकाले हैं, जिन्हें देखकर पूरी आधुनिक खगोल विज्ञान हिल गई है। आखिर ये रहस्यमयी बुलबुले कहाँ से आ रहे हैं और ब्रह्मांड के किस छिपे हुए सच का इशारा कर रहे हैं? जानिए इस रोमांचक वीडियो में।\n\nSteps of Tomorrow पर देखिए अंतरिक्ष और विज्ञान से जुड़े सबसे दिलचस्प और अनसुने रहस्य।\n\n#space #universe #hindiscience #shorts #spacefacts\n\n🎵 Music Credit:\n\"Martian Cowboy\" by Kevin MacLeod (incompetech.com)\nLicensed under Creative Commons: By Attribution 4.0 License\nhttp://creativecommons.org/licenses/by/4.0/",
@@ -1530,8 +1566,8 @@
       "privacy": "public",
       "scheduled_publish_ist": "",
       "published_ist": "2026-12-31 16:30 IST",
-      "views": 1289,
-      "likes": 23,
+      "views": 1291,
+      "likes": 24,
       "comments": 1,
       "description": "आज से लगभग 13.8 अरब साल पहले न कोई तारा था, न कोई धरती और न ही खुद समय — जानिए Big Bang Theory का पूरा विज्ञान मात्र 2 मिनट में!\n\nक्या सच में अंतरिक्ष में कोई बम फटा था? बिल्कुल नहीं — खुद Space-Time हर दिशा में फैला था। जानिए Cosmic Inflation, Matter बनाम Antimatter युद्ध, पहले 3 मिनट का Nucleosynthesis, 3,80,000 साल बाद निकली पहली रोशनी (CMB), और James Webb Space Telescope के ताज़ा रहस्य!\n\nपूरी 15+ मिनट की विस्तृत डॉक्यूमेंट्री भी हमारे चैनल पर आज ही देखें!\n\nवैज्ञानिक स्रोत: NASA, ESA (Planck Mission), WMAP, James Webb Space Telescope (JWST) & CERN.\n\n#BigBang #BigBangTheory #Universe #Cosmos #SpaceFacts #AstronomyHindi #ScienceShorts #JamesWebb #StepsOfTomorrow #Shorts #CosmicMicrowaveBackground #PhysicsHindi",
       "tags": [
@@ -1562,7 +1598,7 @@
       "privacy": "public",
       "scheduled_publish_ist": "",
       "published_ist": "2026-12-31 12:00 IST",
-      "views": 347,
+      "views": 349,
       "likes": 6,
       "comments": 0,
       "description": "न कोई तारा था, न कोई ग्रह और न ही खुद समय — फिर एक सूक्ष्म बिंदु से 13.8 अरब वर्षों का यह विशाल ब्रह्मांड कैसे बना? देखें Steps of Tomorrow की यह विशेष पूर्ण लंबाई वाली हिंदी स्पेस डॉक्यूमेंट्री (23.2 मिनट)।\n\nइस संपूर्ण वैज्ञानिक यात्रा में हम पहले Planck Epoch (10⁻⁴³ सेकंड), Cosmic Inflation, Higgs Field, Quark-Gluon Plasma, CERN LHC प्रयोगों, पहले 3 मिनट के Nucleosynthesis, 3,80,000 साल बाद आज़ाद हुई पहली रोशनी (CMB), James Webb Telescope के नए खुलासों ('Impossible Early Galaxies' व Little Red Dots), Kilonova, Dark Matter/Dark Energy, Hubble Tension, Roger Penrose की Conformal Cyclic Cosmology और ब्रह्मांड के अंतिम भविष्य (Big Freeze, Big Rip, Big Bounce) तक हर रहस्य को आसान हिंदी भाषा में समझेंगे।\n\n⏱️ डॉक्यूमेंट्री अध्याय (Timestamps):\n00:00 - प्रस्तावना — 13.8 अरब साल पहले न तारे थे, न समय\r\n00:46 - सबसे बड़ी ग़लतफ़हमी: Big Bang बम विस्फोट नहीं था\r\n01:56 - 1927 Georges Lemaître और 1929 Edwin Hubble की Redshift खोज\r\n02:57 - Henrietta Leavitt, Hubble's Law और Time Machine टेलिस्कोप\r\n0",
@@ -1754,7 +1790,7 @@
       "privacy": "public",
       "scheduled_publish_ist": "",
       "published_ist": "2026-12-27 11:00 IST",
-      "views": 4,
+      "views": 5,
       "likes": 2,
       "comments": 1,
       "description": "ब्रह्मांड की शुरुआत में छिपे उन रहस्यमयी 'लिटल रेड डॉट्स' का सच जानिए जिन्हें देखकर नासा के वैज्ञानिक भी हैरान हैं।\n\nइस वीडियो में जानें:\n• जेम्स वेब टेलीस्कोप द्वारा खोजे गए रहस्यमयी लिटल रेड डॉट्स\n• ब्रह्मांड की शुरुआती आकाशगंगाओं और सुपरमैसिव ब्लैक होल्स का अजीब मेल\n• भौतिकी के नियमों को चुनौती देती नई अंतरिक्ष खोजें\n\n⏱️ Chapters:\n00:00 — खौफनाक लाल बिंदु\n00:27 — जेम्स वेब का कमाल\n00:50 — रहस्यमयी डॉट्स\n01:17 — आंकड़ों का खेल\n01:31 — असंभव तारे या कुछ और?\n01:54 — ब्लैक होल का साया\n02:17 — क्या फिजिक्स गलत है?\n02:36 — समय का विरोधाभास\n02:46 — रहस्यमयी गैस के बादल\n03:06 — वैज्ञानिकों की बहस\n03:21 — ब्रह्मांड की अनकही गाथा\n03:37 — भविष्य की तकनीक\n03:47 — अंधेरे का साम्राज्य\n04:02 — जिज्ञासा की यात्रा\n04:15 — अंतिम सत्य की तलाश\n04:28 — समय का थम जाना\n04:43 — अंत से शुरुआत\n04:59 — स्टेप्स ऑफ़ टुमॉरो\n\n🔬 स्रोत व संदर्भ:\nNASA James Webb Space Telescope Official Data & Science Updates\n\n🎵 Background Music Attribution:\n\"Martian Cowboy\" by Kevin MacLeod (incompetech.com)\nLicensed under Creative",
@@ -1886,7 +1922,7 @@
     {
       "video_id": "04LyXTcwN1k",
       "url": "https://youtu.be/04LyXTcwN1k",
-      "thumbnail_url": "https://i9.ytimg.com/vi/04LyXTcwN1k/mqdefault.jpg?sqp=CJDj4dkG&rs=AOn4CLDoHie6dXUYUtGBlDsQUkDNgLZt_A",
+      "thumbnail_url": "https://i9.ytimg.com/vi/04LyXTcwN1k/mqdefault.jpg?sqp=CLyw4tkG&rs=AOn4CLDT8CSasT_p-iGhF56lDMRUdLceew",
       "title": "1 चम्मच = माउंट एवरेस्ट से भारी! | Neutron Star का डरावना सच #Shorts",
       "format": "short",
       "duration_sec": 147,
@@ -1918,7 +1954,7 @@
     {
       "video_id": "8uFX3__D0bA",
       "url": "https://youtu.be/8uFX3__D0bA",
-      "thumbnail_url": "https://i9.ytimg.com/vi/8uFX3__D0bA/mqdefault.jpg?sqp=CJDj4dkG&rs=AOn4CLDUVM8hKWR5VuG7Fg0tK52P-iiQpQ",
+      "thumbnail_url": "https://i9.ytimg.com/vi/8uFX3__D0bA/mqdefault.jpg?sqp=CLyw4tkG&rs=AOn4CLBOt4SNDfTVF8v8kW4dRIrqj_nhOA",
       "title": "काँच की बारिश और हीरे का ग्रह! | अंतरिक्ष के 4 सबसे डरावने ग्रह #Shorts",
       "format": "short",
       "duration_sec": 139,
@@ -2065,7 +2101,7 @@
       "privacy": "public",
       "scheduled_publish_ist": "",
       "published_ist": "2026-12-22 07:00 IST",
-      "views": 84,
+      "views": 85,
       "likes": 4,
       "comments": 0,
       "description": "इतिहास की किताबों में आज़ादी सिर्फ़ एक तारीख़ लगती है — 15 अगस्त 1947... लेकिन उस एक सुबह के पीछे करीब 350 साल का अंधेरा, करोड़ों बेनाम हिंदुस्तानियों का सब्र, टूटे करघों का सन्नाटा और बलिदान से लिखी एक अंतहीन कहानी छिपी है।\n\nइस संपूर्ण ऐतिहासिक डॉक्यूमेंट्री कहानी में सुनिए — 1608 में सूरत के तट पर ‘हेक्टर’ जहाज़ से आए मुट्ठी भर व्यापारियों ने कैसे पूरे भारत पर कब्ज़ा किया, उन अकालों और करों के बीच आम भारतीय कैसे ज़िंदा रहे और कैसे 1857 के संग्राम, स्वदेशी क्रांति, काला पानी, जलियाँवाला बाग, असहयोग, भगत सिंह, दांडी मार्च, भारत छोड़ो और आज़ाद हिंद फ़ौज के ज़रिए भारत ने 15 अगस्त 1947 की सुबह आज़ादी हासिल की।\n\n📌 अध्याय (Chapters):\n00:00 अध्याय 1: सोने की चिड़िया और सूरत का पहला सौदा (1600–1707)\n02:24 अध्याय 2: प्लासी का धोखा और गुलामी की पहली ज़ंजीर (1757–1764)\n04:36 अध्याय 3: सूखते करघे, अकाल और ज़िंदा रहने का संघर्ष (1770–1856)\n06:56 अध्याय 4: 1857 की महाक्रांति — रोटी, कमल और तलवार (1857–1858)\n09:11 अध्याय 5: जब कलम और विचारों ने बंदूक से बड़ी क्रांति रची (1858–1905)\n11:26 अध्याय 6: क",
